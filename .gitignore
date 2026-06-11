@@ -1,0 +1,92 @@
+# OS generated files
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Third-party reference projects
+# These repositories are retained locally for algorithm study only.
+/bldc-master/
+/flatmcu-master/
+/MESC_Firmware-master/
+/ODrive-master/
+/vesc_gpstm-main/
+
+# Editor and IDE local state
+.idea/
+.vscode/.browse.c_cpp.db*
+.vscode/ipch/
+.vscode/*.log
+*.swp
+*.swo
+*~
+
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# Generic C/C++ build artifacts
+*.o
+*.obj
+*.d
+*.dep
+*.elf
+*.axf
+*.map
+*.lst
+*.sym
+*.dis
+*.su
+*.crf
+*.bin
+*.hex
+*.srec
+
+# Keil MDK/uVision generated files
+*.uvopt
+*.uvoptx
+*.uvgui
+*.uvgui.*
+*.uvguix.*
+*.uvmpw
+*.lnp
+*.build_log.htm
+JLinkLog.txt
+JLinkSettings.ini
+EventRecorderStub.scvd
+
+# Common embedded build output directories
+build/
+Build/
+out/
+Output/
+Debug/
+Release/
+Objects/
+Listings/
+MDK-ARM/Objects/
+MDK-ARM/Listings/
+EWARM/Debug/
+EWARM/Release/
+STM32CubeIDE/Debug/
+STM32CubeIDE/Release/
+
+# Logs, temporary files and patch leftovers
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+
+# Keep important embedded project files even if tools create nearby outputs
+!*.ioc
+!*.uvproj
+!*.uvprojx
+!*.ld
+!*.sct

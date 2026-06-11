@@ -1,0 +1,330 @@
+#include "foc_platform_stm32g4.h"
+
+#include <string.h>
+
+#include "adc.h"
+#include "comp.h"
+#include "dac.h"
+#include "gpio.h"
+#include "main.h"
+#include "opamp.h"
+#include "tim.h"
+#include "usart.h"
+
+#include "foc_config.h"
+#include "foc_hall.h"
+#include "foc_math.h"
+
+typedef struct
+{
+    uint16_t latest_vbus_raw;
+    uint16_t latest_command_raw;
+    foc_hall_t hall;
+    bool pwm_outputs_enabled;
+} foc_platform_stm32g4_context_t;
+
+static foc_platform_stm32g4_context_t g_platform_ctx;
+
+static uint32_t foc_platform_stm32g4_pwm_period_counts(void)
+{
+    /*
+     * PWM 周期由 CubeMX/板级时钟配置决定，平台适配层只读取 ARR，不再重复写死 7999。
+     * 这样迁移到不同 PWM 频率或其他 G4 型号时，不会出现定时器配置与占空比换算脱节。
+     */
+    return __HAL_TIM_GET_AUTORELOAD(&htim1);
+}
+
+static float foc_platform_stm32g4_hall_counter_hz(void)
+{
+    uint32_t timer_clock_hz = HAL_RCC_GetPCLK1Freq();
+
+    /* APB 分频不为 1 时，STM32 通用定时器内核时钟自动乘 2。 */
+    if ((RCC->CFGR & RCC_CFGR_PPRE1) != RCC_CFGR_PPRE1_DIV1)
+    {
+        timer_clock_hz *= 2U;
+    }
+
+    return (float)timer_clock_hz / (float)(htim4.Init.Prescaler + 1U);
+}
+
+static uint8_t foc_platform_stm32g4_read_hall_state(void)
+{
+    uint8_t hall_state = 0U;
+
+    hall_state |= (uint8_t)HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_8);
+    hall_state |= (uint8_t)(HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_7) << 1);
+    hall_state |= (uint8_t)(HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_6) << 2);
+    return hall_state;
+}
+
+static void foc_platform_stm32g4_pwm_enable_outputs(void *user_data)
+{
+    foc_platform_stm32g4_context_t *context = (foc_platform_stm32g4_context_t *)user_data;
+    uint32_t period = foc_platform_stm32g4_pwm_period_counts();
+
+    if (context->pwm_outputs_enabled ||
+        (__HAL_TIM_GET_FLAG(&htim1, TIM_FLAG_BREAK) != RESET))
+    {
+        return;
+    }
+
+    /*
+     * 启动互补 PWM 前先写三相中点，避免 CCR 中残留的旧占空比在使能瞬间
+     * 形成不可控电压矢量。最终硬件安全仍应依赖 TIM1 Break/比较器链路。
+     */
+    TIM1->CCR1 = period / 2U;
+    TIM1->CCR2 = period / 2U;
+    TIM1->CCR3 = period / 2U;
+
+    HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
+    HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2);
+    HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_3);
+    HAL_TIMEx_PWMN_Start(&htim1, TIM_CHANNEL_1);
+    HAL_TIMEx_PWMN_Start(&htim1, TIM_CHANNEL_2);
+    HAL_TIMEx_PWMN_Start(&htim1, TIM_CHANNEL_3);
+    context->pwm_outputs_enabled = true;
+}
+
+static void foc_platform_stm32g4_pwm_disable_outputs(void *user_data)
+{
+    foc_platform_stm32g4_context_t *context = (foc_platform_stm32g4_context_t *)user_data;
+    uint32_t period = foc_platform_stm32g4_pwm_period_counts();
+
+    /*
+     * 先把比较值恢复中点，再停止主/互补输出。硬件过流不能等待软件执行本函数，
+     * 必须由 BKIN/COMP 在硬件时钟级直接清除输出使能。
+     */
+    TIM1->CCR1 = period / 2U;
+    TIM1->CCR2 = period / 2U;
+    TIM1->CCR3 = period / 2U;
+
+    HAL_TIM_PWM_Stop(&htim1, TIM_CHANNEL_1);
+    HAL_TIM_PWM_Stop(&htim1, TIM_CHANNEL_2);
+    HAL_TIM_PWM_Stop(&htim1, TIM_CHANNEL_3);
+    HAL_TIMEx_PWMN_Stop(&htim1, TIM_CHANNEL_1);
+    HAL_TIMEx_PWMN_Stop(&htim1, TIM_CHANNEL_2);
+    HAL_TIMEx_PWMN_Stop(&htim1, TIM_CHANNEL_3);
+    context->pwm_outputs_enabled = false;
+}
+
+static void foc_platform_stm32g4_pwm_write(void *user_data, const foc_phase_duty_t *duty)
+{
+    uint32_t period = foc_platform_stm32g4_pwm_period_counts();
+    (void)user_data;
+
+    /*
+     * 调制层已按 min_duty/max_duty 保留采样窗口，这里再次限制到物理 [0,1]，
+     * 作为平台边界的最后防线。中心对齐模式应启用 CCR 预装载并在周期边界更新。
+     */
+    TIM1->CCR1 = (uint32_t)(foc_math_clampf(duty->duty_a, 0.0f, 1.0f) * (float)period);
+    TIM1->CCR2 = (uint32_t)(foc_math_clampf(duty->duty_b, 0.0f, 1.0f) * (float)period);
+    TIM1->CCR3 = (uint32_t)(foc_math_clampf(duty->duty_c, 0.0f, 1.0f) * (float)period);
+}
+
+static bool foc_platform_stm32g4_get_feedback(void *user_data,
+                                              foc_feedback_source_t source,
+                                              foc_sensor_feedback_t *feedback)
+{
+    foc_platform_stm32g4_context_t *context = (foc_platform_stm32g4_context_t *)user_data;
+
+    (void)memset(feedback, 0, sizeof(*feedback));
+
+    if (source == FOC_FEEDBACK_SOURCE_HALL)
+    {
+        return foc_hall_get_feedback(&context->hall, HAL_GetTick(), feedback);
+    }
+
+    return false;
+}
+
+static bool foc_platform_stm32g4_hardware_fault_active(void *user_data)
+{
+    (void)user_data;
+
+    /*
+     * COMP1 已在 CubeMX 中路由到 TIM1 Break。BIF 由硬件置位，软件只读取并锁存，
+     * 不在运行路径自动清除；必须停机、排除原因并重新初始化后才能再次使能。
+     */
+    return __HAL_TIM_GET_FLAG(&htim1, TIM_FLAG_BREAK) != RESET;
+}
+
+static bool foc_platform_stm32g4_clear_hardware_fault(void *user_data)
+{
+    foc_platform_stm32g4_context_t *context = (foc_platform_stm32g4_context_t *)user_data;
+
+    /*
+     * 只有比较器输出已经恢复为低电平时才允许清 Break；否则清标志会掩盖仍存在的
+     * 过流条件。清除动作不自动使能 PWM，后续仍需新的运行请求和完整启动状态机。
+     */
+    if (HAL_COMP_GetOutputLevel(&hcomp1) == COMP_OUTPUT_LEVEL_HIGH)
+    {
+        return false;
+    }
+
+    __HAL_TIM_CLEAR_FLAG(&htim1, TIM_FLAG_BREAK);
+    context->pwm_outputs_enabled = false;
+    return __HAL_TIM_GET_FLAG(&htim1, TIM_FLAG_BREAK) == RESET;
+}
+
+static bool foc_platform_stm32g4_get_temperature_c(void *user_data, float *temperature_c)
+{
+    (void)user_data;
+    (void)temperature_c;
+
+    /* 当前硬件工程尚未配置 NTC ADC 通道，明确返回无效，避免使用伪造温度。 */
+    return false;
+}
+
+static void foc_platform_stm32g4_set_status_led(void *user_data, bool on)
+{
+    (void)user_data;
+    HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, on ? GPIO_PIN_SET : GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(LED2_GPIO_Port, LED2_Pin, on ? GPIO_PIN_RESET : GPIO_PIN_SET);
+}
+
+void foc_platform_stm32g4_init_port(foc_port_t *port)
+{
+    foc_hall_config_t hall_config;
+    uint32_t index = 0U;
+
+    (void)memset(&g_platform_ctx, 0, sizeof(g_platform_ctx));
+    (void)memset(port, 0, sizeof(*port));
+    (void)memset(&hall_config, 0, sizeof(hall_config));
+
+    for (index = 0U; index < 8U; ++index)
+    {
+        hall_config.sector_by_state[index] = -1;
+    }
+
+    /*
+     * 当前板卡正转状态序列：101 -> 100 -> 110 -> 010 -> 011 -> 001。
+     * 更改霍尔接线或相线顺序时只修改此映射和角度偏置，不修改通用估算算法。
+     */
+    hall_config.sector_by_state[0x05U] = 0;
+    hall_config.sector_by_state[0x04U] = 1;
+    hall_config.sector_by_state[0x06U] = 2;
+    hall_config.sector_by_state[0x02U] = 3;
+    hall_config.sector_by_state[0x03U] = 4;
+    hall_config.sector_by_state[0x01U] = 5;
+    hall_config.electrical_offset_rad = FOC_CFG_HALL_OFFSET_RAD;
+    hall_config.edge_timeout_ms = FOC_CFG_HALL_EDGE_TIMEOUT_MS;
+    foc_hall_init(&g_platform_ctx.hall, &hall_config);
+
+    port->user_data = &g_platform_ctx;
+    port->pwm_enable_outputs = foc_platform_stm32g4_pwm_enable_outputs;
+    port->pwm_disable_outputs = foc_platform_stm32g4_pwm_disable_outputs;
+    port->pwm_write = foc_platform_stm32g4_pwm_write;
+    port->get_feedback = foc_platform_stm32g4_get_feedback;
+    port->hardware_fault_active = foc_platform_stm32g4_hardware_fault_active;
+    port->clear_hardware_fault = foc_platform_stm32g4_clear_hardware_fault;
+    port->get_temperature_c = foc_platform_stm32g4_get_temperature_c;
+    port->set_status_led = foc_platform_stm32g4_set_status_led;
+}
+
+void foc_platform_stm32g4_start(void)
+{
+    /*
+     * STM32G4 内置 OPAMP 的失调和增益存在器件公差，上电先自校准再启动，
+     * 可以显著减小电流零点漂移，避免把模拟前端误差误判成 PI 参数问题。
+     */
+    (void)HAL_OPAMP_SelfCalibrate(&hopamp1);
+    (void)HAL_OPAMP_SelfCalibrate(&hopamp2);
+    (void)HAL_OPAMP_SelfCalibrate(&hopamp3);
+
+    HAL_OPAMP_Start(&hopamp1);
+    HAL_OPAMP_Start(&hopamp2);
+    HAL_OPAMP_Start(&hopamp3);
+
+    HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
+    HAL_ADCEx_Calibration_Start(&hadc2, ADC_SINGLE_ENDED);
+
+    __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_JEOC);
+    __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_EOC);
+    __HAL_ADC_CLEAR_FLAG(&hadc2, ADC_FLAG_JEOC);
+
+    /*
+     * 电流通道使用 PWM 硬件触发的注入组。ADC1 开中断作为一拍 FOC 的统一入口，
+     * ADC2 同步启动但不重复触发控制 ISR。
+     */
+    HAL_ADCEx_InjectedStart_IT(&hadc1);
+    HAL_ADCEx_InjectedStart(&hadc2);
+
+    /*
+     * TIM1 CH4 只作为 ADC 触发时基，不接功率输出。采样点应位于开关噪声较小且
+     * 三相电流可观测的位置；当前值需结合中心对齐模式和 ADC 触发极性核对。
+     */
+    TIM1->CCR4 = foc_platform_stm32g4_pwm_period_counts() - 1U;
+    __HAL_TIM_CLEAR_FLAG(&htim1, TIM_FLAG_BREAK);
+    HAL_TIM_Base_Start(&htim1);
+    HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_4);
+
+    HAL_DAC_SetValue(&hdac3, DAC_CHANNEL_1, DAC_ALIGN_12B_R, 3000U);
+    HAL_DAC_Start(&hdac3, DAC_CHANNEL_1);
+    HAL_DAC_Start(&hdac1, DAC_CHANNEL_1);
+    HAL_COMP_Start(&hcomp1);
+    HAL_TIMEx_HallSensor_Start_IT(&htim4);
+
+    /*
+     * 上电先读取静态霍尔码，使零速时也能获得扇区角度；速度只有捕获到合法相邻边沿
+     * 后才更新。若静态码为 000/111，则反馈保持无效并阻止闭环启动。
+     */
+    foc_hall_set_initial_state(&g_platform_ctx.hall,
+                               foc_platform_stm32g4_read_hall_state(),
+                               HAL_GetTick());
+}
+
+void foc_platform_stm32g4_poll_regular_channels(void)
+{
+    HAL_ADC_Start(&hadc1);
+    if (HAL_ADC_PollForConversion(&hadc1, 1U) == HAL_OK)
+    {
+        g_platform_ctx.latest_command_raw = (uint16_t)HAL_ADC_GetValue(&hadc1);
+    }
+
+    HAL_ADC_Start(&hadc2);
+    if (HAL_ADC_PollForConversion(&hadc2, 1U) == HAL_OK)
+    {
+        g_platform_ctx.latest_vbus_raw = (uint16_t)HAL_ADC_GetValue(&hadc2);
+    }
+}
+
+void foc_platform_stm32g4_build_adc_sample(foc_adc_raw_sample_t *sample)
+{
+    /*
+     * 在平台层固定 ADC 寄存器到 A/B/C 相的映射。
+     * 更换 PCB、ADC Rank 或 OPAMP 通道时只修改此处，算法层不感知寄存器布局。
+     */
+    sample->phase_raw[0] = (uint16_t)hadc1.Instance->JDR1;
+    sample->phase_raw[1] = (uint16_t)hadc2.Instance->JDR1;
+    sample->phase_raw[2] = (uint16_t)hadc1.Instance->JDR2;
+    sample->vbus_raw = g_platform_ctx.latest_vbus_raw;
+    sample->command_raw = g_platform_ctx.latest_command_raw;
+}
+
+float foc_platform_stm32g4_get_command_unit(void)
+{
+    return (float)g_platform_ctx.latest_command_raw * FOC_CFG_POT_LSB_TO_UNIT;
+}
+
+void foc_platform_stm32g4_on_hall_capture(void)
+{
+    uint32_t capture_counts = HAL_TIM_ReadCapturedValue(&htim4, TIM_CHANNEL_1);
+    uint8_t hall_state = foc_platform_stm32g4_read_hall_state();
+    float edge_period_s = 0.0f;
+
+    if (capture_counts > 0U)
+    {
+        /*
+         * 相邻霍尔边沿相差 pi/3 电角度：
+         *   we = direction*(pi/3)/dt
+         *
+         * 平台层只把捕获计数换算为秒，方向、合法跳变和速度计算由通用 Hall 模块完成。
+         */
+        edge_period_s = (float)capture_counts / foc_platform_stm32g4_hall_counter_hz();
+    }
+
+    (void)foc_hall_on_edge(&g_platform_ctx.hall,
+                           hall_state,
+                           edge_period_s,
+                           HAL_GetTick());
+}
