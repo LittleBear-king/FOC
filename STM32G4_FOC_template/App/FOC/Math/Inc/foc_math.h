@@ -34,6 +34,10 @@ void foc_math_clarke_from_abc(const foc_abc_t *abc, foc_alpha_beta_t *ab);
 
 /**
  * @brief alpha-beta 坐标到 dq 坐标的 Park 变换。
+ *
+ * 传入的 `angle_rad` 应与当前控制使用的电角度保持同一正方向和零点约定，否则 d/q
+ * 轴会发生耦合，表现为励磁电流和转矩电流互相串扰。
+ *
  * @param ab alpha-beta 输入。
  * @param angle_rad 电角度 [rad]。
  * @param dq dq 输出。

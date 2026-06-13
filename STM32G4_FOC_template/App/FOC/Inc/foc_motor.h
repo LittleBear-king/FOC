@@ -85,6 +85,17 @@ void foc_motor_set_run_request(foc_motor_t *motor, bool enable);
 bool foc_motor_clear_faults(foc_motor_t *motor);
 
 /**
+ * @brief 从平台监控、通信或其他顶层模块锁存外部故障。
+ *
+ * 该接口会立即禁止 PWM、清空控制器动态状态，并把故障并入统一 Safety 锁存。
+ * 故障只能在停机且原因解除后通过 foc_motor_clear_faults() 显式清除。
+ *
+ * @param motor 顶层电机对象。
+ * @param fault_flags 一个或多个 foc_fault_t 故障位。
+ */
+void foc_motor_latch_fault(foc_motor_t *motor, uint32_t fault_flags);
+
+/**
  * @brief 低频后台任务。
  *
  * @param motor 顶层电机对象。
@@ -95,10 +106,22 @@ void foc_motor_background(foc_motor_t *motor, float command_unit);
 /**
  * @brief 电流采样中断入口。
  *
- * 该函数应在 ADC 同步采样完成后调用，内部执行完整的一拍 FOC 快环。
+ * 该函数是顶层 FOC 快环调度器，应在 PWM 同步点采样完成后、且与当前采样周期严格
+ * 一一对应地调用。函数内部不会主动等待硬件事件，而是假设调用者已经提供了“这一拍”
+ * 的完整 ADC 原始数据，然后按固定顺序完成：
+ *
+ * 1. 更新母线电压和外部命令量。
+ * 2. 在零漂未完成时继续累积 offset；否则将 ADC 样本换算为三相/alpha-beta 电流。
+ * 3. 读取传感器反馈，并在电流有效时用上一拍实际输出电压驱动观测器。
+ * 4. 运行快速安全检查和启动状态机，决定本拍是否允许 PWM、当前相位来自开环还是闭环。
+ * 5. 在允许输出时执行 Park、速度环、转矩策略、电流环和 PWM 调制。
+ * 6. 在任何故障、无效采样或禁止输出条件下，立即走安全分支关闭 PWM 并复位控制器状态。
+ *
+ * 该函数既修改控制状态，也刷新遥测快照，因此应只在电流快环上下文中调用，避免与
+ * 后台线程并发访问同一对象。
  *
  * @param motor 顶层电机对象。
- * @param sample 当前 ADC 原始采样。
+ * @param sample 当前采样周期的 ADC 原始数据。
  */
 void foc_motor_on_current_sample(foc_motor_t *motor, const foc_adc_raw_sample_t *sample);
 

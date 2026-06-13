@@ -32,7 +32,7 @@ static float foc_safety_max_phase_current_sq(const foc_abc_t *current)
     float ib_sq = current->b * current->b;
     float ic_sq = current->c * current->c;
 
-    return fmaxf(ia_sq, fmaxf(ib_sq, ic_sq));
+    return common_math_maxf(ia_sq, common_math_maxf(ib_sq, ic_sq));
 }
 
 static void foc_safety_update_i2t(foc_safety_t *safety,
@@ -138,11 +138,29 @@ void foc_safety_clear_latched(foc_safety_t *safety)
 uint32_t foc_safety_step_fast(foc_safety_t *safety, const foc_safety_input_t *input)
 {
     uint32_t active = input->subsystem_faults;
-    float phase_current_sq = foc_safety_max_phase_current_sq(&input->phase_current_a);
+    float phase_current_sq = 0.0f;
     float trip_current_sq = safety->config.phase_current_trip_a *
                             safety->config.phase_current_trip_a;
 
+    /*
+     * active 表示“本拍仍在发生的故障”，latched_faults 表示“曾经发生过且尚未人工清除”。
+     * 两者分离后，上层既能知道当前是否还在过流/过温，也能在条件瞬时消失后继续保持
+     * PWM 禁止，避免功率级自行抖动重启。
+     */
     safety->warning_flags = FOC_SAFETY_WARNING_NONE;
+
+    if ((!common_math_isfinite(input->bus_voltage_v)) ||
+        (!common_math_isfinite(input->phase_current_a.a)) ||
+        (!common_math_isfinite(input->phase_current_a.b)) ||
+        (!common_math_isfinite(input->phase_current_a.c)) ||
+        (input->temperature_valid && !common_math_isfinite(input->temperature_c)))
+    {
+        active |= FOC_FAULT_NUMERIC_INVALID;
+    }
+    else
+    {
+        phase_current_sq = foc_safety_max_phase_current_sq(&input->phase_current_a);
+    }
 
     /* 硬件 Break 和 STO 不去抖，任何一拍检测到都必须立即锁存停机。 */
     if (input->hardware_break_active)
@@ -200,7 +218,10 @@ uint32_t foc_safety_step_fast(foc_safety_t *safety, const foc_safety_input_t *in
         }
     }
 
-    foc_safety_update_i2t(safety, phase_current_sq, &active);
+    if ((active & FOC_FAULT_NUMERIC_INVALID) == 0U)
+    {
+        foc_safety_update_i2t(safety, phase_current_sq, &active);
+    }
 
     safety->active_faults = active;
     safety->latched_faults |= active;
@@ -209,5 +230,6 @@ uint32_t foc_safety_step_fast(foc_safety_t *safety, const foc_safety_input_t *in
 
 void foc_safety_latch_external(foc_safety_t *safety, uint32_t fault_flags)
 {
+    /* 外部模块一旦确认硬故障，直接并入锁存集合，不等待本模块下一轮条件判断。 */
     safety->latched_faults |= fault_flags;
 }

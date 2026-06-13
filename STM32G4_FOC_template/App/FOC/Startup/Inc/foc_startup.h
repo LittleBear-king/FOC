@@ -31,7 +31,7 @@ typedef struct
 } foc_startup_config_t;
 
 /**
- * @brief 启动状态机输入。
+ * @brief 启动状态机单拍输入。
  */
 typedef struct
 {
@@ -41,10 +41,10 @@ typedef struct
     foc_sensor_feedback_t feedback;           /**< 目标传感器反馈。 */
     foc_observer_output_t observer;           /**< 无感观测器输出。 */
     uint32_t fault_flags;                     /**< 顶层已有故障位。 */
-} foc_startup_input_t;
+} foc_startup_step_input_t;
 
 /**
- * @brief 启动状态机输出。
+ * @brief 启动状态机单拍输出。
  */
 typedef struct
 {
@@ -55,7 +55,7 @@ typedef struct
     foc_dq_t current_ref;                     /**< 启动阶段 dq 电流参考 [A]。 */
     float handoff_ratio;                      /**< 开环到闭环切换比例，0 为开环、1 为闭环。 */
     bool closed_loop_ready;                   /**< 是否已进入正常闭环。 */
-} foc_startup_output_t;
+} foc_startup_step_output_t;
 
 /**
  * @brief 启动状态机运行对象。
@@ -90,14 +90,18 @@ void foc_startup_reset(foc_startup_t *startup);
 /**
  * @brief 推进一步启动状态机。
  *
+ * 该函数负责把“外部运行请求 + 当前母线/反馈/故障状态”转换成单拍控制许可：
+ * 当前是否允许 PWM、控制相位来自开环还是闭环、启动阶段应给出的 dq 电流参考，
+ * 以及是否已经进入速度环可接管的正常闭环状态。
+ *
  * @param startup 启动状态机对象指针。
- * @param input 当前输入。
- * @param output 当前输出。
- * @param fault_flags 顶层故障位指针，状态机可追加启动相关故障。
+ * @param step_input 当前输入帧。
+ * @param step_output 当前输出帧。
+ * @param fault_flags 顶层故障位指针，状态机可追加启动相关故障并触发锁存停机。
  */
 void foc_startup_step(foc_startup_t *startup,
-                      const foc_startup_input_t *input,
-                      foc_startup_output_t *output,
+                      const foc_startup_step_input_t *step_input,
+                      foc_startup_step_output_t *step_output,
                       uint32_t *fault_flags);
 
 #ifdef __cplusplus

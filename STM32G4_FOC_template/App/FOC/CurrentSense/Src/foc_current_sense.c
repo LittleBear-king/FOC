@@ -24,14 +24,41 @@ static uint32_t foc_current_sense_active_phase_count(foc_current_sense_topology_
     return 1U;
 }
 
-static bool foc_current_sense_raw_in_range(const foc_current_sense_t *sense,
-                                           uint16_t raw)
+static bool foc_current_sense_topology_supported(foc_current_sense_topology_t topology)
+{
+    return (topology == FOC_CURRENT_SENSE_TOPOLOGY_2_SHUNT) ||
+           (topology == FOC_CURRENT_SENSE_TOPOLOGY_3_SHUNT);
+}
+
+static bool foc_current_sense_raw_in_range(uint16_t raw,
+                                           uint16_t adc_raw_min,
+                                           uint16_t adc_raw_max)
 {
     /*
      * ADC 读数贴近 0 或满量程通常表示运放饱和、接线异常或采样时刻错误。
      * 在换算成电流前拦截，可避免异常码值进入 PI 并产生错误大电压。
      */
-    return (raw >= sense->config.adc_raw_min) && (raw <= sense->config.adc_raw_max);
+    return (raw >= adc_raw_min) && (raw <= adc_raw_max);
+}
+
+static bool foc_current_sense_update_aux_inputs(foc_current_sense_t *sense,
+                                                const foc_adc_raw_sample_t *sample)
+{
+    sense->bus_voltage_v = (float)sample->vbus_raw * sense->config.vbus_lsb_to_volt;
+    sense->command_unit = common_math_clampf((float)sample->command_raw *
+                                             sense->config.command_lsb_to_unit,
+                                             0.0f,
+                                             1.0f);
+
+    if ((!common_math_isfinite(sense->bus_voltage_v)) ||
+        (!common_math_isfinite(sense->command_unit)))
+    {
+        sense->fault_flags |= FOC_FAULT_NUMERIC_INVALID;
+        sense->status = FOC_CURRENT_SENSE_STATUS_FAULT;
+        return false;
+    }
+
+    return true;
 }
 
 static void foc_current_sense_apply_config_defaults(foc_current_sense_config_t *config)
@@ -143,8 +170,27 @@ void foc_current_sense_reset_offset(foc_current_sense_t *sense)
 bool foc_current_sense_accumulate_offset(foc_current_sense_t *sense, const foc_adc_raw_sample_t *sample)
 {
     uint32_t index = 0U;
-    uint32_t active_count = foc_current_sense_active_phase_count(sense->config.topology);
+    uint32_t active_count = 0U;
 
+    if (!foc_current_sense_update_aux_inputs(sense, sample))
+    {
+        return false;
+    }
+
+    if (!foc_current_sense_topology_supported(sense->config.topology))
+    {
+        sense->fault_flags |= FOC_FAULT_CURRENT_TOPOLOGY_UNSUPPORTED;
+        sense->status = FOC_CURRENT_SENSE_STATUS_FAULT;
+        return false;
+    }
+
+    active_count = foc_current_sense_active_phase_count(sense->config.topology);
+
+    /*
+     * 这个阶段的目标不是“尽快出电流值”，而是先建立可信零点。
+     * 只有当每个有效通道都经过足够帧数平均、且最终 offset 没有明显偏离模拟前端
+     * 设计中点时，系统才允许后续样本进入闭环。
+     */
     if (sense->offset_ready)
     {
         return true;
@@ -160,7 +206,9 @@ bool foc_current_sense_accumulate_offset(foc_current_sense_t *sense, const foc_a
      */
     for (index = 0U; index < active_count; ++index)
     {
-        if (!foc_current_sense_raw_in_range(sense, sample->phase_raw[index]))
+        if (!foc_current_sense_raw_in_range(sample->phase_raw[index],
+                                            sense->config.adc_raw_min,
+                                            sense->config.adc_raw_max))
         {
             sense->fault_flags |= FOC_FAULT_CURRENT_SATURATION;
             sense->status = FOC_CURRENT_SENSE_STATUS_FAULT;
@@ -193,10 +241,21 @@ bool foc_current_sense_process_sample(foc_current_sense_t *sense, const foc_adc_
 {
     foc_abc_t current_abc;
 
-    sense->bus_voltage_v = (float)sample->vbus_raw * sense->config.vbus_lsb_to_volt;
-    sense->command_unit = common_math_clampf((float)sample->command_raw * sense->config.command_lsb_to_unit,
-                                             0.0f,
-                                             1.0f);
+    /*
+     * 每拍都顺手刷新母线和外部命令量，保证即使本拍电流无效，顶层也能继续基于最新
+     * 电源状态和命令做等待母线、故障诊断或遥测。
+     */
+    if (!foc_current_sense_update_aux_inputs(sense, sample))
+    {
+        return false;
+    }
+
+    if (!foc_current_sense_topology_supported(sense->config.topology))
+    {
+        sense->fault_flags |= FOC_FAULT_CURRENT_TOPOLOGY_UNSUPPORTED;
+        sense->status = FOC_CURRENT_SENSE_STATUS_FAULT;
+        return false;
+    }
 
     if (!sense->offset_ready)
     {
@@ -204,9 +263,12 @@ bool foc_current_sense_process_sample(foc_current_sense_t *sense, const foc_adc_
         return false;
     }
 
-    if ((sense->config.topology == FOC_CURRENT_SENSE_TOPOLOGY_1_SHUNT) ||
-        (!foc_current_sense_raw_in_range(sense, sample->phase_raw[0])) ||
-        (!foc_current_sense_raw_in_range(sense, sample->phase_raw[1])))
+    if ((!foc_current_sense_raw_in_range(sample->phase_raw[0],
+                                         sense->config.adc_raw_min,
+                                         sense->config.adc_raw_max)) ||
+        (!foc_current_sense_raw_in_range(sample->phase_raw[1],
+                                         sense->config.adc_raw_min,
+                                         sense->config.adc_raw_max)))
     {
         sense->fault_flags |= FOC_FAULT_CURRENT_SATURATION;
         sense->status = FOC_CURRENT_SENSE_STATUS_FAULT;
@@ -226,7 +288,9 @@ bool foc_current_sense_process_sample(foc_current_sense_t *sense, const foc_adc_
 
     if (sense->config.topology == FOC_CURRENT_SENSE_TOPOLOGY_3_SHUNT)
     {
-        if (!foc_current_sense_raw_in_range(sense, sample->phase_raw[2]))
+        if (!foc_current_sense_raw_in_range(sample->phase_raw[2],
+                                            sense->config.adc_raw_min,
+                                            sense->config.adc_raw_max))
         {
             sense->fault_flags |= FOC_FAULT_CURRENT_SATURATION;
             sense->status = FOC_CURRENT_SENSE_STATUS_FAULT;
@@ -245,6 +309,16 @@ bool foc_current_sense_process_sample(foc_current_sense_t *sense, const foc_adc_
          * 该关系要求两路 ADC 同步采样；采样不同步会直接表现为重构误差和电流纹波。
          */
         current_abc.c = -(current_abc.a + current_abc.b);
+    }
+
+    if ((!common_math_isfinite(current_abc.a)) ||
+        (!common_math_isfinite(current_abc.b)) ||
+        (!common_math_isfinite(current_abc.c)) ||
+        (!common_math_isfinite(sense->bus_voltage_v)))
+    {
+        sense->fault_flags |= FOC_FAULT_NUMERIC_INVALID;
+        sense->status = FOC_CURRENT_SENSE_STATUS_FAULT;
+        return false;
     }
 
     /*

@@ -34,7 +34,10 @@ void foc_modulation_run(const foc_modulation_config_t *config,
     float v_min = 0.0f;
     float zero_sequence = 0.0f;
 
-    if (vbus_v < 1.0e-3f)
+    if ((!common_math_isfinite(vbus_v)) ||
+        (!common_math_isfinite(v_ab->alpha)) ||
+        (!common_math_isfinite(v_ab->beta)) ||
+        (vbus_v < 1.0e-3f))
     {
         /* 母线无效时返回三相 50%，由上层负责关闭功率输出。 */
         duty_out->duty_a = 0.5f;
@@ -56,8 +59,8 @@ void foc_modulation_run(const foc_modulation_config_t *config,
     vb = ((-0.5f * v_ab->alpha) + (FOC_SQRT3_BY_2_F * v_ab->beta)) / vbus_v;
     vc = ((-0.5f * v_ab->alpha) - (FOC_SQRT3_BY_2_F * v_ab->beta)) / vbus_v;
 
-    v_max = fmaxf(va, fmaxf(vb, vc));
-    v_min = fminf(va, fminf(vb, vc));
+    v_max = common_math_maxf(va, common_math_maxf(vb, vc));
+    v_min = common_math_minf(va, common_math_minf(vb, vc));
 
     switch (config->type)
     {

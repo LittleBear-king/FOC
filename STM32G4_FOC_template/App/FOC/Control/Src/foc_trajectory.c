@@ -27,6 +27,7 @@ void foc_trajectory_init(foc_trajectory_t *trajectory,
 
 void foc_trajectory_reset(foc_trajectory_t *trajectory, float value)
 {
+    /* 复位意味着重新把当前位置定义为 value，同时丢弃先前累积的速度状态。 */
     trajectory->position = value;
     trajectory->velocity = 0.0f;
     common_ramp_reset(&trajectory->ramp, value);
@@ -48,6 +49,7 @@ float foc_trajectory_step_velocity(foc_trajectory_t *trajectory,
 {
     if (trajectory->type == FOC_TRAJECTORY_TYPE_DIRECT)
     {
+        /* 直接模式常用于上层已自行限速或调试时，希望完全关闭软件斜坡。 */
         trajectory->ramp.value = target;
         return target;
     }
@@ -77,15 +79,15 @@ float foc_trajectory_step_position(foc_trajectory_t *trajectory,
      * 剩余距离小于制动距离时开始减速，否则继续向目标方向加速。
      */
     stop_distance = (trajectory->velocity * trajectory->velocity) /
-                    (2.0f * fmaxf(trajectory->max_decel, 1.0e-6f));
+                    (2.0f * common_math_maxf(trajectory->max_decel, 1.0e-6f));
 
     if (common_math_absf(error) <= stop_distance)
     {
-        accel = -copysignf(trajectory->max_decel, trajectory->velocity);
+        accel = -common_math_copysignf(trajectory->max_decel, trajectory->velocity);
     }
     else
     {
-        accel = copysignf(trajectory->max_accel, error);
+        accel = common_math_copysignf(trajectory->max_accel, error);
     }
 
     trajectory->velocity += accel * sample_period_s;

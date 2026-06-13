@@ -41,11 +41,17 @@ void foc_trajectory_configure_trapezoid(foc_trajectory_t *trajectory,
 
 /**
  * @brief 将轨迹状态直接复位到指定值。
+ *
+ * 对速度斜坡来说，这意味着当前输出立刻等于 `value`，并清空内部爬坡历史；
+ * 常用于停机、故障退出或启动阶段尚未允许后台命令继续积累时。
  */
 void foc_trajectory_reset(foc_trajectory_t *trajectory, float value);
 
 /**
  * @brief 对速度/电流等标量给定执行斜坡限速。
+ *
+ * `DIRECT` 模式直接透传目标值；`RAMP` 模式按 rise/fall 速率限制命令变化率。
+ * 该接口常用于把后台速度命令变成更平滑的闭环参考，避免 Iq 和母线电流突变。
  */
 float foc_trajectory_step_velocity(foc_trajectory_t *trajectory,
                                    float target,

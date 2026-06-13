@@ -5,6 +5,8 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
+
 #define COMMON_PI_F               (3.14159265358979323846f)
 #define COMMON_TWO_PI_F           (6.28318530717958647692f)
 #define COMMON_ONE_BY_SQRT3_F     (0.57735026919f)
@@ -13,6 +15,12 @@ extern "C" {
 /** @brief 将浮点数限制在指定闭区间内。 */
 float common_math_clampf(float value, float min_value, float max_value);
 
+/** @brief 返回两个单精度浮点数中的较大值。 */
+float common_math_maxf(float a, float b);
+
+/** @brief 返回两个单精度浮点数中的较小值。 */
+float common_math_minf(float a, float b);
+
 /**
  * @brief 返回单精度浮点数的绝对值。
  *
@@ -20,6 +28,18 @@ float common_math_clampf(float value, float min_value, float max_value);
  * CMSIS-DSP 或目标 MCU 的优化实现。
  */
 float common_math_absf(float value);
+
+/** @brief 返回单精度平方根。 */
+float common_math_sqrtf(float value);
+
+/** @brief 返回直角坐标 (x,y) 对应的反正切角度。 */
+float common_math_atan2f(float y, float x);
+
+/** @brief 返回带有 value 幅值和 sign 符号的单精度浮点数。 */
+float common_math_copysignf(float value, float sign);
+
+/** @brief 判断单精度浮点数是否为有限值，排除 NaN 和正负无穷。 */
+bool common_math_isfinite(float value);
 
 /** @brief 将角度归一化到 [-pi, pi]。 */
 float common_math_wrap_pm_pi(float angle_rad);

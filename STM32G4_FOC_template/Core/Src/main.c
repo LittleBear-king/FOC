@@ -118,22 +118,30 @@ int main(void)
   MX_FDCAN1_Init();
   MX_TIM4_Init();
 /* USER CODE BEGIN 2 */
-//  foc_platform_stm32g4_init_port(&g_foc_port);
-//  foc_motor_init(&g_foc_motor, &g_foc_port);
-//  foc_platform_stm32g4_start();
-//  foc_platform_stm32g4_poll_regular_channels();
-//  foc_motor_background(&g_foc_motor, foc_platform_stm32g4_get_command_unit());
-//  HAL_UART_Receive_IT(&huart3, &g_uart_rx_byte, 1U);
-//	FDCAN_Config();
+  foc_platform_stm32g4_init_port(&g_foc_port);
+  foc_motor_init(&g_foc_motor, &g_foc_port);
+  if (!foc_platform_stm32g4_start())
+  {
+    foc_motor_latch_fault(&g_foc_motor, FOC_FAULT_INTERNAL);
+    Error_Handler();
+  }
+  foc_platform_stm32g4_poll_regular_channels();
+  foc_motor_background(&g_foc_motor, foc_platform_stm32g4_get_command_unit());
+  if (HAL_UART_Receive_IT(&huart3, &g_uart_rx_byte, 1U) != HAL_OK)
+  {
+    foc_motor_latch_fault(&g_foc_motor, FOC_FAULT_INTERNAL);
+    Error_Handler();
+  }
+//  FDCAN_Config();
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-//    foc_platform_stm32g4_poll_regular_channels();
-//    foc_motor_background(&g_foc_motor, foc_platform_stm32g4_get_command_unit());
-//    HAL_Delay(1);
+    foc_platform_stm32g4_poll_regular_channels();
+    foc_motor_background(&g_foc_motor, foc_platform_stm32g4_get_command_unit());
+    HAL_Delay(1);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -248,8 +256,15 @@ void HAL_ADCEx_InjectedConvCpltCallback(ADC_HandleTypeDef *hadc)
   UNUSED(hadc);
   if (hadc == &hadc1)
   {
+    foc_platform_stm32g4_control_timing_begin();
     foc_platform_stm32g4_build_adc_sample(&g_adc_sample);
     foc_motor_on_current_sample(&g_foc_motor, &g_adc_sample);
+
+    if (!foc_platform_stm32g4_control_timing_end() &&
+        g_foc_motor.run_request)
+    {
+      foc_motor_latch_fault(&g_foc_motor, FOC_FAULT_CONTROL_TIMEOUT);
+    }
   }
 
   /* NOTE : This function should not be modified. When the callback is needed,

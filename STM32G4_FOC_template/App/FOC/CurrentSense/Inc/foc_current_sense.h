@@ -88,14 +88,24 @@ void foc_current_sense_reset_offset(foc_current_sense_t *sense);
 /**
  * @brief 在 PWM 关闭或确认无相电流时累积零漂样本。
  *
+ * 该函数只负责估计各采样通道的静态 ADC 偏置，不做电流重构。调用期间必须保证功率级
+ * 不向电机施加电压，且相电流已衰减到近似 0A，否则真实电流会被误当成 offset 吸收。
+ * 对两电阻拓扑，只累积真实存在的两个通道，第三相仍在运行阶段通过 KCL 重构。
+ * 当前运行链路尚未实现单电阻扇区重构，配置为 1-shunt 时会返回 false 并置位
+ * `FOC_FAULT_CURRENT_TOPOLOGY_UNSUPPORTED`。
+ *
  * @param sense 电流采样对象指针。
  * @param sample 当前 ADC 原始采样。
- * @return true 表示零漂校准已经完成。
+ * @return true 表示零漂校准已经完成，后续样本可进入 `foc_current_sense_process_sample()`。
  */
 bool foc_current_sense_accumulate_offset(foc_current_sense_t *sense, const foc_adc_raw_sample_t *sample);
 
 /**
  * @brief 将 ADC 原始样本转换为物理电流、母线电压和命令量。
+ *
+ * 函数会完成拓扑支持检查、原始码值有效性检查、offset 扣除、LSB 到安培换算、两电阻第三相重构、
+ * 三相和一致性诊断、可选低通滤波，以及最终的 Clarke 变换。任何一步失败都会置位
+ * 对应故障并返回 false，此时调用方不应继续进入电流环。
  *
  * @param sense 电流采样对象指针。
  * @param sample 当前 ADC 原始采样。

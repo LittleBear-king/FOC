@@ -11,6 +11,15 @@
 #define FOC_CFG_SAMPLE_PERIOD_S                    (0.0001f)
 
 /**
+ * @brief 快环执行时间预算和周期超期门限。
+ *
+ * 执行时间超过控制周期的 80%，说明留给中断抖动和后台抢占的余量不足；
+ * 相邻采样入口超过标称周期的 150%，视为丢拍或严重中断延迟。
+ */
+#define FOC_CFG_CONTROL_EXECUTION_BUDGET_RATIO     (0.80f)
+#define FOC_CFG_CONTROL_PERIOD_LIMIT_RATIO         (1.50f)
+
+/**
  * @brief 默认闭环反馈来源。
  *
  * 模板工程已配置 TIM4 霍尔接口，因此默认先走霍尔闭环，方便首板安全调通。

@@ -56,7 +56,6 @@ typedef struct
     foc_pll_t pll;                      /**< PLL 状态。 */
     foc_alpha_beta_t flux_state;        /**< 电压模型磁链积分状态。 */
     foc_alpha_beta_t eta_state;         /**< 去除定子电感后的永磁体磁链估计。 */
-    foc_alpha_beta_t last_v_ab;         /**< 上一拍 alpha-beta 电压 [V]。 */
     foc_alpha_beta_t back_emf;          /**< 反电动势估计。 */
     foc_observer_output_t output;       /**< 当前输出。 */
     float hfi_phase_rad;                /**< HFI 载波相位 [rad]。 */
@@ -75,11 +74,18 @@ void foc_observer_reset(foc_observer_t *observer);
 
 /**
  * @brief 用开环角度和速度给 PLL 播种。
+ *
+ * 典型用于开环强拖即将切入无感闭环之前，让 PLL 从接近真实工况的相位和速度起步，
+ * 减少从零状态追赶带来的相位突跳。
  */
 void foc_observer_seed_open_loop(foc_observer_t *observer, float angle_rad, float speed_rad_s);
 
 /**
  * @brief 执行一次观测器更新。
+ *
+ * 调用方应传入上一拍真正下发到电机端的 alpha-beta 电压，而不是当前拍刚计算出的
+ * 电压命令。这样观测器电压模型与离散控制时序保持一致，避免出现“未来电压”。
+ * `output.valid`/`output.locked` 表示当前算法是否已经收敛到可接管闭环的程度。
  *
  * @param observer 观测器对象。
  * @param i_ab alpha-beta 电流反馈 [A]。

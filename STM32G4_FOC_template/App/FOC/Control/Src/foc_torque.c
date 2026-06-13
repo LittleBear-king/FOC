@@ -24,7 +24,7 @@ static float foc_torque_mtpa_id(const foc_torque_config_t *config, float iq_a)
     }
 
     root_term = (flux * flux) + (8.0f * delta_l * delta_l * iq_a * iq_a);
-    return (flux - sqrtf(root_term)) / (4.0f * delta_l);
+    return (flux - common_math_sqrtf(root_term)) / (4.0f * delta_l);
 }
 
 static float foc_torque_field_weakening_id(const foc_torque_config_t *config,
@@ -57,9 +57,14 @@ void foc_torque_build_current_ref(const foc_torque_config_t *config,
                                   foc_dq_t *current_ref_out)
 {
     float id_ref = 0.0f;
-    float id_limit = fminf(config->limits.field_weakening_current_a,
-                           config->limits.max_phase_current_a);
+    float id_limit = common_math_minf(config->limits.field_weakening_current_a,
+                                      config->limits.max_phase_current_a);
     float iq_limit_from_circle = 0.0f;
+
+    /*
+     * 这一步的职责不是“求最优转矩”，而是把上层抽象的转矩诉求变成物理上可执行、
+     * 且不越过电流边界的 dq 参考。
+     */
 
     /* 上层命令先受 Iq 限制，任何策略都不能绕过系统电流保护边界。 */
     float iq_ref = common_math_clampf(iq_command_a,
@@ -107,13 +112,13 @@ void foc_torque_build_current_ref(const foc_torque_config_t *config,
      */
     if (config->limits.max_phase_current_a > common_math_absf(current_ref_out->d))
     {
-        iq_limit_from_circle = sqrtf((config->limits.max_phase_current_a *
-                                      config->limits.max_phase_current_a) -
-                                     (current_ref_out->d * current_ref_out->d));
+        iq_limit_from_circle = common_math_sqrtf((config->limits.max_phase_current_a *
+                                                  config->limits.max_phase_current_a) -
+                                                 (current_ref_out->d * current_ref_out->d));
     }
 
-    iq_limit_from_circle = fminf(iq_limit_from_circle,
-                                 config->limits.max_iq_current_a);
+    iq_limit_from_circle = common_math_minf(iq_limit_from_circle,
+                                            config->limits.max_iq_current_a);
     current_ref_out->q = common_math_clampf(iq_ref,
                                              -iq_limit_from_circle,
                                              iq_limit_from_circle);

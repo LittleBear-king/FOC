@@ -8,6 +8,16 @@ extern "C" {
 #include "foc_current_sense.h"
 #include "foc_port.h"
 
+typedef struct
+{
+    uint32_t last_execution_cycles;     /**< 最近一拍快环执行周期数。 */
+    uint32_t max_execution_cycles;      /**< 上电以来最大快环执行周期数。 */
+    uint32_t last_period_cycles;        /**< 最近两次快环入口间隔周期数。 */
+    uint32_t max_period_cycles;         /**< 上电以来最大快环入口间隔周期数。 */
+    uint32_t execution_budget_cycles;   /**< 快环执行时间预算。 */
+    uint32_t period_limit_cycles;       /**< 相邻快环入口最大允许间隔。 */
+} foc_platform_control_timing_t;
+
 /**
  * @brief 初始化 STM32G4 平台端口。
  *
@@ -19,8 +29,27 @@ void foc_platform_stm32g4_init_port(foc_port_t *port);
  * @brief 启动当前板级 FOC 所需外设链路。
  *
  * 包括 OPAMP 自校准、ADC 校准和注入组、PWM 触发通道、比较器及霍尔捕获。
+ *
+ * @return true 表示全部外设已按安全顺序启动；false 表示启动失败且输出保持关闭。
  */
-void foc_platform_stm32g4_start(void);
+bool foc_platform_stm32g4_start(void);
+
+/**
+ * @brief 标记一次电流快环开始。
+ */
+void foc_platform_stm32g4_control_timing_begin(void);
+
+/**
+ * @brief 标记一次电流快环结束并检查执行时间和入口周期。
+ *
+ * @return true 表示当前执行时间和相邻入口周期均未超限。
+ */
+bool foc_platform_stm32g4_control_timing_end(void);
+
+/**
+ * @brief 获取快环执行时间和周期抖动统计。
+ */
+void foc_platform_stm32g4_get_control_timing(foc_platform_control_timing_t *timing);
 
 /**
  * @brief 低频轮询规则 ADC 通道。

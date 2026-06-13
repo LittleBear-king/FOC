@@ -89,6 +89,7 @@ void foc_current_controller_set_deadtime(foc_current_controller_t *controller,
 
 void foc_current_controller_reset(foc_current_controller_t *controller)
 {
+    /* 复位后 dq 电流环重新从“零积分、零上一拍电压”开始，适合故障后冷启动。 */
     foc_pi_reset(&controller->d_axis);
     foc_pi_reset(&controller->q_axis);
     (void)memset(&controller->last_v_dq, 0, sizeof(controller->last_v_dq));
@@ -107,6 +108,14 @@ void foc_current_controller_run(foc_current_controller_t *controller,
                                 foc_phase_duty_t *duty_out)
 {
     /*
+     * 输入输出边界：
+     *  - i_dq_ref / i_dq_meas 位于同步旋转坐标系，是 PI 的直接工作对象
+     *  - i_abc_meas 用于死区补偿判定三相导通方向
+     *  - v_ab_injection 允许在主电流环之外叠加 HFI/辨识电压
+     *
+     * 函数内部始终保持“先求 dq 主电压，再转换到 alpha-beta，再补偿/注入，再调制”
+     * 的顺序，避免不同坐标系量混合造成物理意义不清。
+     *
      * PMSM 在同步旋转坐标系下的稳态电压方程：
      *
      *   vd = Rs*id + Ld*did/dt - we*Lq*iq
@@ -141,7 +150,7 @@ void foc_current_controller_run(foc_current_controller_t *controller,
      * 当前 PI 自身有条件积分抗饱和；若后续要求更高动态性能，可加入矢量限幅后的
      * back-calculation，把实际输出与 PI 原始输出之差反馈到积分器。
      */
-    magnitude = sqrtf((vd * vd) + (vq * vq));
+    magnitude = common_math_sqrtf((vd * vd) + (vq * vq));
     if ((magnitude > v_limit) && (magnitude > 1.0e-6f))
     {
         scale = v_limit / magnitude;
@@ -176,8 +185,8 @@ void foc_current_controller_run(foc_current_controller_t *controller,
      * 死区补偿和高频注入可能使最终电压再次越过母线能力，因此调制前必须二次限幅。
      * 若省略此处，调制器会靠占空比裁剪兜底，输出矢量角度会发生不可控畸变。
      */
-    magnitude = sqrtf((v_ab_out->alpha * v_ab_out->alpha) +
-                      (v_ab_out->beta * v_ab_out->beta));
+    magnitude = common_math_sqrtf((v_ab_out->alpha * v_ab_out->alpha) +
+                                  (v_ab_out->beta * v_ab_out->beta));
     if ((magnitude > v_limit) && (magnitude > 1.0e-6f))
     {
         scale = v_limit / magnitude;
@@ -215,6 +224,7 @@ void foc_speed_controller_init(foc_speed_controller_t *controller,
 
 void foc_speed_controller_reset(foc_speed_controller_t *controller)
 {
+    /* 连同分频计数一起清零，确保重新使能时从完整周期开始积分。 */
     controller->counter = 0U;
     controller->iq_ref_a = 0.0f;
     foc_pi_reset(&controller->pi);
@@ -226,6 +236,9 @@ bool foc_speed_controller_run(foc_speed_controller_t *controller,
                               float *iq_ref_out)
 {
     /*
+     * 该函数输出的是“本拍应沿用的 Iq 参考”，而不是“本拍是否有新算出来的 Iq”。
+     * 因此即使返回 false，调用方也仍应使用 `iq_ref_out` 作为后续转矩策略输入。
+     *
      * 速度环通过 divider 在电流快环中分频运行。未到更新拍时保持上一拍 Iq，
      * 避免速度 PI 的实际采样周期与积分计算周期不一致。
      */

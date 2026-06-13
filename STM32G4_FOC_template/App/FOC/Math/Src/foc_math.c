@@ -40,6 +40,7 @@ void foc_math_park(const foc_alpha_beta_t *ab, float angle_rad, foc_dq_t *dq)
     float sin_theta = 0.0f;
     float cos_theta = 1.0f;
 
+    /* 这里的角度来自当前相位源，可以是开环积分角、传感器角或观测器角。 */
     foc_math_sin_cos(angle_rad, &sin_theta, &cos_theta);
 
     /*
@@ -78,7 +79,10 @@ void foc_math_svpwm(const foc_alpha_beta_t *v_ab,
     float phase_min = 0.0f;
     float offset = 0.0f;
 
-    if (vbus_v < 1.0e-3f)
+    if ((!common_math_isfinite(vbus_v)) ||
+        (!common_math_isfinite(v_ab->alpha)) ||
+        (!common_math_isfinite(v_ab->beta)) ||
+        (vbus_v < 1.0e-3f))
     {
         duty_out->duty_a = 0.5f;
         duty_out->duty_b = 0.5f;
@@ -97,8 +101,8 @@ void foc_math_svpwm(const foc_alpha_beta_t *v_ab,
     phase_b = ((-0.5f * v_ab->alpha) + (FOC_SQRT3_BY_2_F * v_ab->beta)) / vbus_v;
     phase_c = ((-0.5f * v_ab->alpha) - (FOC_SQRT3_BY_2_F * v_ab->beta)) / vbus_v;
 
-    phase_max = fmaxf(phase_a, fmaxf(phase_b, phase_c));
-    phase_min = fminf(phase_a, fminf(phase_b, phase_c));
+    phase_max = common_math_maxf(phase_a, common_math_maxf(phase_b, phase_c));
+    phase_min = common_math_minf(phase_a, common_math_minf(phase_b, phase_c));
     offset = 0.5f * (phase_max + phase_min);
 
     duty_out->duty_a = foc_math_clampf(0.5f + (phase_a - offset), min_duty, max_duty);

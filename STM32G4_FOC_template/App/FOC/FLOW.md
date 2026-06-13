@@ -65,6 +65,10 @@ flowchart LR
     Motor --> PWM
 ```
 
+平台同时使用 Cortex-M4 DWT 周期计数器记录快环执行时间和相邻入口周期。运行状态下
+任一指标超限都会通过 `foc_motor_latch_fault()` 锁存
+`FOC_FAULT_CONTROL_TIMEOUT` 并立即禁止 PWM。
+
 关键数据对象：
 
 | 数据对象 | 生产者 | 消费者 | 含义 |
@@ -73,7 +77,7 @@ flowchart LR
 | `foc_current_sense_t` | `CurrentSense` | `Observer`、`Control`、`Safety`、`Telemetry` | 零漂、三相电流、αβ 电流、母线电压和采样故障 |
 | `foc_sensor_feedback_t` | `Platform` + `Sensor/Hall` | `Startup`、`Safety` | 传感器电角度、电角速度和有效性 |
 | `foc_observer_output_t` | `Observer` | `Startup`、`Runtime` | 无感角度、速度、锁定状态和 HFI 注入电压 |
-| `foc_startup_output_t` | `Startup` | `Runtime`、`Control` | 本拍是否允许 PWM、相位来源、启动电流参考 |
+| `foc_startup_step_output_t` | `Startup` | `Runtime`、`Control` | 本拍是否允许 PWM、相位来源、启动电流参考 |
 | `foc_phase_duty_t` | `Control/Modulation` | `Platform PWM` | 三相占空比 |
 | `foc_runtime_telemetry_t` | `Runtime` | 调试/通信层 | 当前状态快照 |
 
@@ -170,7 +174,10 @@ flowchart TD
     SafeStop[port.pwm_disable_outputs<br/>复位 PI / last_v_ab]
     Telemetry[更新 telemetry]
 
-    ISR --> BuildSample --> FastLoop --> BusCmd --> OffsetReady
+    TimingBegin[DWT 快环计时开始]
+    TimingEnd[DWT 快环计时结束/超期检查]
+
+    ISR --> TimingBegin --> BuildSample --> FastLoop --> BusCmd --> OffsetReady
     OffsetReady -- 否 --> OffsetCalib --> ReadFb
     OffsetReady -- 是 --> ProcessCurrent --> CurrentValid
     CurrentValid -- 是 --> Observer
@@ -178,11 +185,11 @@ flowchart TD
     Observer --> ReadFb
     ReadFb --> Safety --> Startup --> CanPWM
 
-    CanPWM -- 否 --> SafeStop --> Telemetry
+    CanPWM -- 否 --> SafeStop --> Telemetry --> TimingEnd
     CanPWM -- 是 --> Park --> Closed
     Closed -- 是 --> SpeedTraj --> SpeedPI --> Torque --> CurrentPI
     Closed -- 否 --> StartupIq --> CurrentPI
-    CurrentPI --> Modulation --> PWMEnable --> PWMWrite --> Telemetry
+    CurrentPI --> Modulation --> PWMEnable --> PWMWrite --> Telemetry --> TimingEnd
 ```
 
 这一拍 FOC 的数据顺序：

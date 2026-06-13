@@ -20,6 +20,9 @@ typedef struct
 /**
  * @brief 根据转矩电流命令和电角速度生成 Id/Iq 给定。
  *
+ * 函数会先对上层 Iq 命令做边界限制，再按所选策略叠加 MTPA 和/或弱磁产生的 Id，
+ * 最后按总电流圆重新裁剪 Iq，确保 `sqrt(Id^2 + Iq^2)` 不超过系统电流能力。
+ *
  * @param config 转矩策略配置。
  * @param iq_command_a 上层速度环或转矩接口给出的 Iq 命令 [A]。
  * @param electrical_speed_rad_s 当前电角速度 [rad/s]。

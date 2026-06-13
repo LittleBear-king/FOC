@@ -4,20 +4,20 @@
 
 #include "foc_math.h"
 
-static void foc_startup_output_safe(foc_startup_output_t *output)
+static void foc_startup_output_safe(foc_startup_step_output_t *step_output)
 {
     /*
      * 每拍先建立“PWM 关闭、零电流”的安全默认输出。
      * 任一状态若忘记显式赋值，结果仍然是停机而不是保留上一拍危险命令。
      */
-    output->pwm_enable = false;
-    output->phase_source = FOC_PHASE_SOURCE_OPEN_LOOP;
-    output->electrical_angle_rad = 0.0f;
-    output->electrical_speed_rad_s = 0.0f;
-    output->current_ref.d = 0.0f;
-    output->current_ref.q = 0.0f;
-    output->handoff_ratio = 0.0f;
-    output->closed_loop_ready = false;
+    step_output->pwm_enable = false;
+    step_output->phase_source = FOC_PHASE_SOURCE_OPEN_LOOP;
+    step_output->electrical_angle_rad = 0.0f;
+    step_output->electrical_speed_rad_s = 0.0f;
+    step_output->current_ref.d = 0.0f;
+    step_output->current_ref.q = 0.0f;
+    step_output->handoff_ratio = 0.0f;
+    step_output->closed_loop_ready = false;
 }
 
 static void foc_startup_enter_state(foc_startup_t *startup, foc_startup_state_t state)
@@ -53,19 +53,21 @@ static float foc_startup_blend_angle(float from_rad, float to_rad, float ratio)
     return foc_math_wrap_pm_pi(from_rad + (delta * ratio));
 }
 
-static bool foc_startup_feedback_available(const foc_startup_t *startup,
-                                           const foc_startup_input_t *input)
+static bool foc_startup_feedback_available(foc_feedback_source_t feedback_source,
+                                           bool feedback_valid,
+                                           bool observer_valid,
+                                           bool observer_locked)
 {
     /*
      * 无感启动要求 valid 和 locked 同时成立；单纯“本拍有输出”不足以证明已收敛。
      * 有传感器模式只检查统一反馈接口的 valid 标志。
      */
-    if (startup->config.feedback_source == FOC_FEEDBACK_SOURCE_SENSORLESS)
+    if (feedback_source == FOC_FEEDBACK_SOURCE_SENSORLESS)
     {
-        return input->observer.valid && input->observer.locked;
+        return observer_valid && observer_locked;
     }
 
-    return input->feedback.valid;
+    return feedback_valid;
 }
 
 void foc_startup_init(foc_startup_t *startup, const foc_startup_config_t *config)
@@ -85,20 +87,25 @@ void foc_startup_reset(foc_startup_t *startup)
 }
 
 void foc_startup_step(foc_startup_t *startup,
-                      const foc_startup_input_t *input,
-                      foc_startup_output_t *output,
+                      const foc_startup_step_input_t *step_input,
+                      foc_startup_step_output_t *step_output,
                       uint32_t *fault_flags)
 {
-    foc_startup_output_safe(output);
+    /*
+     * 状态机每拍都先生成安全默认输出，再根据当前状态逐步“打开权限”：
+     * WAIT_BUS 只等待电源，ADC_CALIB 只等待零漂，对齐/强拖阶段只允许启动电流，
+     * 直到 CLOSED_LOOP 才声明速度环可以正式接管。
+     */
+    foc_startup_output_safe(step_output);
 
-    if (!input->run_request)
+    if (!step_input->run_request)
     {
         /* 停机请求立即清空启动历史，下次启动重新校准、对齐并建立观测器状态。 */
         foc_startup_reset(startup);
         return;
     }
 
-    if ((input->fault_flags != 0U) ||
+    if ((step_input->fault_flags != 0U) ||
         ((*fault_flags) != 0U && startup->state != FOC_STARTUP_STATE_IDLE))
     {
         /* 任一硬故障优先于正常状态转换，后续统一进入 FAULT 关闭 PWM。 */
@@ -116,7 +123,10 @@ void foc_startup_step(foc_startup_t *startup,
         *fault_flags |= FOC_FAULT_STARTUP_TIMEOUT;
     }
 
-    if (foc_startup_feedback_available(startup, input))
+    if (foc_startup_feedback_available(startup->config.feedback_source,
+                                       step_input->feedback.valid,
+                                       step_input->observer.valid,
+                                       step_input->observer.locked))
     {
         /*
          * 使用连续有效时间而不是累计有效时间：中间任何一次失锁都会清零。
@@ -138,7 +148,7 @@ void foc_startup_step(foc_startup_t *startup,
 
         case FOC_STARTUP_STATE_WAIT_BUS:
             /* 欠压时只等待，允许电源上电过程自然建立母线。 */
-            if (input->bus_voltage_v >= startup->config.min_bus_voltage_v)
+            if (step_input->bus_voltage_v >= startup->config.min_bus_voltage_v)
             {
                 foc_startup_enter_state(startup, FOC_STARTUP_STATE_ADC_CALIB);
             }
@@ -149,7 +159,7 @@ void foc_startup_step(foc_startup_t *startup,
              * 零漂校准期间 PWM 保持关闭，确保采样到模拟链路偏置而非相电流。
              * offset_ready 由 CurrentSense 模块负责判定。
              */
-            if (input->offset_ready)
+            if (step_input->offset_ready)
             {
                 startup->open_loop_angle_rad = startup->config.align_angle_rad;
                 startup->open_loop_speed_rad_s = 0.0f;
@@ -167,17 +177,17 @@ void foc_startup_step(foc_startup_t *startup,
             float align_ratio = foc_startup_ramp_ratio(startup->state_time_s,
                                                        startup->config.align_current_ramp_time_s);
 
-            output->pwm_enable = true;
-            output->phase_source = FOC_PHASE_SOURCE_OPEN_LOOP;
-            output->electrical_angle_rad = startup->config.align_angle_rad;
-            output->electrical_speed_rad_s = 0.0f;
-            output->current_ref.d = startup->config.align_current_a * align_ratio;
-            output->current_ref.q = 0.0f;
+            step_output->pwm_enable = true;
+            step_output->phase_source = FOC_PHASE_SOURCE_OPEN_LOOP;
+            step_output->electrical_angle_rad = startup->config.align_angle_rad;
+            step_output->electrical_speed_rad_s = 0.0f;
+            step_output->current_ref.d = startup->config.align_current_a * align_ratio;
+            step_output->current_ref.q = 0.0f;
 
             if (startup->state_time_s >= startup->config.align_time_s)
             {
                 if (startup->config.allow_direct_closed_loop &&
-                    input->feedback.valid &&
+                    step_input->feedback.valid &&
                     startup->config.feedback_source != FOC_FEEDBACK_SOURCE_SENSORLESS)
                 {
                     /* 霍尔/绝对值编码器有效时可跳过强拖，减少启动时间和反转风险。 */
@@ -200,8 +210,8 @@ void foc_startup_step(foc_startup_t *startup,
             float iq_ratio = foc_startup_ramp_ratio(startup->state_time_s,
                                                     startup->config.open_loop_current_ramp_time_s);
 
-            output->pwm_enable = true;
-            output->phase_source = FOC_PHASE_SOURCE_OPEN_LOOP;
+            step_output->pwm_enable = true;
+            step_output->phase_source = FOC_PHASE_SOURCE_OPEN_LOOP;
 
             startup->open_loop_speed_rad_s += startup->config.open_loop_accel_rad_s2 *
                                               startup->config.sample_period_s;
@@ -212,10 +222,10 @@ void foc_startup_step(foc_startup_t *startup,
                                                                (startup->open_loop_speed_rad_s *
                                                                 startup->config.sample_period_s));
 
-            output->electrical_angle_rad = startup->open_loop_angle_rad;
-            output->electrical_speed_rad_s = startup->open_loop_speed_rad_s;
-            output->current_ref.d = 0.0f;
-            output->current_ref.q = startup->config.open_loop_iq_a * iq_ratio;
+            step_output->electrical_angle_rad = startup->open_loop_angle_rad;
+            step_output->electrical_speed_rad_s = startup->open_loop_speed_rad_s;
+            step_output->current_ref.d = 0.0f;
+            step_output->current_ref.q = startup->config.open_loop_iq_a * iq_ratio;
 
             if (startup->config.feedback_source == FOC_FEEDBACK_SOURCE_SENSORLESS)
             {
@@ -229,7 +239,7 @@ void foc_startup_step(foc_startup_t *startup,
                     foc_startup_enter_state(startup, FOC_STARTUP_STATE_TRANSITION);
                 }
             }
-            else if (input->feedback.valid &&
+            else if (step_input->feedback.valid &&
                      (startup->open_loop_speed_rad_s >= (0.5f * startup->config.open_loop_target_rad_s)))
             {
                 foc_startup_enter_state(startup, FOC_STARTUP_STATE_TRANSITION);
@@ -254,14 +264,14 @@ void foc_startup_step(foc_startup_t *startup,
             }
 
             startup->transition_ratio = foc_math_clampf(ratio, 0.0f, 1.0f);
-            output->pwm_enable = true;
-            output->current_ref.d = 0.0f;
-            output->current_ref.q = startup->config.open_loop_iq_a * (1.0f - 0.5f * startup->transition_ratio);
-            output->handoff_ratio = startup->transition_ratio;
+            step_output->pwm_enable = true;
+            step_output->current_ref.d = 0.0f;
+            step_output->current_ref.q = startup->config.open_loop_iq_a * (1.0f - 0.5f * startup->transition_ratio);
+            step_output->handoff_ratio = startup->transition_ratio;
 
             if (startup->config.feedback_source == FOC_FEEDBACK_SOURCE_SENSORLESS)
             {
-                if (!input->observer.valid)
+                if (!step_input->observer.valid)
                 {
                     /* 切换过程中失锁直接失败，不继续用不可信角度驱动功率级。 */
                     foc_startup_enter_state(startup, FOC_STARTUP_STATE_FAULT);
@@ -269,31 +279,31 @@ void foc_startup_step(foc_startup_t *startup,
                     break;
                 }
 
-                target_angle = input->observer.electrical_angle_rad;
-                target_speed = input->observer.electrical_speed_rad_s;
-                output->phase_source = FOC_PHASE_SOURCE_OBSERVER;
+                target_angle = step_input->observer.electrical_angle_rad;
+                target_speed = step_input->observer.electrical_speed_rad_s;
+                step_output->phase_source = FOC_PHASE_SOURCE_OBSERVER;
             }
             else
             {
-                if (!input->feedback.valid)
+                if (!step_input->feedback.valid)
                 {
                     foc_startup_enter_state(startup, FOC_STARTUP_STATE_FAULT);
                     *fault_flags |= FOC_FAULT_SENSOR_INVALID;
                     break;
                 }
 
-                target_angle = input->feedback.electrical_angle_rad;
-                target_speed = input->feedback.electrical_speed_rad_s;
-                output->phase_source = (startup->config.feedback_source == FOC_FEEDBACK_SOURCE_HALL) ?
-                                       FOC_PHASE_SOURCE_HALL : FOC_PHASE_SOURCE_ENCODER;
+                target_angle = step_input->feedback.electrical_angle_rad;
+                target_speed = step_input->feedback.electrical_speed_rad_s;
+                step_output->phase_source = (startup->config.feedback_source == FOC_FEEDBACK_SOURCE_HALL) ?
+                                            FOC_PHASE_SOURCE_HALL : FOC_PHASE_SOURCE_ENCODER;
             }
 
-            output->electrical_angle_rad = foc_startup_blend_angle(startup->open_loop_angle_rad,
-                                                                   target_angle,
-                                                                   startup->transition_ratio);
-            output->electrical_speed_rad_s = ((1.0f - startup->transition_ratio) *
-                                              startup->open_loop_speed_rad_s) +
-                                             (startup->transition_ratio * target_speed);
+            step_output->electrical_angle_rad = foc_startup_blend_angle(startup->open_loop_angle_rad,
+                                                                        target_angle,
+                                                                        startup->transition_ratio);
+            step_output->electrical_speed_rad_s = ((1.0f - startup->transition_ratio) *
+                                                   startup->open_loop_speed_rad_s) +
+                                                  (startup->transition_ratio * target_speed);
 
             if (startup->transition_ratio >= 1.0f)
             {
@@ -304,42 +314,42 @@ void foc_startup_step(foc_startup_t *startup,
 
         case FOC_STARTUP_STATE_CLOSED_LOOP:
             /* 正常运行只发布选定反馈源；任何反馈失效都会转入故障停机。 */
-            output->pwm_enable = true;
-            output->closed_loop_ready = true;
-            output->handoff_ratio = 1.0f;
+            step_output->pwm_enable = true;
+            step_output->closed_loop_ready = true;
+            step_output->handoff_ratio = 1.0f;
 
             if (startup->config.feedback_source == FOC_FEEDBACK_SOURCE_SENSORLESS)
             {
-                if (!input->observer.valid)
+                if (!step_input->observer.valid)
                 {
                     foc_startup_enter_state(startup, FOC_STARTUP_STATE_FAULT);
                     *fault_flags |= FOC_FAULT_OBSERVER_UNLOCKED;
                     break;
                 }
 
-                output->phase_source = FOC_PHASE_SOURCE_OBSERVER;
-                output->electrical_angle_rad = input->observer.electrical_angle_rad;
-                output->electrical_speed_rad_s = input->observer.electrical_speed_rad_s;
+                step_output->phase_source = FOC_PHASE_SOURCE_OBSERVER;
+                step_output->electrical_angle_rad = step_input->observer.electrical_angle_rad;
+                step_output->electrical_speed_rad_s = step_input->observer.electrical_speed_rad_s;
             }
             else
             {
-                if (!input->feedback.valid)
+                if (!step_input->feedback.valid)
                 {
                     foc_startup_enter_state(startup, FOC_STARTUP_STATE_FAULT);
                     *fault_flags |= FOC_FAULT_SENSOR_INVALID;
                     break;
                 }
 
-                output->phase_source = (startup->config.feedback_source == FOC_FEEDBACK_SOURCE_HALL) ?
-                                       FOC_PHASE_SOURCE_HALL : FOC_PHASE_SOURCE_ENCODER;
-                output->electrical_angle_rad = input->feedback.electrical_angle_rad;
-                output->electrical_speed_rad_s = input->feedback.electrical_speed_rad_s;
+                step_output->phase_source = (startup->config.feedback_source == FOC_FEEDBACK_SOURCE_HALL) ?
+                                            FOC_PHASE_SOURCE_HALL : FOC_PHASE_SOURCE_ENCODER;
+                step_output->electrical_angle_rad = step_input->feedback.electrical_angle_rad;
+                step_output->electrical_speed_rad_s = step_input->feedback.electrical_speed_rad_s;
             }
             break;
 
         case FOC_STARTUP_STATE_FAULT:
             /* 保持 PWM 禁止并锁存启动失败，等待外部撤销运行请求后复位。 */
-            output->pwm_enable = false;
+            step_output->pwm_enable = false;
             *fault_flags |= FOC_FAULT_STARTUP_FAILED;
             break;
 

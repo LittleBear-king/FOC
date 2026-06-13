@@ -103,6 +103,10 @@ void foc_safety_clear_latched(foc_safety_t *safety);
 /**
  * @brief 执行一拍快速安全检查并返回全部锁存故障。
  *
+ * 该函数适合在电流 ISR 中调用，负责将 Break、STO、过流、母线异常、反馈丢失、
+ * 温度和 I²t 等条件统一转换成“本拍活动故障 + 历史锁存故障”。一旦某故障被锁存，
+ * 需要上层在确认条件消失后显式清除，防止功率级自动反复重启。
+ *
  * @param safety 安全管理器对象。
  * @param input 当前硬件及算法状态。
  * @return 当前全部锁存故障位。
@@ -111,6 +115,9 @@ uint32_t foc_safety_step_fast(foc_safety_t *safety, const foc_safety_input_t *in
 
 /**
  * @brief 将启动状态机等外部模块产生的故障汇入安全锁存。
+ *
+ * 该接口不重新评估故障条件本身，只负责把已经确认的外部故障并入锁存集合，保证
+ * Safety 与 Startup/CurrentSense/顶层运行时看到的是同一份“不可自动恢复”的故障历史。
  */
 void foc_safety_latch_external(foc_safety_t *safety, uint32_t fault_flags);
 

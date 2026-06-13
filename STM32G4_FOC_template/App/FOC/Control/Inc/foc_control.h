@@ -93,11 +93,18 @@ void foc_current_controller_set_deadtime(foc_current_controller_t *controller,
 
 /**
  * @brief 清空电流环积分状态和上一拍输出。
+ *
+ * 典型用于停机、故障切断或启动阶段尚未允许闭环时，避免历史积分量在重新使能 PWM
+ * 的第一拍突然释放成大电压命令。
  */
 void foc_current_controller_reset(foc_current_controller_t *controller);
 
 /**
  * @brief 执行一次电流环控制。
+ *
+ * 该函数完成 dq 电流误差 PI、电压前馈解耦、电压圆限幅、反 Park、死区补偿、可选
+ * alpha-beta 注入以及最终 PWM 调制。输出的 `v_ab_out` 和 `duty_out` 是已经过
+ * 限幅与补偿后的最终命令，可直接下发到逆变器或用于下一拍观测器电压模型。
  *
  * @param controller 电流环对象。
  * @param i_dq_ref dq 电流给定 [A]。
@@ -125,6 +132,9 @@ void foc_current_controller_run(foc_current_controller_t *controller,
 
 /**
  * @brief 初始化速度环。
+ *
+ * 速度环通常比分流快环低一个固定分频运行，输出的是 q 轴电流参考而不是电压命令，
+ * 由此与下游转矩策略和电流环形成标准级联结构。
  */
 void foc_speed_controller_init(foc_speed_controller_t *controller,
                                float bandwidth_rad_s,
@@ -134,11 +144,16 @@ void foc_speed_controller_init(foc_speed_controller_t *controller,
 
 /**
  * @brief 清空速度环状态。
+ *
+ * 清零后 `iq_ref_a` 恢复为 0A，下一次调用会重新按分频节奏建立速度 PI 输出。
  */
 void foc_speed_controller_reset(foc_speed_controller_t *controller);
 
 /**
  * @brief 执行一次速度环分频更新。
+ *
+ * 当尚未到达分频更新拍时，函数不会重新计算 PI，而是保持上一拍 Iq 输出。这样速度
+ * 环的积分周期与实际更新周期一致，不会因为被更高频的 ISR 反复调用而积分过快。
  *
  * @return true 表示本次真正计算了 PI；false 表示仅复用上一拍输出。
  */

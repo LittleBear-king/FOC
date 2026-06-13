@@ -18,6 +18,16 @@ float common_math_clampf(float value, float min_value, float max_value)
     return value;
 }
 
+float common_math_maxf(float a, float b)
+{
+    return fmaxf(a, b);
+}
+
+float common_math_minf(float a, float b)
+{
+    return fminf(a, b);
+}
+
 float common_math_absf(float value)
 {
     /*
@@ -37,18 +47,39 @@ float common_math_absf(float value)
     return value;
 }
 
+float common_math_sqrtf(float value)
+{
+    return sqrtf(value);
+}
+
+float common_math_atan2f(float y, float x)
+{
+    return atan2f(y, x);
+}
+
+float common_math_copysignf(float value, float sign)
+{
+    return copysignf(value, sign);
+}
+
+bool common_math_isfinite(float value)
+{
+    return isfinite(value) != 0;
+}
+
 float common_math_wrap_pm_pi(float angle_rad)
 {
-    /*
-     * 控制角每拍变化通常很小，循环只执行 0~1 次。
-     * 若输入可能是极大角度，可改用 fmodf 降低最坏执行时间。
-     */
-    while (angle_rad > COMMON_PI_F)
+    if (!common_math_isfinite(angle_rad))
+    {
+        return 0.0f;
+    }
+
+    angle_rad = fmodf(angle_rad, COMMON_TWO_PI_F);
+    if (angle_rad > COMMON_PI_F)
     {
         angle_rad -= COMMON_TWO_PI_F;
     }
-
-    while (angle_rad < -COMMON_PI_F)
+    else if (angle_rad < -COMMON_PI_F)
     {
         angle_rad += COMMON_TWO_PI_F;
     }
@@ -58,13 +89,13 @@ float common_math_wrap_pm_pi(float angle_rad)
 
 float common_math_wrap_0_2pi(float angle_rad)
 {
-    /* [0,2pi) 形式适合相位累加器和电角度扇区判断。 */
-    while (angle_rad >= COMMON_TWO_PI_F)
+    if (!common_math_isfinite(angle_rad))
     {
-        angle_rad -= COMMON_TWO_PI_F;
+        return 0.0f;
     }
 
-    while (angle_rad < 0.0f)
+    angle_rad = fmodf(angle_rad, COMMON_TWO_PI_F);
+    if (angle_rad < 0.0f)
     {
         angle_rad += COMMON_TWO_PI_F;
     }

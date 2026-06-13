@@ -21,9 +21,44 @@ typedef struct
     uint16_t latest_command_raw;
     foc_hall_t hall;
     bool pwm_outputs_enabled;
+    bool control_timing_started;
+    bool control_period_valid;
+    bool control_period_fault;
+    uint32_t control_start_cycle;
+    uint32_t previous_control_start_cycle;
+    foc_platform_control_timing_t control_timing;
 } foc_platform_stm32g4_context_t;
 
 static foc_platform_stm32g4_context_t g_platform_ctx;
+
+static uint32_t foc_platform_stm32g4_seconds_to_cycles(float seconds)
+{
+    float cycles = seconds * (float)SystemCoreClock;
+
+    if (cycles < 1.0f)
+    {
+        return 1U;
+    }
+
+    return (uint32_t)cycles;
+}
+
+static void foc_platform_stm32g4_control_timing_init(void)
+{
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CYCCNT = 0U;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+
+    g_platform_ctx.control_timing.execution_budget_cycles =
+        foc_platform_stm32g4_seconds_to_cycles(FOC_CFG_SAMPLE_PERIOD_S *
+                                               FOC_CFG_CONTROL_EXECUTION_BUDGET_RATIO);
+    g_platform_ctx.control_timing.period_limit_cycles =
+        foc_platform_stm32g4_seconds_to_cycles(FOC_CFG_SAMPLE_PERIOD_S *
+                                               FOC_CFG_CONTROL_PERIOD_LIMIT_RATIO);
+    g_platform_ctx.control_timing_started = false;
+    g_platform_ctx.control_period_valid = false;
+    g_platform_ctx.control_period_fault = false;
+}
 
 static uint32_t foc_platform_stm32g4_pwm_period_counts(void)
 {
@@ -107,10 +142,34 @@ static void foc_platform_stm32g4_pwm_disable_outputs(void *user_data)
     context->pwm_outputs_enabled = false;
 }
 
+static void foc_platform_stm32g4_stop_peripherals(void)
+{
+    foc_platform_stm32g4_pwm_disable_outputs(&g_platform_ctx);
+    (void)HAL_TIM_PWM_Stop(&htim1, TIM_CHANNEL_4);
+    (void)HAL_TIM_Base_Stop(&htim1);
+    (void)HAL_ADCEx_InjectedStop_IT(&hadc1);
+    (void)HAL_ADCEx_InjectedStop(&hadc2);
+    (void)HAL_TIMEx_HallSensor_Stop_IT(&htim4);
+    (void)HAL_COMP_Stop(&hcomp1);
+    (void)HAL_DAC_Stop(&hdac1, DAC_CHANNEL_1);
+    (void)HAL_DAC_Stop(&hdac3, DAC_CHANNEL_1);
+    (void)HAL_OPAMP_Stop(&hopamp1);
+    (void)HAL_OPAMP_Stop(&hopamp2);
+    (void)HAL_OPAMP_Stop(&hopamp3);
+}
+
 static void foc_platform_stm32g4_pwm_write(void *user_data, const foc_phase_duty_t *duty)
 {
     uint32_t period = foc_platform_stm32g4_pwm_period_counts();
-    (void)user_data;
+    foc_platform_stm32g4_context_t *context = (foc_platform_stm32g4_context_t *)user_data;
+
+    if ((!common_math_isfinite(duty->duty_a)) ||
+        (!common_math_isfinite(duty->duty_b)) ||
+        (!common_math_isfinite(duty->duty_c)))
+    {
+        foc_platform_stm32g4_pwm_disable_outputs(context);
+        return;
+    }
 
     /*
      * 调制层已按 min_duty/max_duty 保留采样窗口，这里再次限制到物理 [0,1]，
@@ -129,11 +188,21 @@ static bool foc_platform_stm32g4_get_feedback(void *user_data,
 
     (void)memset(feedback, 0, sizeof(*feedback));
 
-    if (source == FOC_FEEDBACK_SOURCE_HALL)
+    switch (source)
     {
+    case FOC_FEEDBACK_SOURCE_HALL:
         return foc_hall_get_feedback(&context->hall, HAL_GetTick(), feedback);
+
+    case FOC_FEEDBACK_SOURCE_ENCODER:
+    case FOC_FEEDBACK_SOURCE_SENSORLESS:
+    default:
+        break;
     }
 
+    /*
+     * 当前 STM32G4 板级适配只接入 Hall。编码器需要单独实现 ABZ/SPI 驱动；
+     * 无感反馈由 Runtime 调用 Observer 生成，不应从平台传感器接口伪造。
+     */
     return false;
 }
 
@@ -221,33 +290,59 @@ void foc_platform_stm32g4_init_port(foc_port_t *port)
     port->set_status_led = foc_platform_stm32g4_set_status_led;
 }
 
-void foc_platform_stm32g4_start(void)
+bool foc_platform_stm32g4_start(void)
 {
     /*
      * STM32G4 内置 OPAMP 的失调和增益存在器件公差，上电先自校准再启动，
      * 可以显著减小电流零点漂移，避免把模拟前端误差误判成 PI 参数问题。
      */
-    (void)HAL_OPAMP_SelfCalibrate(&hopamp1);
-    (void)HAL_OPAMP_SelfCalibrate(&hopamp2);
-    (void)HAL_OPAMP_SelfCalibrate(&hopamp3);
-
-    HAL_OPAMP_Start(&hopamp1);
-    HAL_OPAMP_Start(&hopamp2);
-    HAL_OPAMP_Start(&hopamp3);
-
-    HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
-    HAL_ADCEx_Calibration_Start(&hadc2, ADC_SINGLE_ENDED);
+    if ((HAL_OPAMP_SelfCalibrate(&hopamp1) != HAL_OK) ||
+        (HAL_OPAMP_SelfCalibrate(&hopamp2) != HAL_OK) ||
+        (HAL_OPAMP_SelfCalibrate(&hopamp3) != HAL_OK) ||
+        (HAL_OPAMP_Start(&hopamp1) != HAL_OK) ||
+        (HAL_OPAMP_Start(&hopamp2) != HAL_OK) ||
+        (HAL_OPAMP_Start(&hopamp3) != HAL_OK) ||
+        (HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED) != HAL_OK) ||
+        (HAL_ADCEx_Calibration_Start(&hadc2, ADC_SINGLE_ENDED) != HAL_OK))
+    {
+        goto startup_failed;
+    }
 
     __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_JEOC);
     __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_EOC);
     __HAL_ADC_CLEAR_FLAG(&hadc2, ADC_FLAG_JEOC);
 
     /*
+     * 先建立 DAC 比较阈值、比较器硬件关断和霍尔反馈，再启动 ADC/TIM 触发。
+     * 这样第一拍控制中断到来时，保护链和位置反馈已经处于可用状态。
+     */
+    if ((HAL_DAC_SetValue(&hdac3, DAC_CHANNEL_1, DAC_ALIGN_12B_R, 3000U) != HAL_OK) ||
+        (HAL_DAC_Start(&hdac3, DAC_CHANNEL_1) != HAL_OK) ||
+        (HAL_DAC_Start(&hdac1, DAC_CHANNEL_1) != HAL_OK) ||
+        (HAL_COMP_Start(&hcomp1) != HAL_OK) ||
+        (HAL_TIMEx_HallSensor_Start_IT(&htim4) != HAL_OK))
+    {
+        goto startup_failed;
+    }
+
+    if (HAL_COMP_GetOutputLevel(&hcomp1) == COMP_OUTPUT_LEVEL_HIGH)
+    {
+        goto startup_failed;
+    }
+
+    foc_hall_set_initial_state(&g_platform_ctx.hall,
+                               foc_platform_stm32g4_read_hall_state(),
+                               HAL_GetTick());
+
+    /*
      * 电流通道使用 PWM 硬件触发的注入组。ADC1 开中断作为一拍 FOC 的统一入口，
      * ADC2 同步启动但不重复触发控制 ISR。
      */
-    HAL_ADCEx_InjectedStart_IT(&hadc1);
-    HAL_ADCEx_InjectedStart(&hadc2);
+    if ((HAL_ADCEx_InjectedStart_IT(&hadc1) != HAL_OK) ||
+        (HAL_ADCEx_InjectedStart(&hadc2) != HAL_OK))
+    {
+        goto startup_failed;
+    }
 
     /*
      * TIM1 CH4 只作为 ADC 触发时基，不接功率输出。采样点应位于开关噪声较小且
@@ -255,22 +350,76 @@ void foc_platform_stm32g4_start(void)
      */
     TIM1->CCR4 = foc_platform_stm32g4_pwm_period_counts() - 1U;
     __HAL_TIM_CLEAR_FLAG(&htim1, TIM_FLAG_BREAK);
-    HAL_TIM_Base_Start(&htim1);
-    HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_4);
+    foc_platform_stm32g4_control_timing_init();
 
-    HAL_DAC_SetValue(&hdac3, DAC_CHANNEL_1, DAC_ALIGN_12B_R, 3000U);
-    HAL_DAC_Start(&hdac3, DAC_CHANNEL_1);
-    HAL_DAC_Start(&hdac1, DAC_CHANNEL_1);
-    HAL_COMP_Start(&hcomp1);
-    HAL_TIMEx_HallSensor_Start_IT(&htim4);
+    if ((HAL_TIM_Base_Start(&htim1) != HAL_OK) ||
+        (HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_4) != HAL_OK))
+    {
+        goto startup_failed;
+    }
 
-    /*
-     * 上电先读取静态霍尔码，使零速时也能获得扇区角度；速度只有捕获到合法相邻边沿
-     * 后才更新。若静态码为 000/111，则反馈保持无效并阻止闭环启动。
-     */
-    foc_hall_set_initial_state(&g_platform_ctx.hall,
-                               foc_platform_stm32g4_read_hall_state(),
-                               HAL_GetTick());
+    return true;
+
+startup_failed:
+    foc_platform_stm32g4_stop_peripherals();
+    return false;
+}
+
+void foc_platform_stm32g4_control_timing_begin(void)
+{
+    uint32_t now = DWT->CYCCNT;
+
+    g_platform_ctx.control_period_fault = false;
+
+    if (g_platform_ctx.control_period_valid)
+    {
+        uint32_t period_cycles = now - g_platform_ctx.previous_control_start_cycle;
+
+        g_platform_ctx.control_timing.last_period_cycles = period_cycles;
+        if (period_cycles > g_platform_ctx.control_timing.max_period_cycles)
+        {
+            g_platform_ctx.control_timing.max_period_cycles = period_cycles;
+        }
+
+        if (period_cycles > g_platform_ctx.control_timing.period_limit_cycles)
+        {
+            g_platform_ctx.control_period_fault = true;
+        }
+    }
+
+    g_platform_ctx.previous_control_start_cycle = now;
+    g_platform_ctx.control_period_valid = true;
+    g_platform_ctx.control_start_cycle = now;
+    g_platform_ctx.control_timing_started = true;
+}
+
+bool foc_platform_stm32g4_control_timing_end(void)
+{
+    uint32_t execution_cycles = 0U;
+
+    if (!g_platform_ctx.control_timing_started)
+    {
+        return false;
+    }
+
+    execution_cycles = DWT->CYCCNT - g_platform_ctx.control_start_cycle;
+    g_platform_ctx.control_timing.last_execution_cycles = execution_cycles;
+    if (execution_cycles > g_platform_ctx.control_timing.max_execution_cycles)
+    {
+        g_platform_ctx.control_timing.max_execution_cycles = execution_cycles;
+    }
+
+    g_platform_ctx.control_timing_started = false;
+    return (!g_platform_ctx.control_period_fault) &&
+           (execution_cycles <= g_platform_ctx.control_timing.execution_budget_cycles);
+}
+
+void foc_platform_stm32g4_get_control_timing(foc_platform_control_timing_t *timing)
+{
+    if (timing != 0)
+    {
+        *timing = g_platform_ctx.control_timing;
+    }
 }
 
 void foc_platform_stm32g4_poll_regular_channels(void)
