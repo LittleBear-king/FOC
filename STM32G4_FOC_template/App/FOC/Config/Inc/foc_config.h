@@ -1,3 +1,12 @@
+/**
+ * @file    foc_config.h
+ * @brief   FOC 工程级静态配置入口，集中定义快环周期、默认模式和硬件缩放参数。
+ *
+ * 关键内容:
+ * - 控制/速度/安全环默认周期和分频。
+ * - 母线电压、电流采样、PWM 限幅等首板 bring-up 参数。
+ * - 运行模式、反馈来源和调制策略的默认选择。
+ */
 #ifndef FOC_CONFIG_H
 #define FOC_CONFIG_H
 
@@ -136,24 +145,24 @@
 #define FOC_CFG_HFI_FREQUENCY_HZ                   (1000.0f)
 
 /**
- * @brief 启动强拖状态最长持续时间。
+ * @brief 启动序列最长持续时间。
  */
-#define FOC_CFG_STARTUP_TIMEOUT_S                  (5.0f)
+#define FOC_CFG_START_SEQUENCE_TIMEOUT_S           (5.0f)
 
 /**
  * @brief 对齐阶段电流爬升时间。
  */
-#define FOC_CFG_STARTUP_ALIGN_RAMP_TIME_S          (0.10f)
+#define FOC_CFG_START_SEQUENCE_ALIGN_RAMP_TIME_S   (0.10f)
 
 /**
  * @brief 开环强拖电流爬升时间。
  */
-#define FOC_CFG_STARTUP_OPEN_LOOP_IQ_RAMP_TIME_S   (0.20f)
+#define FOC_CFG_START_SEQUENCE_OPEN_LOOP_IQ_RAMP_TIME_S   (0.20f)
 
 /**
  * @brief 观测器连续锁定多久后允许闭环接管。
  */
-#define FOC_CFG_STARTUP_OBSERVER_LOCK_TIME_S       (0.02f)
+#define FOC_CFG_START_SEQUENCE_OBSERVER_LOCK_TIME_S (0.02f)
 
 /**
  * @brief 正常运行速度给定上升斜率 [机械 rad/s^2]。

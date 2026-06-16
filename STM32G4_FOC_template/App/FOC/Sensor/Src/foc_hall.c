@@ -1,3 +1,11 @@
+/**
+ * @file    foc_hall.c
+ * @brief   霍尔传感器扇区解码、方向判断和速度估算实现。
+ *
+ * 关键函数:
+ * - foc_hall_on_edge(): 根据扇区跳变更新方向、速度和有效性。
+ * - foc_hall_get_feedback(): 把霍尔扇区中心角和速度转换为统一反馈输出。
+ */
 #include "foc_hall.h"
 
 #include <string.h>

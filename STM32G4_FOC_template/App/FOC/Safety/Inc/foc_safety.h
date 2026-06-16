@@ -1,3 +1,12 @@
+/**
+ * @file    foc_safety.h
+ * @brief   FOC 安全管理器接口，统一处理电压、电流、温度、反馈和硬件保护故障。
+ *
+ * 关键函数:
+ * - foc_safety_step_fast(): 快环安全检查入口，输出锁存故障位。
+ * - foc_safety_latch_external(): 把平台层或其他子系统故障并入安全锁存。
+ * - foc_safety_clear_latched(): 在满足清故障条件时释放锁存状态。
+ */
 #ifndef FOC_SAFETY_H
 #define FOC_SAFETY_H
 
@@ -117,7 +126,7 @@ uint32_t foc_safety_step_fast(foc_safety_t *safety, const foc_safety_input_t *in
  * @brief 将启动状态机等外部模块产生的故障汇入安全锁存。
  *
  * 该接口不重新评估故障条件本身，只负责把已经确认的外部故障并入锁存集合，保证
- * Safety 与 Startup/CurrentSense/顶层运行时看到的是同一份“不可自动恢复”的故障历史。
+ * Safety 与 StartSequence/CurrentSense/顶层运行时看到的是同一份“不可自动恢复”的故障历史。
  */
 void foc_safety_latch_external(foc_safety_t *safety, uint32_t fault_flags);
 

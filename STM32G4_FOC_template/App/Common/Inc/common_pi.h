@@ -1,3 +1,12 @@
+/**
+ * @file    common_pi.h
+ * @brief   通用 PI 控制器接口，带积分限幅和输出限幅。
+ *
+ * 关键函数:
+ * - common_pi_init(): 配置增益、积分限幅和输出限幅。
+ * - common_pi_set_limits(): 运行时更新限幅并裁剪已有积分状态。
+ * - common_pi_run(): 执行一次带条件积分抗饱和的 PI 计算。
+ */
 #ifndef COMMON_PI_H
 #define COMMON_PI_H
 

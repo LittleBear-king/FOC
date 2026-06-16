@@ -1,3 +1,11 @@
+/**
+ * @file    foc_observer.h
+ * @brief   统一无感观测器接口，支持 Flux PLL、SMO、MRAS 占位和 HFI 启动路径。
+ *
+ * 关键函数:
+ * - foc_observer_seed_open_loop(): 用开环角度/速度给 PLL 建立初始状态。
+ * - foc_observer_run(): 根据配置运行对应观测器并输出角度、速度和锁定状态。
+ */
 #ifndef FOC_OBSERVER_H
 #define FOC_OBSERVER_H
 

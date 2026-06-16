@@ -1,3 +1,10 @@
+/**
+ * @file    foc_torque.c
+ * @brief   转矩到 Id/Iq 电流参考的策略实现。
+ *
+ * 关键函数:
+ * - foc_torque_build_current_ref(): 统一执行 Iq 限幅、MTPA、弱磁和电流圆约束。
+ */
 #include "foc_torque.h"
 
 #include <math.h>

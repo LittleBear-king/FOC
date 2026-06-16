@@ -1,3 +1,11 @@
+/**
+ * @file    foc_pid_autotune.h
+ * @brief   继电反馈 PI/PID 自整定接口，用于安全整定模式下估算控制参数。
+ *
+ * 关键函数:
+ * - foc_pid_autotune_init(): 配置继电幅值和迟滞。
+ * - foc_pid_autotune_step(): 产生继电输出并在振荡稳定后给出推荐增益。
+ */
 #ifndef FOC_PID_AUTOTUNE_H
 #define FOC_PID_AUTOTUNE_H
 

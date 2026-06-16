@@ -138,7 +138,7 @@ Encoder::Encoder(TIM_HandleTypeDef* timer, Stm32Gpio index_gpio,
 
 > **逐行解读①**：构造函数采用**依赖注入模式**——所有硬件资源（Timer、GPIO、SPI仲裁器）通过构造函数参数传入，而非在Encoder内部硬编码。这使得Encoder成为与具体硬件引脚解耦的组件，便于单元测试和不同硬件版本的移植。
 >
-> **逐行解读②**：STM32F405有两个高级定时器（TIM1和TIM8），每个都可配置为Encoder模式进行正交解码。ODrive为两个Axis各分配一个定时器：M0使用TIM1，M1使用TIM8。
+> **逐行解读②**：正交编码器接口并不要求必须使用高级定时器；STM32F405的多路定时器都可配置为Encoder模式。ODrive在该硬件版本中为两个Axis分别分配了两个增量编码器定时器：M0使用TIM3，M1使用TIM4；而TIM1和TIM8主要负责两路电机的三相PWM输出。
 >
 > **逐行解读③**：Hall传感器的A/B/C三路各自独立GPIO，分别传入。这使得Hall传感器的引脚配置可以灵活调整，无需修改Encoder类代码。
 

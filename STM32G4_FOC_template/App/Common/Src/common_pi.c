@@ -1,3 +1,12 @@
+/**
+ * @file    common_pi.c
+ * @brief   通用 PI 控制器实现，包含限幅和条件积分抗饱和。
+ *
+ * 关键函数:
+ * - common_pi_init(): 初始化控制器参数和状态。
+ * - common_pi_set_limits(): 动态更新限幅并保护积分状态。
+ * - common_pi_run(): 计算比例项、候选积分项和最终限幅输出。
+ */
 #include "common_pi.h"
 
 #include "common_math.h"

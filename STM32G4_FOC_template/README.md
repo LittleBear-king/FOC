@@ -5,11 +5,15 @@
 ## 快速入口
 
 - 详细工程说明、上板步骤和调试方法见 [docs/FOC_PROJECT_GUIDE.md](docs/FOC_PROJECT_GUIDE.md)。
+- 首次上板逐步验证清单见 [docs/BOARD_BRINGUP_VALIDATION.md](docs/BOARD_BRINGUP_VALIDATION.md)。
 - FOC 模块目录说明见 [App/FOC/README.md](App/FOC/README.md)。
 - 快环数据流和控制流见 [App/FOC/FLOW.md](App/FOC/FLOW.md)。
 - 工业化改造清单见 [App/FOC/INDUSTRIALIZATION_PLAN.md](App/FOC/INDUSTRIALIZATION_PLAN.md)。
 - 当前能力审计见 [App/FOC/BUILD_STATUS.md](App/FOC/BUILD_STATUS.md)。
 - 主机侧单元测试见 [Tests/host/README.md](Tests/host/README.md)。
+- 架构决策记录 (ADR) 见 [docs/decisions/](docs/decisions/)。
+- 接口设计约定见 [docs/INTERFACE_CONVENTIONS.md](docs/INTERFACE_CONVENTIONS.md)。
+- 机器人 FOC 规格说明见 [docs/SPEC_ROBOT_FOC.md](docs/SPEC_ROBOT_FOC.md)。
 
 ## 最常用命令
 

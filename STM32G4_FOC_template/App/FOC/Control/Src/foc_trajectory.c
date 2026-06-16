@@ -1,3 +1,11 @@
+/**
+ * @file    foc_trajectory.c
+ * @brief   速度斜坡和位置梯形轨迹实现。
+ *
+ * 关键函数:
+ * - foc_trajectory_step_velocity(): 一阶斜坡方式限制速度命令变化率。
+ * - foc_trajectory_step_position(): 按最大速度/加减速度生成位置轨迹。
+ */
 #include "foc_trajectory.h"
 
 #include <math.h>

@@ -1,3 +1,11 @@
+/**
+ * @file    foc_sync.c
+ * @brief   多轴速度/位置同步补偿实现。
+ *
+ * 关键函数:
+ * - foc_sync_init(): 配置同步比例增益和补偿限幅。
+ * - foc_sync_run_speed()/foc_sync_run_position(): 计算主从偏差并输出限幅修正量。
+ */
 #include "foc_sync.h"
 
 #include <string.h>

@@ -1,3 +1,12 @@
+/**
+ * @file    foc_identification.h
+ * @brief   电机参数辨识接口，输出 Rs、Ld/Lq、磁链和可选惯量。
+ *
+ * 关键函数:
+ * - foc_identification_accumulate_resistance(): DC 注入稳态下累积估算相电阻。
+ * - foc_identification_measure_axis_inductance(): 按指定 d/q 轴记录电感结果。
+ * - foc_identification_accumulate_flux(): 基于反电动势和速度估算永磁磁链。
+ */
 #ifndef FOC_IDENTIFICATION_H
 #define FOC_IDENTIFICATION_H
 

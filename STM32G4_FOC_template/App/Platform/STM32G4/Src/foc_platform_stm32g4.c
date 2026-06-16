@@ -1,3 +1,12 @@
+/**
+ * @file    foc_platform_stm32g4.c
+ * @brief   STM32G4 HAL 平台适配实现，负责 PWM/ADC/COMP/Hall 与 FOC Runtime 对接。
+ *
+ * 关键函数:
+ * - foc_platform_stm32g4_init_port(): 注册平台回调给 FOC Runtime。
+ * - foc_platform_stm32g4_start(): 启动功率控制相关外设。
+ * - foc_platform_stm32g4_control_timing_begin()/end(): 记录快环执行时间和周期裕量。
+ */
 #include "foc_platform_stm32g4.h"
 
 #include <string.h>
@@ -256,9 +265,9 @@ void foc_platform_stm32g4_init_port(foc_port_t *port)
     foc_hall_config_t hall_config;
     uint32_t index = 0U;
 
-    (void)memset(&g_platform_ctx, 0, sizeof(g_platform_ctx));
-    (void)memset(port, 0, sizeof(*port));
-    (void)memset(&hall_config, 0, sizeof(hall_config));
+    memset(&g_platform_ctx, 0, sizeof(g_platform_ctx));
+    memset(port, 0, sizeof(*port));
+    memset(&hall_config, 0, sizeof(hall_config));
 
     for (index = 0U; index < 8U; ++index)
     {
@@ -367,28 +376,49 @@ startup_failed:
 
 void foc_platform_stm32g4_control_timing_begin(void)
 {
+    /*
+     * DWT->CYCCNT 是 Cortex-M4 内核的自由运行周期计数器，每个 CPU 时钟加 1。
+     * 这里在 FOC 快环入口读取它，用于监控：
+     * 1. 相邻两次快环入口之间的实际周期，检查中断是否延迟或丢失；
+     * 2. 本次快环的开始时刻，供 control_timing_end() 计算执行耗时。
+     *
+     * uint32_t 无符号减法能够自然处理 CYCCNT 计数器回绕。
+     */
     uint32_t now = DWT->CYCCNT;
 
+    /* 每拍先清除周期超限标志；若本次检查超限，下面会重新置位。 */
     g_platform_ctx.control_period_fault = false;
 
+    /*
+     * 第一次进入快环时还没有“上一次入口时间”，因此跳过周期计算。
+     * 从第二次进入开始，period_cycles 才是有效的相邻入口间隔。
+     */
     if (g_platform_ctx.control_period_valid)
     {
         uint32_t period_cycles = now - g_platform_ctx.previous_control_start_cycle;
 
+        /* 保存最近一次实际快环周期，并维护上电以来观测到的最大周期。 */
         g_platform_ctx.control_timing.last_period_cycles = period_cycles;
         if (period_cycles > g_platform_ctx.control_timing.max_period_cycles)
         {
             g_platform_ctx.control_timing.max_period_cycles = period_cycles;
         }
 
+        /*
+         * 周期超过允许上限通常意味着高优先级中断阻塞、快环中断丢失，
+         * 或系统负载过高。这里只记录故障，后续由平台反馈/安全模块决定停机。
+         */
         if (period_cycles > g_platform_ctx.control_timing.period_limit_cycles)
         {
             g_platform_ctx.control_period_fault = true;
         }
     }
 
+    /* 为下一拍周期测量保存入口时间。 */
     g_platform_ctx.previous_control_start_cycle = now;
     g_platform_ctx.control_period_valid = true;
+
+    /* 为本拍执行时间测量保存起点，由 control_timing_end() 读取并计算耗时。 */
     g_platform_ctx.control_start_cycle = now;
     g_platform_ctx.control_timing_started = true;
 }

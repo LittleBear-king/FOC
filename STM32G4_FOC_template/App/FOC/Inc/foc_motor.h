@@ -1,3 +1,12 @@
+/**
+ * @file    foc_motor.h
+ * @brief   单轴 FOC 电机运行时顶层接口。
+ *
+ * 关键函数:
+ * - foc_motor_init_with_config(): 使用平台端口和配置初始化整套 FOC 状态机。
+ * - foc_motor_background(): 慢速后台任务，处理命令、轨迹、启动序列和故障状态。
+ * - foc_motor_on_current_sample(): ADC/PWM 快环入口，执行采样、保护、观测和电流控制。
+ */
 #ifndef FOC_MOTOR_H
 #define FOC_MOTOR_H
 
@@ -7,6 +16,7 @@ extern "C" {
 
 #include "foc_control.h"
 #include "foc_current_sense.h"
+#include "foc_encoder.h"
 #include "foc_observer.h"
 #include "foc_parameters.h"
 #include "foc_port.h"
@@ -18,7 +28,7 @@ extern "C" {
 /**
  * @brief 顶层电机控制对象。
  *
- * 该对象只承担模块编排：采样处理、启动状态机、反馈选择、级联控制、观测器和 PWM 输出。
+ * 该对象只承担模块编排：采样处理、启动序列、反馈选择、级联控制、观测器和 PWM 输出。
  * 所有硬件访问都通过 foc_port_t 回调完成，因此算法模块可以复用到其他 MCU。
  */
 typedef struct
@@ -39,8 +49,9 @@ typedef struct
     foc_torque_config_t torque_config;         /**< MTPA/弱磁等转矩策略配置。 */
     foc_trajectory_t speed_trajectory;         /**< 速度给定斜坡。 */
     foc_observer_t observer;                   /**< 统一观测器对象。 */
-    foc_startup_t startup;                     /**< 启动状态机。 */
+    foc_start_sequence_t start_sequence;       /**< 启动序列。 */
     foc_safety_t safety;                       /**< 与平台无关的故障检测和锁存管理器。 */
+    foc_encoder_t encoder;                     /**< 编码器对象（ABZ 或 SPI 绝对值）。 */
     foc_alpha_beta_t last_v_ab;                /**< 上一拍 alpha-beta 电压，供观测器使用。 */
     foc_runtime_telemetry_t telemetry;         /**< 调试遥测快照。 */
 } foc_motor_t;

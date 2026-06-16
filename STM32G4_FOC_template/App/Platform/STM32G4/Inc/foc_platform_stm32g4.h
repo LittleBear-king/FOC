@@ -1,3 +1,12 @@
+/**
+ * @file    foc_platform_stm32g4.h
+ * @brief   STM32G4 平台适配接口，把 HAL 外设连接到通用 FOC port。
+ *
+ * 关键函数:
+ * - foc_platform_stm32g4_init_port(): 填充 FOC Runtime 所需的平台回调。
+ * - foc_platform_stm32g4_start(): 启动 ADC、PWM、比较器和霍尔捕获等外设。
+ * - foc_platform_stm32g4_build_adc_sample(): 组装快环使用的原始 ADC 采样。
+ */
 #ifndef FOC_PLATFORM_STM32G4_H
 #define FOC_PLATFORM_STM32G4_H
 

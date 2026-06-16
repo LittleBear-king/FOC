@@ -314,7 +314,7 @@
           </ArmAdsMisc>
           <Cads>
             <interw>1</interw>
-            <Optim>4</Optim>
+            <Optim>1</Optim>
             <oTime>0</oTime>
             <SplitLS>0</SplitLS>
             <OneElfS>1</OneElfS>
@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32G431xx,__TARGET_FPU_VFP,__FPU_PRESENT,ARM_MATH_CM4</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../App/Common/Inc;../App/FOC/Inc;../App/FOC/Config/Inc;../App/FOC/Math/Inc;../App/FOC/Control/Inc;../App/FOC/Observer/Inc;../App/FOC/Startup/Inc;../App/FOC/CurrentSense/Inc;../App/FOC/Sensor/Inc;../App/FOC/Safety/Inc;../App/FOC/Calibration/Inc;../App/FOC/MultiAxis/Inc;../App/Platform/STM32G4/Inc;              ../Drivers/STM32G4xx_HAL_Driver/Inc;              ../Drivers/STM32G4xx_HAL_Driver/Inc/Legacy;              ../Drivers/CMSIS/Device/ST/STM32G4xx/Include;              ../Drivers/CMSIS/Include;  ../Middlewares/ST/ARM/DSP/Inc</IncludePath>
+              <IncludePath>../Core/Inc;../App/Common/Inc;../App/FOC/Inc;../App/FOC/Config/Inc;../App/FOC/Math/Inc;../App/FOC/Control/Inc;../App/FOC/Observer/Inc;../App/FOC/Startup/Inc;../App/FOC/CurrentSense/Inc;../App/FOC/Sensor/Inc;../App/FOC/Safety/Inc;../App/FOC/Calibration/Inc;../App/FOC/MultiAxis/Inc;../App/Platform/STM32G4/Inc;              ../App/Protocol/CANopen/Inc;              ../Drivers/STM32G4xx_HAL_Driver/Inc;              ../Drivers/STM32G4xx_HAL_Driver/Inc/Legacy;              ../Drivers/CMSIS/Device/ST/STM32G4xx/Include;              ../Drivers/CMSIS/Include;  ../Middlewares/ST/ARM/DSP/Inc</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -887,6 +887,16 @@
               <FileType>1</FileType>
               <FilePath>../App/Common/Src/common_ramp.c</FilePath>
             </File>
+            <File>
+              <FileName>common_crc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Common/Src/common_crc.c</FilePath>
+            </File>
+            <File>
+              <FileName>common_perf.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Common/Src/common_perf.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -962,6 +972,16 @@
               <FileType>1</FileType>
               <FilePath>../App/FOC/Observer/Src/foc_observer.c</FilePath>
             </File>
+            <File>
+              <FileName>foc_observer_smo.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/FOC/Observer/Src/foc_observer_smo.c</FilePath>
+            </File>
+            <File>
+              <FileName>foc_observer_hfi.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/FOC/Observer/Src/foc_observer_hfi.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -991,6 +1011,11 @@
               <FileName>foc_hall.c</FileName>
               <FileType>1</FileType>
               <FilePath>../App/FOC/Sensor/Src/foc_hall.c</FilePath>
+            </File>
+            <File>
+              <FileName>foc_encoder.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/FOC/Sensor/Src/foc_encoder.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -1026,6 +1051,26 @@
               <FileName>foc_sync.c</FileName>
               <FileType>1</FileType>
               <FilePath>../App/FOC/MultiAxis/Src/foc_sync.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Application/User/FOC/NVM</GroupName>
+          <Files>
+            <File>
+              <FileName>foc_nvm.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/FOC/NVM/Src/foc_nvm.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Application/User/Protocol/CANopen</GroupName>
+          <Files>
+            <File>
+              <FileName>co_core.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/Protocol/CANopen/Src/co_core.c</FilePath>
             </File>
           </Files>
         </Group>

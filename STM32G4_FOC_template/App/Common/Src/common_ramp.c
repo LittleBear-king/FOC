@@ -1,3 +1,11 @@
+/**
+ * @file    common_ramp.c
+ * @brief   通用斜坡限速器实现，用于速度、电流、电压等命令软变化。
+ *
+ * 关键函数:
+ * - common_ramp_init(): 建立当前值和双向变化率。
+ * - common_ramp_step(): 根据目标值和采样周期限制单拍变化量。
+ */
 #include "common_ramp.h"
 
 #include "common_math.h"

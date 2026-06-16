@@ -1,3 +1,11 @@
+/**
+ * @file    foc_position.c
+ * @brief   位置外环控制实现，输出受限速度给定。
+ *
+ * 关键函数:
+ * - foc_position_controller_init(): 配置位置环 PI、输出限速和分频。
+ * - foc_position_controller_run(): 根据位置误差生成速度参考，并在非更新拍保持上次输出。
+ */
 #include "foc_position.h"
 
 #include <string.h>

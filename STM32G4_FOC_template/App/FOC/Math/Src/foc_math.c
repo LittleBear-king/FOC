@@ -1,3 +1,12 @@
+/**
+ * @file    foc_math.c
+ * @brief   FOC 数学实现，封装角度处理、Clarke/Park 变换和 SVPWM。
+ *
+ * 关键函数:
+ * - foc_math_clarke_from_abc(): 采用功率不变约定生成 alpha-beta 分量。
+ * - foc_math_park()/foc_math_inverse_park(): 使用电角度完成旋转坐标变换。
+ * - foc_math_svpwm(): 计算零序偏置并输出中心对齐 PWM 占空比。
+ */
 #include "foc_math.h"
 
 #include <math.h>
@@ -15,6 +24,14 @@ float foc_math_wrap_pm_pi(float angle_rad)
 float foc_math_wrap_0_2pi(float angle_rad)
 {
     return common_math_wrap_0_2pi(angle_rad);
+}
+
+float foc_math_blend_angle(float from_rad, float to_rad, float ratio)
+{
+    float limited_ratio = common_math_clampf(ratio, 0.0f, 1.0f);
+    float delta = common_math_wrap_pm_pi(to_rad - from_rad);
+
+    return common_math_wrap_0_2pi(from_rad + (delta * limited_ratio));
 }
 
 void foc_math_sin_cos(float angle_rad, float *sin_out, float *cos_out)

@@ -32,10 +32,11 @@
 
 ```
 v_αβh = L_αβ · di_αβh/dt
+```
 
 其中 L_αβ = [ L_Σ + L_Δ·cos(2θ_e)    L_Δ·sin(2θ_e)       ]
               [ L_Δ·sin(2θ_e)          L_Σ - L_Δ·cos(2θ_e) ]
-
+```
 且 L_Σ = (Ld + Lq)/2    ——  平均电感 (mean inductance)
     L_Δ = (Lq - Ld)/2    ——  差模电感 (differential inductance)
     θ_e = 转子电气角度

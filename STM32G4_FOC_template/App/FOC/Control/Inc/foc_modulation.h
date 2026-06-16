@@ -1,3 +1,10 @@
+/**
+ * @file    foc_modulation.h
+ * @brief   PWM 调制接口，将 alpha-beta 电压指令转换为三相占空比。
+ *
+ * 关键函数:
+ * - foc_modulation_run(): 根据配置选择正弦 PWM、SVPWM 或三次谐波调制。
+ */
 #ifndef FOC_MODULATION_H
 #define FOC_MODULATION_H
 

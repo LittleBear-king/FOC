@@ -1,3 +1,10 @@
+/**
+ * @file    foc_deadtime.c
+ * @brief   基于相电流方向的死区补偿实现。
+ *
+ * 关键函数:
+ * - foc_deadtime_compensate(): 将三相补偿电压转换到 alpha-beta 坐标并叠加到电压指令。
+ */
 #include "foc_deadtime.h"
 
 #include <math.h>

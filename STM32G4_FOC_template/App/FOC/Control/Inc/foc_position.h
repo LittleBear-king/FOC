@@ -1,3 +1,10 @@
+/**
+ * @file    foc_position.h
+ * @brief   位置环控制接口，输出速度给定给下一级速度环。
+ *
+ * 关键函数:
+ * - foc_position_controller_run(): 按分频执行位置 PI/P 控制并限幅速度命令。
+ */
 #ifndef FOC_POSITION_H
 #define FOC_POSITION_H
 

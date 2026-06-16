@@ -1,3 +1,12 @@
+/**
+ * @file    foc_hall.h
+ * @brief   六步霍尔传感器角度/速度估算接口。
+ *
+ * 关键函数:
+ * - foc_hall_set_initial_state(): 上电时用当前霍尔码建立初始扇区。
+ * - foc_hall_on_edge(): 霍尔边沿事件入口，更新方向和速度估算。
+ * - foc_hall_get_feedback(): 输出统一的角度/速度反馈结构。
+ */
 #ifndef FOC_HALL_H
 #define FOC_HALL_H
 

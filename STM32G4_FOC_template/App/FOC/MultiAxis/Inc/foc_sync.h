@@ -1,3 +1,11 @@
+/**
+ * @file    foc_sync.h
+ * @brief   多轴同步控制接口，用于速度/位置偏差的轻量补偿。
+ *
+ * 关键函数:
+ * - foc_sync_run_speed(): 根据主从速度误差输出速度同步修正。
+ * - foc_sync_run_position(): 根据主从位置误差输出位置同步修正。
+ */
 #ifndef FOC_SYNC_H
 #define FOC_SYNC_H
 

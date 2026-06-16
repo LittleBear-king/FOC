@@ -1,3 +1,11 @@
+/**
+ * @file    common_filter.c
+ * @brief   一阶低通滤波器实现，支持固定 alpha 和截止频率两种配置方式。
+ *
+ * 关键函数:
+ * - common_lpf_init_cutoff(): 把模拟 RC 截止频率离散化为 alpha。
+ * - common_lpf_run(): 首次采样直通，后续按 y += alpha*(x-y) 更新。
+ */
 #include "common_filter.h"
 
 #include <math.h>

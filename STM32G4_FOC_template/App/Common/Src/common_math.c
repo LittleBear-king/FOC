@@ -1,3 +1,12 @@
+/**
+ * @file    common_math.c
+ * @brief   通用数学封装实现，集中处理角度包络、有限性检查和三角函数。
+ *
+ * 关键函数:
+ * - common_math_wrap_pm_pi(): 将角度限制到 [-pi, pi]。
+ * - common_math_wrap_0_2pi(): 将角度限制到 [0, 2*pi)。
+ * - common_math_sin_cos(): 为坐标变换提供统一 sin/cos 入口。
+ */
 #include "common_math.h"
 
 #include <math.h>

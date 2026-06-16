@@ -32,8 +32,9 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
-
+#include <math.h>
 #include "foc.h"
+#include "foc_math.h"
 #include "foc_platform_stm32g4.h"
 /* USER CODE END Includes */
 
@@ -63,6 +64,16 @@ static foc_port_t g_foc_port;
 static foc_motor_t g_foc_motor;
 static foc_adc_raw_sample_t g_adc_sample;
 static uint8_t g_uart_rx_byte = 0U;
+/* 马鞍波测试
+volatile float g_jscope_angle_rad;
+volatile float g_jscope_alpha_v;
+volatile float g_jscope_beta_v;
+volatile float g_jscope_duty_a;
+volatile float g_jscope_duty_b;
+volatile float g_jscope_duty_c;
+*/
+
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -83,6 +94,7 @@ void FDCAN_Config(void);
 int main(void)
 {
   /* USER CODE BEGIN 1 */
+  uint32_t background_last_tick = 0U;
 
   /* USER CODE END 1 */
 
@@ -127,21 +139,60 @@ int main(void)
   }
   foc_platform_stm32g4_poll_regular_channels();
   foc_motor_background(&g_foc_motor, foc_platform_stm32g4_get_command_unit());
+  background_last_tick = HAL_GetTick();
   if (HAL_UART_Receive_IT(&huart3, &g_uart_rx_byte, 1U) != HAL_OK)
   {
     foc_motor_latch_fault(&g_foc_motor, FOC_FAULT_INTERNAL);
     Error_Handler();
   }
 //  FDCAN_Config();
+
+
+/* 马鞍波测试
+	foc_modulation_config_t test_config;
+  foc_alpha_beta_t v_ab;
+  foc_phase_duty_t duty;
+	
+  test_config.type = FOC_MODULATION_TYPE_SVPWM;
+  test_config.max_duty = 0.95;
+  test_config.min_duty = 0.05;
+	
+*/
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    foc_platform_stm32g4_poll_regular_channels();
-    foc_motor_background(&g_foc_motor, foc_platform_stm32g4_get_command_unit());
-    HAL_Delay(1);
+    uint32_t now_tick = HAL_GetTick();
+
+  /* 马鞍波测试
+      g_jscope_angle_rad += 0.01f;
+      if (g_jscope_angle_rad >= FOC_TWO_PI_F) {
+          g_jscope_angle_rad -= FOC_TWO_PI_F;
+      }
+      v_ab.alpha = 2.4f * cosf(g_jscope_angle_rad);
+      v_ab.beta  = 2.4f * sinf(g_jscope_angle_rad);
+      foc_modulation_run(&test_config, &v_ab, 24.0f, &duty);
+      g_jscope_alpha_v = v_ab.alpha;
+      g_jscope_beta_v = v_ab.beta;
+      g_jscope_duty_a = 10 * duty.duty_a - 5;
+      g_jscope_duty_b = 10 * duty.duty_b- 5;
+      g_jscope_duty_c = 10 * duty.duty_c- 5;
+  */
+
+    /*
+     * 后台任务按 1 ms 节奏运行，但不阻塞主循环。
+     * 真正的 FOC 快环仍由 ADC 注入组中断驱动，这里只负责慢速命令和状态刷新。
+     */
+
+    if ((uint32_t)(now_tick - background_last_tick) >= 1U)
+    {
+      background_last_tick = now_tick;
+      foc_platform_stm32g4_poll_regular_channels();
+      foc_motor_background(&g_foc_motor, foc_platform_stm32g4_get_command_unit());
+    }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */

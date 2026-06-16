@@ -1,3 +1,11 @@
+/**
+ * @file    foc_port.h
+ * @brief   FOC 平台端口抽象，隔离控制算法与 STM32 外设驱动。
+ *
+ * 关键内容:
+ * - foc_port_t: 定义 PWM、保护输出、反馈读取和时间戳等平台回调。
+ * - 平台层实现这些回调，FOC Runtime 只依赖该抽象接口。
+ */
 #ifndef FOC_PORT_H
 #define FOC_PORT_H
 

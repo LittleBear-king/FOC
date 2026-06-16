@@ -1,3 +1,12 @@
+/**
+ * @file    common_filter.h
+ * @brief   平台无关的一阶低通滤波器接口。
+ *
+ * 关键函数:
+ * - common_lpf_init_alpha(): 使用固定 alpha 初始化，适合已离散化的滤波参数。
+ * - common_lpf_init_cutoff(): 由截止频率和采样周期计算 alpha。
+ * - common_lpf_run(): 每个采样周期调用一次，输出滤波后的信号。
+ */
 #ifndef COMMON_FILTER_H
 #define COMMON_FILTER_H
 

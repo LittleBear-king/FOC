@@ -1,3 +1,12 @@
+/**
+ * @file    foc_trajectory.h
+ * @brief   速度/位置轨迹规划接口，用于命令软启动和限加速度。
+ *
+ * 关键函数:
+ * - foc_trajectory_step_velocity(): 速度命令斜坡限速。
+ * - foc_trajectory_step_position(): 梯形位置轨迹推进。
+ * - foc_trajectory_configure_trapezoid(): 配置位置轨迹最大速度和加减速度。
+ */
 #ifndef FOC_TRAJECTORY_H
 #define FOC_TRAJECTORY_H
 

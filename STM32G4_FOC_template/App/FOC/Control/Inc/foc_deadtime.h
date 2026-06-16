@@ -1,3 +1,10 @@
+/**
+ * @file    foc_deadtime.h
+ * @brief   逆变器死区电压补偿接口。
+ *
+ * 关键函数:
+ * - foc_deadtime_compensate(): 根据三相电流方向对 alpha-beta 电压指令叠加补偿。
+ */
 #ifndef FOC_DEADTIME_H
 #define FOC_DEADTIME_H
 

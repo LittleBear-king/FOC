@@ -1,3 +1,12 @@
+/**
+ * @file    foc_motor.c
+ * @brief   单轴 FOC 顶层运行时，实现后台状态机和 ADC 快环控制入口。
+ *
+ * 关键函数:
+ * - foc_motor_init_with_config(): 绑定平台端口并初始化所有 FOC 子模块。
+ * - foc_motor_background(): 慢环入口，处理运行请求、轨迹、启动和状态迁移。
+ * - foc_motor_on_current_sample(): 快环入口，完成电流采样、安全检查、角度反馈和 PWM 输出。
+ */
 #include "foc_motor.h"
 
 #include <string.h>
@@ -8,15 +17,12 @@
 
 typedef struct
 {
-    bool run_request;
-    foc_startup_state_t startup_state;
-    foc_feedback_source_t feedback_source;
-    bool observer_valid;
-    bool observer_locked;
-    float bus_voltage_v;
-    foc_abc_t phase_current_a;
-    uint32_t subsystem_faults;
-} foc_motor_safety_snapshot_t;
+    bool valid;
+    foc_phase_source_t source;
+    float electrical_angle_rad;
+    float electrical_speed_rad_s;
+    uint32_t fault_flags;
+} foc_motor_selected_phase_t;
 
 static bool foc_motor_abc_isfinite(const foc_abc_t *value)
 {
@@ -47,6 +53,37 @@ static bool foc_motor_duty_is_valid(const foc_phase_duty_t *duty)
            (duty->duty_c >= 0.0f) && (duty->duty_c <= 1.0f);
 }
 
+static void foc_motor_make_zero_dq(foc_dq_t *value)
+{
+    value->d = 0.0f;
+    value->q = 0.0f;
+}
+
+static void foc_motor_make_zero_ab(foc_alpha_beta_t *value)
+{
+    value->alpha = 0.0f;
+    value->beta = 0.0f;
+}
+
+static void foc_motor_make_disabled_duty(foc_phase_duty_t *duty)
+{
+    duty->duty_a = 0.5f;
+    duty->duty_b = 0.5f;
+    duty->duty_c = 0.5f;
+}
+
+static void foc_motor_disable_power_stage(foc_motor_t *motor)
+{
+    foc_motor_make_zero_ab(&motor->last_v_ab);
+    foc_speed_controller_reset(&motor->speed_ctrl);
+    foc_current_controller_reset(&motor->current_ctrl);
+
+    if (motor->port.pwm_disable_outputs != 0)
+    {
+        motor->port.pwm_disable_outputs(motor->port.user_data);
+    }
+}
+
 static void foc_motor_apply_config(foc_motor_t *motor,
                                    const foc_motor_config_t *config)
 {
@@ -69,8 +106,8 @@ static void foc_motor_apply_config(foc_motor_t *motor,
     motor->config.sample_period_s = motor->sample_period_s;
     motor->config.observer.sample_period_s = motor->sample_period_s;
     motor->config.observer.motor = motor->motor_params;
-    motor->config.startup.feedback_source = motor->feedback_source;
-    motor->config.startup.sample_period_s = motor->sample_period_s;
+    motor->config.start_sequence.feedback_source = motor->feedback_source;
+    motor->config.start_sequence.sample_period_s = motor->sample_period_s;
     motor->config.safety.sample_period_s = motor->sample_period_s;
 
     foc_current_sense_init(&motor->current_sense, &motor->config.current_sense);
@@ -100,7 +137,8 @@ static void foc_motor_apply_config(foc_motor_t *motor,
                         motor->config.speed_ramp_down_rad_s2);
 
     foc_observer_init(&motor->observer, &motor->config.observer);
-    foc_startup_init(&motor->startup, &motor->config.startup);
+    foc_encoder_init(&motor->encoder, &motor->config.encoder);
+    foc_start_sequence_init(&motor->start_sequence, &motor->config.start_sequence);
     foc_safety_init(&motor->safety, &motor->config.safety);
 }
 
@@ -109,7 +147,7 @@ static foc_sensor_feedback_t foc_motor_read_feedback(const foc_port_t *port,
 {
     foc_sensor_feedback_t feedback;
 
-    (void)memset(&feedback, 0, sizeof(feedback));
+    memset(&feedback, 0, sizeof(feedback));
 
     /*
      * 读取统一反馈结构，把“平台驱动如何采霍尔/编码器”与“FOC 快环如何使用角度”
@@ -127,11 +165,307 @@ static foc_sensor_feedback_t foc_motor_read_feedback(const foc_port_t *port,
     return feedback;
 }
 
-static void foc_motor_update_safety(foc_safety_t *safety,
-                                    const foc_port_t *port,
-                                    const foc_motor_safety_snapshot_t *snapshot,
-                                    bool feedback_valid,
-                                    uint32_t *fault_flags)
+static foc_phase_source_t foc_motor_sensor_phase_source(foc_feedback_source_t feedback_source)
+{
+    if (feedback_source == FOC_FEEDBACK_SOURCE_HALL)
+    {
+        return FOC_PHASE_SOURCE_HALL;
+    }
+
+    if (feedback_source == FOC_FEEDBACK_SOURCE_ENCODER)
+    {
+        return FOC_PHASE_SOURCE_ENCODER;
+    }
+
+    return FOC_PHASE_SOURCE_OPEN_LOOP;
+}
+
+static bool foc_motor_get_feedback_phase(const foc_motor_t *motor,
+                                         const foc_sensor_feedback_t *feedback,
+                                         foc_sensor_feedback_t *phase_feedback,
+                                         foc_phase_source_t *phase_source)
+{
+    memset(phase_feedback, 0, sizeof(*phase_feedback));
+    *phase_source = FOC_PHASE_SOURCE_OPEN_LOOP;
+
+    if (motor->feedback_source == FOC_FEEDBACK_SOURCE_SENSORLESS)
+    {
+        if ((!motor->observer.output.valid) || (!motor->observer.output.locked))
+        {
+            return false;
+        }
+
+        phase_feedback->valid = true;
+        phase_feedback->electrical_angle_rad = motor->observer.output.electrical_angle_rad;
+        phase_feedback->electrical_speed_rad_s = motor->observer.output.electrical_speed_rad_s;
+        *phase_source = FOC_PHASE_SOURCE_OBSERVER;
+        return true;
+    }
+
+    if (motor->feedback_source == FOC_FEEDBACK_SOURCE_OPEN_LOOP)
+    {
+        return false;
+    }
+
+    if (!feedback->valid)
+    {
+        return false;
+    }
+
+    *phase_feedback = *feedback;
+    *phase_source = foc_motor_sensor_phase_source(motor->feedback_source);
+    return true;
+}
+
+static foc_motor_selected_phase_t foc_motor_make_open_loop_phase(
+    const foc_start_sequence_step_result_t *start_sequence_result)
+{
+    foc_motor_selected_phase_t selected;
+
+    memset(&selected, 0, sizeof(selected));
+    selected.valid = true;
+    selected.source = FOC_PHASE_SOURCE_OPEN_LOOP;
+    selected.electrical_angle_rad = start_sequence_result->open_loop_angle_rad;
+    selected.electrical_speed_rad_s = start_sequence_result->open_loop_speed_rad_s;
+
+    return selected;
+}
+
+static foc_motor_selected_phase_t foc_motor_select_phase(const foc_motor_t *motor,
+                                                        const foc_start_sequence_step_result_t *start_sequence_result,
+                                                        const foc_sensor_feedback_t *feedback)
+{
+    foc_motor_selected_phase_t selected;
+
+    /*
+     * 相位选择器把启动序列的阶段结果转换成本拍 FOC 真正使用的电角度：
+     *   - 对齐/强拖阶段：直接使用启动器生成的开环角度和速度；
+     *   - handoff 阶段：在开环相位和反馈相位之间按比例平滑混合；
+     *   - 闭环阶段：完全使用传感器或观测器反馈相位。
+     */
+    selected = foc_motor_make_open_loop_phase(start_sequence_result);
+
+    if (start_sequence_result->handoff_active || start_sequence_result->speed_loop_ready)
+    {
+        foc_sensor_feedback_t phase_feedback;
+        foc_phase_source_t feedback_phase_source;
+
+        /*
+         * 只有进入交接或闭环后才强制要求反馈相位。对齐/开环强拖阶段即使反馈
+         * 暂时不可用，也仍可依靠启动器的开环轨迹继续运行。
+         */
+        if (!foc_motor_get_feedback_phase(motor,
+                                          feedback,
+                                          &phase_feedback,
+                                          &feedback_phase_source))
+        {
+            /*
+             * 无感交接期和闭环期故障语义不同：交接期是观测器尚未可信，
+             * 闭环后则是已经接管又丢锁；有传感器模式统一报传感器无效。
+             */
+            selected.valid = false;
+            selected.fault_flags =
+                (motor->feedback_source == FOC_FEEDBACK_SOURCE_SENSORLESS) ?
+                (start_sequence_result->speed_loop_ready ?
+                 FOC_FAULT_OBSERVER_UNLOCKED : FOC_FAULT_OBSERVER_INVALID) :
+                FOC_FAULT_SENSOR_INVALID;
+            return selected;
+        }
+
+        /*
+         * 这里记录的是闭环侧反馈来源。handoff 期间最终角度仍是开环端点
+         * 和该反馈端点的混合值，用于遥测时区分 observer/hall/encoder。
+         */
+        selected.source = feedback_phase_source;
+
+        if (start_sequence_result->handoff_active)
+        {
+            float ratio = foc_math_clampf(start_sequence_result->handoff_ratio, 0.0f, 1.0f);
+
+            /*
+             * 角度有 2pi 包络，不能直接线性相加。foc_math_blend_angle 会沿
+             * 最短角差从开环角度过渡到反馈角度，避免跨 0/2pi 时绕远路。
+             */
+            selected.electrical_angle_rad =
+                foc_math_blend_angle(start_sequence_result->open_loop_angle_rad,
+                                     phase_feedback.electrical_angle_rad,
+                                     ratio);
+            selected.electrical_speed_rad_s =
+                ((1.0f - ratio) * start_sequence_result->open_loop_speed_rad_s) +
+                (ratio * phase_feedback.electrical_speed_rad_s);
+        }
+        else
+        {
+            /* handoff 结束后，电流环和速度环都完全使用闭环反馈相位。 */
+            selected.electrical_angle_rad = phase_feedback.electrical_angle_rad;
+            selected.electrical_speed_rad_s = phase_feedback.electrical_speed_rad_s;
+        }
+    }
+
+    return selected;
+}
+
+static void foc_motor_build_start_sequence_input(const foc_motor_t *motor,
+                                                 const foc_sensor_feedback_t *feedback,
+                                                 foc_start_sequence_step_input_t *start_sequence_input)
+{
+    memset(start_sequence_input, 0, sizeof(*start_sequence_input));
+
+    start_sequence_input->run_request = motor->run_request;
+    start_sequence_input->offset_ready = motor->current_sense.offset_ready;
+    start_sequence_input->bus_voltage_v = motor->current_sense.bus_voltage_v;
+    start_sequence_input->feedback_valid = feedback->valid;
+    start_sequence_input->observer_valid = motor->observer.output.valid;
+    start_sequence_input->observer_locked = motor->observer.output.locked;
+    start_sequence_input->fault_flags = motor->fault_flags;
+}
+
+static bool foc_motor_update_current_measurement(foc_motor_t *motor,
+                                                 const foc_adc_raw_sample_t *sample)
+{
+    bool current_valid = false;
+
+    /*
+     * 即使零漂尚未完成，也先让 CurrentSense 刷新母线电压和 ADC 辅助输入，
+     * 供 WAIT_BUS/ADC_CALIB、安全检查和遥测使用。完整电流换算仍在 offset_ready
+     * 后执行。
+     */
+    if (!motor->current_sense.offset_ready)
+    {
+        /* 启动初期只做零漂累积，不允许未校准电流进入闭环。 */
+        foc_current_sense_accumulate_offset(&motor->current_sense, sample);
+        motor->fault_flags |= motor->current_sense.fault_flags;
+        return false;
+    }
+
+    /* offset_ready 后才把原始码值换算成三相/alpha-beta 电流并做一致性检查。 */
+    current_valid = foc_current_sense_process_sample(&motor->current_sense, sample);
+
+    if (current_valid &&
+        ((!foc_motor_abc_isfinite(&motor->current_sense.i_abc)) ||
+         (!foc_motor_ab_isfinite(&motor->current_sense.i_ab)) ||
+         (!common_math_isfinite(motor->current_sense.bus_voltage_v))))
+    {
+        motor->current_sense.fault_flags |= FOC_FAULT_NUMERIC_INVALID;
+        motor->fault_flags |= FOC_FAULT_NUMERIC_INVALID;
+        current_valid = false;
+    }
+
+    return current_valid;
+}
+
+static void foc_motor_reject_invalid_feedback(foc_motor_t *motor,
+                                              foc_sensor_feedback_t *feedback)
+{
+    if (feedback->valid &&
+        ((!common_math_isfinite(feedback->electrical_angle_rad)) ||
+         (!common_math_isfinite(feedback->electrical_speed_rad_s))))
+    {
+        feedback->valid = false;
+        motor->fault_flags |= FOC_FAULT_SENSOR_INVALID |
+                              FOC_FAULT_NUMERIC_INVALID;
+    }
+}
+
+static void foc_motor_update_observer_estimate(foc_motor_t *motor,
+                                               bool current_valid)
+{
+    if (current_valid)
+    {
+        /*
+         * 观测器使用上一拍实际下发的 alpha-beta 电压，避免把当前尚未计算完成的
+         * 电压误当成已经作用于电机的电压。该一拍延迟符合离散控制时序。
+         */
+        foc_observer_run(&motor->observer,
+                         &motor->current_sense.i_ab,
+                         &motor->last_v_ab,
+                         motor->start_sequence.open_loop_angle_rad,
+                         motor->start_sequence.open_loop_speed_rad_s);
+    }
+    else
+    {
+        motor->observer.output.valid = false;
+    }
+
+    if ((!common_math_isfinite(motor->observer.output.electrical_angle_rad)) ||
+        (!common_math_isfinite(motor->observer.output.electrical_speed_rad_s)) ||
+        (!foc_motor_ab_isfinite(&motor->observer.output.injection_v_ab)))
+    {
+        motor->observer.output.valid = false;
+        motor->observer.output.locked = false;
+        motor->observer.output.injection_v_ab.alpha = 0.0f;
+        motor->observer.output.injection_v_ab.beta = 0.0f;
+
+        if (motor->feedback_source == FOC_FEEDBACK_SOURCE_SENSORLESS)
+        {
+            motor->fault_flags |= FOC_FAULT_OBSERVER_INVALID |
+                                  FOC_FAULT_NUMERIC_INVALID;
+        }
+    }
+}
+
+static foc_dq_t foc_motor_select_current_ref(
+    foc_motor_t *motor,
+    const foc_start_sequence_step_result_t *start_sequence_result,
+    float speed_ref_mech_rad_s,
+    float speed_fb_mech_rad_s,
+    float electrical_speed_rad_s)
+{
+    foc_dq_t current_ref;
+
+    foc_motor_make_zero_dq(&current_ref);
+
+    if (start_sequence_result->speed_loop_ready)
+    {
+        float iq_from_speed = 0.0f;
+
+        foc_speed_controller_run(&motor->speed_ctrl,
+                                 speed_ref_mech_rad_s,
+                                 speed_fb_mech_rad_s,
+                                 &iq_from_speed);
+        motor->torque_config.strategy = motor->torque_strategy;
+        foc_torque_build_current_ref(&motor->torque_config,
+                                     iq_from_speed,
+                                     electrical_speed_rad_s,
+                                     &current_ref);
+    }
+    else
+    {
+        foc_speed_controller_reset(&motor->speed_ctrl);
+        current_ref = start_sequence_result->start_sequence_current_ref;
+    }
+
+    return current_ref;
+}
+
+static bool foc_motor_control_outputs_are_valid(const foc_dq_t *i_dq_meas,
+                                                const foc_dq_t *i_dq_ref,
+                                                const foc_dq_t *v_dq,
+                                                const foc_alpha_beta_t *v_ab,
+                                                const foc_phase_duty_t *duty)
+{
+    return foc_motor_dq_isfinite(i_dq_meas) &&
+           foc_motor_dq_isfinite(i_dq_ref) &&
+           foc_motor_dq_isfinite(v_dq) &&
+           foc_motor_ab_isfinite(v_ab) &&
+           foc_motor_duty_is_valid(duty);
+}
+
+static void foc_motor_write_power_stage(foc_motor_t *motor,
+                                        const foc_phase_duty_t *duty)
+{
+    if (motor->port.pwm_enable_outputs != 0)
+    {
+        motor->port.pwm_enable_outputs(motor->port.user_data);
+    }
+
+    if (motor->port.pwm_write != 0)
+    {
+        motor->port.pwm_write(motor->port.user_data, duty);
+    }
+}
+
+static void foc_motor_update_safety(foc_motor_t *motor, bool feedback_valid)
 {
     foc_safety_input_t input;
 
@@ -145,31 +479,36 @@ static void foc_motor_update_safety(foc_safety_t *safety,
      * 这样 Safety 不需要知道完整启动状态机细节，但仍能对欠压等待、反馈丢失、
      * 过流和温度等条件做统一锁存。
      */
-    input.run_request = snapshot->run_request;
-    input.waiting_for_bus = (snapshot->startup_state == FOC_STARTUP_STATE_IDLE) ||
-                            (snapshot->startup_state == FOC_STARTUP_STATE_WAIT_BUS);
-    input.feedback_required = snapshot->startup_state == FOC_STARTUP_STATE_CLOSED_LOOP;
+    input.run_request = motor->run_request;
+    input.waiting_for_bus =
+        (motor->start_sequence.state == FOC_START_SEQUENCE_STATE_IDLE) ||
+        (motor->start_sequence.state == FOC_START_SEQUENCE_STATE_WAIT_BUS);
+    input.feedback_required =
+        (motor->start_sequence.state == FOC_START_SEQUENCE_STATE_TRANSITION) ||
+        (motor->start_sequence.state == FOC_START_SEQUENCE_STATE_CLOSED_LOOP);
 
-    if (snapshot->feedback_source == FOC_FEEDBACK_SOURCE_SENSORLESS)
+    if (motor->feedback_source == FOC_FEEDBACK_SOURCE_SENSORLESS)
     {
-        feedback_valid = snapshot->observer_valid && snapshot->observer_locked;
+        feedback_valid =
+            motor->observer.output.valid && motor->observer.output.locked;
     }
 
     input.feedback_valid = feedback_valid;
-    input.bus_voltage_v = snapshot->bus_voltage_v;
-    input.phase_current_a = snapshot->phase_current_a;
-    input.subsystem_faults = snapshot->subsystem_faults;
+    input.bus_voltage_v = motor->current_sense.bus_voltage_v;
+    input.phase_current_a = motor->current_sense.i_abc;
+    input.subsystem_faults = motor->current_sense.fault_flags;
 
-    if (port->hardware_fault_active != 0)
+    if (motor->port.hardware_fault_active != 0)
     {
         input.hardware_break_active =
-            port->hardware_fault_active(port->user_data);
+            motor->port.hardware_fault_active(motor->port.user_data);
     }
 
-    if (port->get_temperature_c != 0)
+    if (motor->port.get_temperature_c != 0)
     {
         input.temperature_valid =
-            port->get_temperature_c(port->user_data, &input.temperature_c);
+            motor->port.get_temperature_c(motor->port.user_data,
+                                          &input.temperature_c);
     }
 
     /*
@@ -177,11 +516,11 @@ static void foc_motor_update_safety(foc_safety_t *safety,
      * 旧实现只在 process_sample() 返回 true 时合并，导致 ADC 饱和或三相和异常
      * 只关闭当拍 PWM、却没有锁存顶层故障，下一拍可能重新使能功率级。
      */
-    *fault_flags |= foc_safety_step_fast(safety, &input);
+    motor->fault_flags |= foc_safety_step_fast(&motor->safety, &input);
 }
 
 static void foc_motor_update_telemetry(foc_motor_t *motor,
-                                       const foc_startup_step_output_t *startup_step_output,
+                                       const foc_motor_selected_phase_t *selected_phase,
                                        float speed_ref_mech_rad_s,
                                        float speed_fb_mech_rad_s,
                                        const foc_dq_t *i_dq_meas,
@@ -192,14 +531,14 @@ static void foc_motor_update_telemetry(foc_motor_t *motor,
 {
     /*
      * 遥测始终记录“本拍最终生效的控制结果”，而不是中间临时变量：
-     *  - startup_step_output 表示当前相位来源、是否闭环和最终电角度
+     *  - selected_phase 表示最终相位来源和最终电角度
      *  - i_dq_ref / v_dq / v_ab / duty 反映保护、限幅和注入之后的真实命令
      *
      * 这样上位机或日志在分析故障拍时，能看到 PWM 最终为什么被禁止、控制器最终
      * 想输出什么、观测器是否同时给出了注入电压。
      */
-    motor->telemetry.startup_state = motor->startup.state;
-    motor->telemetry.phase_source = startup_step_output->phase_source;
+    motor->telemetry.start_sequence_state = motor->start_sequence.state;
+    motor->telemetry.phase_source = selected_phase->source;
     motor->telemetry.feedback_source = motor->feedback_source;
     motor->telemetry.observer_type = motor->observer.config.type;
     motor->telemetry.fault_flags = motor->fault_flags;
@@ -209,7 +548,7 @@ static void foc_motor_update_telemetry(foc_motor_t *motor,
     motor->telemetry.bus_voltage_v = motor->current_sense.bus_voltage_v;
     motor->telemetry.speed_ref_mech_rad_s = speed_ref_mech_rad_s;
     motor->telemetry.speed_fb_mech_rad_s = speed_fb_mech_rad_s;
-    motor->telemetry.electrical_angle_rad = startup_step_output->electrical_angle_rad;
+    motor->telemetry.electrical_angle_rad = selected_phase->electrical_angle_rad;
     motor->telemetry.i_abc = motor->current_sense.i_abc;
     motor->telemetry.i_ab = motor->current_sense.i_ab;
     motor->telemetry.i_dq = *i_dq_meas;
@@ -218,6 +557,30 @@ static void foc_motor_update_telemetry(foc_motor_t *motor,
     motor->telemetry.v_ab = *v_ab;
     motor->telemetry.observer_injection_v_ab = motor->observer.output.injection_v_ab;
     motor->telemetry.duty = *duty;
+}
+
+static void foc_motor_update_disabled_telemetry(foc_motor_t *motor,
+                                                const foc_motor_selected_phase_t *selected_phase,
+                                                float speed_ref_mech_rad_s,
+                                                float speed_fb_mech_rad_s)
+{
+    foc_phase_duty_t safe_duty;
+    foc_dq_t zero_dq;
+    foc_alpha_beta_t zero_ab;
+
+    foc_motor_make_zero_dq(&zero_dq);
+    foc_motor_make_zero_ab(&zero_ab);
+    foc_motor_make_disabled_duty(&safe_duty);
+
+    foc_motor_update_telemetry(motor,
+                               selected_phase,
+                               speed_ref_mech_rad_s,
+                               speed_fb_mech_rad_s,
+                               &zero_dq,
+                               &zero_dq,
+                               &zero_dq,
+                               &zero_ab,
+                               &safe_duty);
 }
 
 void foc_motor_init(foc_motor_t *motor, const foc_port_t *port)
@@ -258,7 +621,7 @@ void foc_motor_set_run_request(foc_motor_t *motor, bool enable)
         foc_current_controller_reset(&motor->current_ctrl);
         foc_speed_controller_reset(&motor->speed_ctrl);
         foc_observer_reset(&motor->observer);
-        foc_startup_reset(&motor->startup);
+        foc_start_sequence_reset(&motor->start_sequence);
         foc_current_sense_reset_offset(&motor->current_sense);
         foc_trajectory_reset(&motor->speed_trajectory, 0.0f);
         motor->last_v_ab.alpha = 0.0f;
@@ -368,139 +731,45 @@ void foc_motor_on_current_sample(foc_motor_t *motor, const foc_adc_raw_sample_t 
      * 任一阶段发现无效样本或故障都会走安全分支，先关闭 PWM，再清控制器状态。
      */
     foc_sensor_feedback_t feedback;
-    foc_startup_step_input_t startup_step_input;
-    foc_startup_step_output_t startup_step_output;
+    foc_start_sequence_step_input_t start_sequence_step_input;
+    foc_start_sequence_step_result_t start_sequence_step_result;
+    foc_motor_selected_phase_t selected_phase;
     foc_dq_t i_dq_meas;
     foc_dq_t i_dq_ref;
     foc_dq_t v_dq;
     foc_alpha_beta_t v_ab;
     foc_phase_duty_t duty;
     const foc_alpha_beta_t *observer_injection = 0;
-    foc_motor_safety_snapshot_t safety_snapshot;
-    float speed_ref_target_mech_rad_s = motor->speed_command_unit * motor->limits.max_speed_mech_rad_s;
     float speed_ref_mech_rad_s = 0.0f;
     float speed_fb_mech_rad_s = 0.0f;
     bool current_valid = false;
 
-    /*
-     * 即使零漂尚未完成，也先更新母线和命令，供 WAIT_BUS/ADC_CALIB 使用。
-     * 完整电流换算仍由 CurrentSense 模块在 offset_ready 后执行。
-     */
-    if (!motor->current_sense.offset_ready)
-    {
-        /* 启动初期只做零漂累积，不允许未校准电流进入闭环。 */
-        foc_current_sense_accumulate_offset(&motor->current_sense, sample);
-        motor->fault_flags |= motor->current_sense.fault_flags;
-    }
-    else
-    {
-        /* offset_ready 后才把原始码值换算成三相/alpha-beta 电流并做一致性检查。 */
-        current_valid = foc_current_sense_process_sample(&motor->current_sense, sample);
-    }
-
+    current_valid = foc_motor_update_current_measurement(motor, sample);
     feedback = foc_motor_read_feedback(&motor->port, motor->feedback_source);
-
-    if (feedback.valid &&
-        ((!common_math_isfinite(feedback.electrical_angle_rad)) ||
-         (!common_math_isfinite(feedback.electrical_speed_rad_s))))
-    {
-        feedback.valid = false;
-        motor->fault_flags |= FOC_FAULT_SENSOR_INVALID |
-                              FOC_FAULT_NUMERIC_INVALID;
-    }
-
-    if (current_valid &&
-        ((!foc_motor_abc_isfinite(&motor->current_sense.i_abc)) ||
-         (!foc_motor_ab_isfinite(&motor->current_sense.i_ab)) ||
-         (!common_math_isfinite(motor->current_sense.bus_voltage_v))))
-    {
-        motor->current_sense.fault_flags |= FOC_FAULT_NUMERIC_INVALID;
-        motor->fault_flags |= FOC_FAULT_NUMERIC_INVALID;
-        current_valid = false;
-    }
-
-    if (current_valid)
-    {
-        /*
-         * 观测器使用上一拍实际下发的 alpha-beta 电压，避免把当前尚未计算完成的
-         * 电压误当成已经作用于电机的电压。该一拍延迟符合离散控制时序。
-         */
-        foc_observer_run(&motor->observer,
-                         &motor->current_sense.i_ab,
-                         &motor->last_v_ab,
-                         motor->startup.open_loop_angle_rad,
-                         motor->startup.open_loop_speed_rad_s);
-    }
-    else
-    {
-        motor->observer.output.valid = false;
-    }
-
-    if ((!common_math_isfinite(motor->observer.output.electrical_angle_rad)) ||
-        (!common_math_isfinite(motor->observer.output.electrical_speed_rad_s)) ||
-        (!foc_motor_ab_isfinite(&motor->observer.output.injection_v_ab)))
-    {
-        motor->observer.output.valid = false;
-        motor->observer.output.locked = false;
-        motor->observer.output.injection_v_ab.alpha = 0.0f;
-        motor->observer.output.injection_v_ab.beta = 0.0f;
-
-        if (motor->feedback_source == FOC_FEEDBACK_SOURCE_SENSORLESS)
-        {
-            motor->fault_flags |= FOC_FAULT_OBSERVER_INVALID |
-                                  FOC_FAULT_NUMERIC_INVALID;
-        }
-    }
+    foc_motor_reject_invalid_feedback(motor, &feedback);
+    foc_motor_update_observer_estimate(motor, current_valid);
 
     /*
-     * Safety 在 Startup 之前运行：这样状态机在决定是否允许 PWM 时，已经看到了
+     * Safety 在启动序列之前运行：这样状态机在决定是否允许 PWM 时，已经看到了
      * 本拍最新的母线、电流、温度、Break 和反馈健康状态。
      */
-    safety_snapshot.run_request = motor->run_request;
-    safety_snapshot.startup_state = motor->startup.state;
-    safety_snapshot.feedback_source = motor->feedback_source;
-    safety_snapshot.observer_valid = motor->observer.output.valid;
-    safety_snapshot.observer_locked = motor->observer.output.locked;
-    safety_snapshot.bus_voltage_v = motor->current_sense.bus_voltage_v;
-    safety_snapshot.phase_current_a = motor->current_sense.i_abc;
-    safety_snapshot.subsystem_faults = motor->current_sense.fault_flags;
-    foc_motor_update_safety(&motor->safety,
-                            &motor->port,
-                            &safety_snapshot,
-                            feedback.valid,
+    foc_motor_update_safety(motor, feedback.valid);
+
+    foc_motor_build_start_sequence_input(motor, &feedback, &start_sequence_step_input);
+    foc_start_sequence_step(&motor->start_sequence,
+                            &start_sequence_step_input,
+                            &start_sequence_step_result,
                             &motor->fault_flags);
 
-    if (!feedback.valid &&
-        motor->feedback_source != FOC_FEEDBACK_SOURCE_SENSORLESS &&
-        motor->run_request &&
-        motor->startup.state == FOC_STARTUP_STATE_CLOSED_LOOP)
-    {
-        motor->fault_flags |= FOC_FAULT_SENSOR_INVALID;
-    }
-
-    memset(&startup_step_input, 0, sizeof(startup_step_input));
-    /*
-     * 启动状态机只消费“抽象后的系统状态”，不直接读取子模块内部对象。
-     * 这样它既能在真实固件里工作，也便于单元测试中用伪造输入覆盖各种起停场景。
-     */
-    startup_step_input.run_request = motor->run_request;
-    startup_step_input.offset_ready = motor->current_sense.offset_ready;
-    startup_step_input.bus_voltage_v = motor->current_sense.bus_voltage_v;
-    startup_step_input.feedback = feedback;
-    startup_step_input.observer = motor->observer.output;
-    startup_step_input.fault_flags = motor->fault_flags;
-
-    foc_startup_step(&motor->startup,
-                     &startup_step_input,
-                     &startup_step_output,
-                     &motor->fault_flags);
+    selected_phase = foc_motor_make_open_loop_phase(&start_sequence_step_result);
     foc_safety_latch_external(&motor->safety, motor->fault_flags);
 
-    if (startup_step_output.closed_loop_ready)
+    if (start_sequence_step_result.speed_loop_ready)
     {
         /* 速度斜坡只在闭环接管后推进，避免启动期间后台命令提前积累。 */
         speed_ref_mech_rad_s = foc_trajectory_step_velocity(&motor->speed_trajectory,
-                                                            speed_ref_target_mech_rad_s,
+                                                            motor->speed_command_unit *
+                                                            motor->limits.max_speed_mech_rad_s,
                                                             motor->sample_period_s);
     }
     else
@@ -508,71 +777,15 @@ void foc_motor_on_current_sample(foc_motor_t *motor, const foc_adc_raw_sample_t 
         foc_trajectory_reset(&motor->speed_trajectory, 0.0f);
     }
 
-    if ((!startup_step_output.pwm_enable) || (motor->fault_flags != 0U) || (!current_valid))
+    /*
+     * 先用启动许可、电流有效性和已锁存故障做基础闸门。只有本拍确实可能输出 PWM，
+     * 才继续检查闭环相位，避免在已停机路径上追加无关的传感器/观测器故障。
+     */
+    if ((!start_sequence_step_result.pwm_enable) ||
+        (!current_valid) ||
+        (motor->fault_flags != 0U))
     {
-        /*
-         * 这一分支覆盖三类“本拍绝不能继续驱动功率级”的情况：
-         *
-         * 1. startup_step_output.pwm_enable == false
-         *    启动状态机主动禁止输出，例如仍在 WAIT_BUS、ADC_CALIB、FAULT，
-         *    或切换条件尚未满足。
-         *
-         * 2. motor->fault_flags != 0
-         *    顶层任一硬故障已被锁存，例如过流、过压、传感器失效、启动超时等。
-         *
-         * 3. current_valid == false
-         *    本拍电流样本无效，说明当前控制器已经失去可信反馈，不能继续按旧电流
-         *    误差推算下一拍电压。
-         *
-         * 只要满足其中任意一项，就立刻走统一安全出口；这样可以保证“禁止 PWM”
-         * 的逻辑只有一处，避免某个异常路径漏掉停机动作。
-         *
-         * 三相 50% 只是遥测占位，真正的安全动作是 pwm_disable_outputs。
-         * 不依赖“写 50% 占空比”关闭功率级，避免驱动使能逻辑差异造成误导通。
-         *
-         * 同时复位速度环和电流环，可避免故障解除后第一拍带着历史积分量重新使能，
-         * 导致突发大电压或大转矩。
-         */
-        foc_phase_duty_t safe_duty;
-        foc_dq_t zero_dq;
-        foc_alpha_beta_t zero_ab;
-
-        zero_dq.d = 0.0f;
-        zero_dq.q = 0.0f;
-        zero_ab.alpha = 0.0f;
-        zero_ab.beta = 0.0f;
-
-        /*
-         * 这里的 50% 不是“给电机一个安全电压”，而只是给 telemetry 一个统一占位：
-         * 从观测和日志角度看，三相中点最容易识别为“未驱动状态”。
-         * 真正让功率管截止的动作仍由 pwm_disable_outputs() 完成。
-         */
-        safe_duty.duty_a = 0.5f;
-        safe_duty.duty_b = 0.5f;
-        safe_duty.duty_c = 0.5f;
-
-        /*
-         * last_v_ab 也必须同步清零。否则下一拍即使 current_valid 仍然为 false，
-         * 某些观测器或调试逻辑可能误以为上一拍还给电机施加了非零电压。
-         */
-        motor->last_v_ab.alpha = 0.0f;
-        motor->last_v_ab.beta = 0.0f;
-
-        /*
-         * 两级控制器都在这里统一复位：
-         * - 速度环避免把旧速度误差积分保留到重新启动后
-         * - 电流环避免把旧 dq 电流误差积分保留到重新使能 PWM 后
-         *
-         * 这相当于告诉控制器：“刚才那条控制链已经中断，下一次重新输出时请从冷状态开始”。
-         */
-        foc_speed_controller_reset(&motor->speed_ctrl);
-        foc_current_controller_reset(&motor->current_ctrl);
-
-        if (motor->port.pwm_disable_outputs != 0)
-        {
-            /* 平台层在这里执行真正的门驱动关断、MOE 拉低或互补 PWM 停止动作。 */
-            motor->port.pwm_disable_outputs(motor->port.user_data);
-        }
+        foc_motor_disable_power_stage(motor);
 
         /*
          * 即使本拍提前 return，也仍然刷新一次遥测：
@@ -582,48 +795,40 @@ void foc_motor_on_current_sample(foc_motor_t *motor, const foc_adc_raw_sample_t 
          * speed_fb 置 0 是因为此分支下我们不再信任本拍控制结果；真正的故障原因、
          * 启动状态和 fault_flags 会在 telemetry 里保留下来。
          */
-        foc_motor_update_telemetry(motor,
-                                   &startup_step_output,
-                                   speed_ref_mech_rad_s,
-                                   0.0f,
-                                   &zero_dq,
-                                   &zero_dq,
-                                   &zero_dq,
-                                   &zero_ab,
-                                   &safe_duty);
+        foc_motor_update_disabled_telemetry(motor,
+                                            &selected_phase,
+                                            speed_ref_mech_rad_s,
+                                            0.0f);
         return;
     }
 
-    /* 使用状态机选定的统一相位做 Park，控制器无需感知当前是开环还是闭环。 */
-    foc_math_park(&motor->current_sense.i_ab, startup_step_output.electrical_angle_rad, &i_dq_meas);
+    selected_phase = foc_motor_select_phase(motor, &start_sequence_step_result, &feedback);
+    if (!selected_phase.valid)
+    {
+        motor->fault_flags |= selected_phase.fault_flags;
+        foc_safety_latch_external(&motor->safety, selected_phase.fault_flags);
+        foc_motor_disable_power_stage(motor);
+        foc_motor_update_disabled_telemetry(motor,
+                                            &selected_phase,
+                                            speed_ref_mech_rad_s,
+                                            0.0f);
+        return;
+    }
+
+    foc_math_park(&motor->current_sense.i_ab,
+                  selected_phase.electrical_angle_rad,
+                  &i_dq_meas);
 
     /* 电流环仍工作在电角速度；速度环和遥测使用机械速度，因此这里完成极对数换算。 */
-    speed_fb_mech_rad_s = startup_step_output.electrical_speed_rad_s / motor->motor_params.pole_pairs;
+    speed_fb_mech_rad_s =
+        selected_phase.electrical_speed_rad_s / motor->motor_params.pole_pairs;
 
-    if (startup_step_output.closed_loop_ready)
-    {
-        float iq_from_speed = 0.0f;
-
-        /*
-         * 正常闭环采用速度环 -> Iq -> MTPA/弱磁 -> Id/Iq 的级联结构。
-         * 速度环输出受 max_iq_current_a 限制，转矩策略再决定 Id 分量。
-         */
-        foc_speed_controller_run(&motor->speed_ctrl,
-                                       speed_ref_mech_rad_s,
-                                       speed_fb_mech_rad_s,
-                                       &iq_from_speed);
-        motor->torque_config.strategy = motor->torque_strategy;
-        foc_torque_build_current_ref(&motor->torque_config,
-                                     iq_from_speed,
-                                     startup_step_output.electrical_speed_rad_s,
-                                     &i_dq_ref);
-    }
-    else
-    {
-        /* 对齐、强拖和切换阶段由启动状态机直接给出 dq 电流，不运行速度 PI。 */
-        foc_speed_controller_reset(&motor->speed_ctrl);
-        i_dq_ref = startup_step_output.current_ref;
-    }
+    i_dq_ref =
+        foc_motor_select_current_ref(motor,
+                                     &start_sequence_step_result,
+                                     speed_ref_mech_rad_s,
+                                     speed_fb_mech_rad_s,
+                                     selected_phase.electrical_speed_rad_s);
 
     if ((motor->feedback_source == FOC_FEEDBACK_SOURCE_SENSORLESS) &&
         (motor->observer.config.type == FOC_OBSERVER_TYPE_HFI))
@@ -636,42 +841,25 @@ void foc_motor_on_current_sample(foc_motor_t *motor, const foc_adc_raw_sample_t 
                                &i_dq_ref,
                                &i_dq_meas,
                                &motor->current_sense.i_abc,
-                               startup_step_output.electrical_speed_rad_s,
-                               startup_step_output.electrical_angle_rad,
+                               selected_phase.electrical_speed_rad_s,
+                               selected_phase.electrical_angle_rad,
                                motor->current_sense.bus_voltage_v,
                                observer_injection,
                                &v_dq,
                                &v_ab,
                                &duty);
 
-    if ((!foc_motor_dq_isfinite(&i_dq_meas)) ||
-        (!foc_motor_dq_isfinite(&i_dq_ref)) ||
-        (!foc_motor_dq_isfinite(&v_dq)) ||
-        (!foc_motor_ab_isfinite(&v_ab)) ||
-        (!foc_motor_duty_is_valid(&duty)))
+    if (!foc_motor_control_outputs_are_valid(&i_dq_meas,
+                                             &i_dq_ref,
+                                             &v_dq,
+                                             &v_ab,
+                                             &duty))
     {
-        foc_dq_t zero_dq;
-        foc_alpha_beta_t zero_ab;
-        foc_phase_duty_t safe_duty;
-
-        zero_dq.d = 0.0f;
-        zero_dq.q = 0.0f;
-        zero_ab.alpha = 0.0f;
-        zero_ab.beta = 0.0f;
-        safe_duty.duty_a = 0.5f;
-        safe_duty.duty_b = 0.5f;
-        safe_duty.duty_c = 0.5f;
-
         foc_motor_latch_fault(motor, FOC_FAULT_NUMERIC_INVALID);
-        foc_motor_update_telemetry(motor,
-                                   &startup_step_output,
-                                   speed_ref_mech_rad_s,
-                                   speed_fb_mech_rad_s,
-                                   &zero_dq,
-                                   &zero_dq,
-                                   &zero_dq,
-                                   &zero_ab,
-                                   &safe_duty);
+        foc_motor_update_disabled_telemetry(motor,
+                                            &selected_phase,
+                                            speed_ref_mech_rad_s,
+                                            speed_fb_mech_rad_s);
         return;
     }
 
@@ -682,18 +870,10 @@ void foc_motor_on_current_sample(foc_motor_t *motor, const foc_adc_raw_sample_t 
      */
     motor->last_v_ab = v_ab;
 
-    if (motor->port.pwm_enable_outputs != 0)
-    {
-        motor->port.pwm_enable_outputs(motor->port.user_data);
-    }
-
-    if (motor->port.pwm_write != 0)
-    {
-        motor->port.pwm_write(motor->port.user_data, &duty);
-    }
+    foc_motor_write_power_stage(motor, &duty);
 
     foc_motor_update_telemetry(motor,
-                               &startup_step_output,
+                               &selected_phase,
                                speed_ref_mech_rad_s,
                                speed_fb_mech_rad_s,
                                &i_dq_meas,

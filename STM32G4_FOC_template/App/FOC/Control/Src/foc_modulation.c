@@ -1,3 +1,10 @@
+/**
+ * @file    foc_modulation.c
+ * @brief   三相 PWM 调制实现，支持 SPWM、SVPWM 和三次谐波注入。
+ *
+ * 关键函数:
+ * - foc_modulation_run(): 对输入电压做母线归一化、零序注入和占空比限幅。
+ */
 #include "foc_modulation.h"
 
 #include <math.h>

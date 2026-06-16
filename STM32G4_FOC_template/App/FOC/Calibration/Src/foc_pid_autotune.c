@@ -1,3 +1,11 @@
+/**
+ * @file    foc_pid_autotune.c
+ * @brief   继电反馈自整定实现，依据极限环周期和幅值估算 PI 参数。
+ *
+ * 关键函数:
+ * - foc_pid_autotune_init(): 清零状态并保存继电幅值/迟滞。
+ * - foc_pid_autotune_step(): 执行迟滞切换、记录峰值和半周期，并输出推荐 kp/ki。
+ */
 #include "foc_pid_autotune.h"
 
 #include <string.h>

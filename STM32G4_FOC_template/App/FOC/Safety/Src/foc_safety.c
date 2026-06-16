@@ -1,3 +1,12 @@
+/**
+ * @file    foc_safety.c
+ * @brief   FOC 安全监控实现，包含去抖、I2T、母线电压和反馈有效性检查。
+ *
+ * 关键函数:
+ * - foc_safety_step_fast(): 每个控制周期更新告警/故障并返回锁存故障。
+ * - foc_safety_clear_latched(): 只在无外部停机/硬件保护时清除可恢复故障。
+ * - foc_safety_latch_external(): 供硬件比较器、STO 或平台层强制锁存故障。
+ */
 #include "foc_safety.h"
 
 #include <math.h>

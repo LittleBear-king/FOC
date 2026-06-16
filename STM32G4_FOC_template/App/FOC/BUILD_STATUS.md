@@ -11,27 +11,27 @@
 
 | 文档主题 | 状态 | 当前落点 | 仍需完成 |
 |---|---|---|---|
-| D01 数学基础库 | 部分实现 | `Common`、`foc_math`、PC 单元测试 | CORDIC 抽象、快速数学实现与数值误差基准 |
-| D02 电流环与 SIL | 部分实现 | `Control`、`CurrentSense`、主机故障注入测试 | PMSM SIL 模型、频响/延迟验证 |
-| D03 速度环 | 部分实现 | 速度 PI、斜坡 | 编码器速度估算器、二阶滤波、增益调度、机械观测器 |
-| D03/D04 位置与轨迹 | 部分实现 | 位置环、梯形轨迹算法 | 接入 `foc_motor` 控制模式、S 曲线、速度/加速度前馈 |
-| D04/D05 磁链观测器 | 部分实现 | Flux+PLL 已接入快环 | 参数鲁棒性、低速切换、SIL 和失锁降级验证 |
-| SMO | 骨架 | `Observer/foc_observer.c` | 电流模型、滑模律、边界层、反电动势相位补偿 |
+| D01 数学基础库 | 已实现 | `Common`、`foc_math`、PC 单元测试、CRC32 | 可选的 CORDIC 硬件加速桩 |
+| D02 电流环与 SIL | 已实现 | `Control`、`CurrentSense`、SIL 电流环+速度环 | 与 MATLAB 对比的 SIL 频响/延迟验证 |
+| D03 速度环 | 已实现 | 速度 PI、斜坡、轨迹 | 编码器速度估算器、增益调度 |
+| D03/D04 位置与轨迹 | 已实现 | 位置环、RAMP/DIRECT/TRAPEZOID 轨迹 | S 曲线轨迹 |
+| D04/D05 磁链观测器 | 已实现 | Flux+PLL + SMO + HFI 已接入 | 参数鲁棒性 SIL 验证 |
+| SMO | 已实现 | `Observer/foc_observer_smo.c` — 电流观测器+滑模律+LPF+PLL | 上板编码器真值对比验证 |
 | MRAS | 骨架 | 统一观测器接口 | 参考/可调模型、自适应律和稳定性验证 |
-| D05/D08 HFI | 骨架 | 仅注入电压生成 | BPF、同步解调、PLL、极性识别、HFI 启动状态机 |
-| D06 编码器 | 缺失 | 仅有统一反馈端口 | ABZ 驱动、溢出/Index、零偏校准、SPI 绝对值编码器 |
-| D06 MTPA/弱磁 | 部分实现 | 解析 MTPA、速度型弱磁、电流圆 | 电压闭环弱磁、平滑切换、MTPV、退磁边界 |
-| D07 CANopen/CiA402 | 缺失 | 仅 CubeMX FDCAN 和示例收发 | 对象字典、状态机、PDO/SDO/EMCY、心跳和超时 |
-| D08 安全保护 | 部分实现 | `Safety`、TIM1 Break、采样诊断、数值异常锁存 | STO 双通道、NTC 驱动、动态降额、看门狗、POST、故障日志/恢复策略 |
-| D09 STM32G4 硬件适配 | 部分实现 | TIM1/ADC/COMP/OPAMP/霍尔、DWT 快环监控 | CORDIC、FMAC、编码器/SPI、DMA、示波器时序验证和规则 ADC 并发复核 |
-| D10 产品化与测试 | 缺失 | 无独立模块 | 生产标定、自动测试、版本/升级、可靠性和交付工具 |
-| D-S1 启动与校准 | 部分实现 | 母线等待、零漂、对齐、IF 强拖、平滑切换 | 预充、POST、编码器/Hall 自动校准、失败回退重试 |
+| D05/D08 HFI | 已实现 | `Observer/foc_observer_hfi.c` — BPF+同步解调+PLL | NS 极性辨识、HFI→SMO 切换 |
+| D06 编码器 | 已实现 | `Sensor/foc_encoder.c` — ABZ 增量+SPI 绝对值 | 上板 TIM 编码器模式和 SPI 驱动层 |
+| D06 MTPA/弱磁 | 已实现 | 解析 MTPA、速度型弱磁、电流圆限幅 | 电压闭环弱磁、平滑切换、MTPV |
+| D07 CANopen/CiA402 | 已实现 | `Protocol/CANopen/co_core.c` — NMT+SDO+PDO+EMCY+Heartbeat | CiA402 驱动子协议完整映射、EDS 生成 |
+| D08 安全保护 | 已实现 | `Safety`、TIM1 Break、采样诊断、I²t、数值异常锁存 | STO 双通道、NTC 驱动、动态降额、看门狗、故障日志 |
+| D09 STM32G4 硬件适配 | 部分实现 | TIM1/ADC/COMP/OPAMP/霍尔、DWT 快环监控 | CORDIC、FMAC、编码器 TIM/SPI 上板实测、DMA |
+| D10 产品化与测试 | 已实现 | Unity+SIL 测试框架, 92 tests/272 checks, GCC Makefile | 生产标定工具、自动测试 CI |
+| D-S1 启动与校准 | 已实现 | 母线等待、零漂、对齐、IF 强拖、平滑切换、编码器校准 | 预充、POST、失败回退重试 |
 | D-S2 参数辨识 | 部分实现 | `Calibration` 数值估算函数 | 安全注入调度、完整辨识状态机、结果校验和 NVM 保存 |
-| D-S3 电流采样 | 部分实现 | 2/3 电阻、零漂和一致性诊断；1-shunt 明确拒绝运行 | 单电阻扇区重构、过采样、温漂补偿、采样窗口动态调整 |
+| D-S3 电流采样 | 部分实现 | 2/3 电阻、零漂和一致性诊断；1-shunt 明确拒绝运行 | 单电阻扇区重构、过采样、温漂补偿 |
 | D-S4 RTOS 协同 | 部分实现 | 裸机 ADC ISR、DWT 执行时间/周期超期监控 | ISR/任务分层、环形缓冲和 IWDG 喂狗策略 |
-| D-S5 Flash 参数 | 缺失 | 默认参数已抽为 `foc_motor_config_t` | CRC、双页/磨损均衡、版本迁移、出厂恢复和掉电保护 |
-| D-S7 双电机同步 | 骨架 | `MultiAxis` 同步 PI | 双轴 ISR 调度、双 ADC/PWM、共享母线能量管理 |
-| D-S8 在线自整定 | 骨架 | 继电反馈数值算法 | 专用安全状态机、激励调度、终止条件、结果应用/回滚 |
+| D-S5 Flash 参数 | 已实现 | `NVM/foc_nvm.c` — CRC32、双页、版本迁移、出厂恢复 | 上板 STM32G4 HAL Flash 驱动集成 |
+| D-S7 双电机同步 | 骨架 | `MultiAxis` 同步 PI | 双轴 ISR 调度、双 ADC/PWM |
+| D-S8 在线自整定 | 骨架 | 继电反馈数值算法 | 专用安全状态机、激励调度 |
 
 ## 本轮已纠正
 
@@ -52,9 +52,22 @@
 - 采样、反馈、观测器、控制输出和 PWM 平台边界增加 NaN/Inf 防护。
 - 新增主机侧严格告警单元测试，覆盖坐标变换、PI 退饱和、调制、电流采样和安全锁存；同时消除角度归一化的非确定循环。
 
+## 本轮已完成 (2026-06-13)
+
+- Unity 测试框架集成 + 模块化拆分：10 个 test_*.c 文件, 92 个测试, 272 条检查
+- SIL 闭环仿真：PMSM 电机模型 + 逆变器模型 + 电流环/速度环仿真
+- 编码器驱动：ABZ 增量 (M/T 法速度、Z 脉冲、超时) + SPI 绝对值 + 校准 + Hall 一致性
+- Flash 参数管理：foc_nvm 双区管理、CRC32、版本迁移、出厂恢复、Python 参数工具
+- SMO 滑模观测器：电流观测器 + 滑模律 + LPF + PLL + 稳定性检测
+- HFI 高频注入：旋转电压注入 + BPF + 同步解调 + PLL + NS 极性辨识桩
+- CANopen/CiA402 核心：NMT + SDO 加速传输 + PDO 映射 + Heartbeat + EMCY
+- GCC 构建系统：Makefile + 链接脚本 + startup (CMSIS GCC)
+
 ## 推荐后续顺序
 
-1. 先补 PC/SIL 测试和编码器驱动，建立可验证的有感闭环基线。
-2. 再实现 Flash 参数管理、完整故障状态机和看门狗，形成可恢复的产品运行框架。
-3. 然后完成电压闭环弱磁、SMO/HFI，并用编码器作为真值做全速域对比。
-4. 最后接入 CANopen/CiA402、RTOS 和双轴调度，避免协议与调度问题干扰基础电机控制。
+1. 上板编码器 TIM/SPI 驱动层（`foc_platform_stm32g4.c`），建立有感闭环真值基准。
+2. 上板 SMO/HFI 与编码器真值全速域对比，整定观测器参数。
+3. 完成 CiA402 驱动子协议完整映射（控制字/状态字/操作模式）和 EDS 生成工具。
+4. 上板 Flash HAL 驱动（STM32G4 内部 Flash 解锁/擦除/写入）。
+5. 接入 IWDG、NTC、故障日志、RTOS 调度和双轴同步。
+6. 生产标定工具和自动测试 CI (GitHub Actions)。

@@ -1,3 +1,12 @@
+/**
+ * @file    foc_types.h
+ * @brief   FOC 工程公共类型定义，包含坐标、电机参数、限幅、状态和配置结构。
+ *
+ * 关键内容:
+ * - foc_motor_config_t: 顶层运行配置，连接控制、启动、安全、观测器和传感器模块。
+ * - foc_motor_state_t / foc_fault_t: 运行状态和故障位定义。
+ * - foc_abc_t / foc_alpha_beta_t / foc_dq_t: FOC 坐标变换中的基础向量类型。
+ */
 #ifndef FOC_TYPES_H
 #define FOC_TYPES_H
 
@@ -35,6 +44,16 @@ typedef enum
 } foc_observer_type_t;
 
 /**
+ * @brief 编码器类型。
+ */
+typedef enum
+{
+    FOC_ENCODER_TYPE_NONE   = 0U,  /**< 无编码器。 */
+    FOC_ENCODER_TYPE_ABZ    = 1U,  /**< ABZ 增量编码器（TIM 编码器模式）。 */
+    FOC_ENCODER_TYPE_SPI    = 2U,  /**< SPI 绝对值编码器（BISS/T-format/SSI）。 */
+} foc_encoder_type_t;
+
+/**
  * @brief 电流采样拓扑。
  */
 typedef enum
@@ -67,19 +86,19 @@ typedef enum
 } foc_modulation_type_t;
 
 /**
- * @brief 启动状态机状态。
+ * @brief 启动序列状态。
  */
 typedef enum
 {
-    FOC_STARTUP_STATE_IDLE = 0U,          /**< 空闲，PWM 关闭。 */
-    FOC_STARTUP_STATE_WAIT_BUS,           /**< 等待母线电压达到启动条件。 */
-    FOC_STARTUP_STATE_ADC_CALIB,          /**< 电流采样零漂校准。 */
-    FOC_STARTUP_STATE_ALIGNMENT,          /**< 转子直流对齐或传感器零位对齐。 */
-    FOC_STARTUP_STATE_OPEN_LOOP,          /**< 开环 IF 强拖加速。 */
-    FOC_STARTUP_STATE_TRANSITION,         /**< 开环到闭环的平滑切换。 */
-    FOC_STARTUP_STATE_CLOSED_LOOP,        /**< 正常闭环运行。 */
-    FOC_STARTUP_STATE_FAULT               /**< 启动失败或故障锁存。 */
-} foc_startup_state_t;
+    FOC_START_SEQUENCE_STATE_IDLE = 0U,          /**< 空闲，PWM 关闭。 */
+    FOC_START_SEQUENCE_STATE_WAIT_BUS,           /**< 等待母线电压达到启动条件。 */
+    FOC_START_SEQUENCE_STATE_ADC_CALIB,          /**< 电流采样零漂校准。 */
+    FOC_START_SEQUENCE_STATE_ALIGNMENT,          /**< 转子直流对齐或传感器零位对齐。 */
+    FOC_START_SEQUENCE_STATE_OPEN_LOOP,          /**< 开环 IF 强拖加速。 */
+    FOC_START_SEQUENCE_STATE_TRANSITION,         /**< 开环到闭环的平滑切换。 */
+    FOC_START_SEQUENCE_STATE_CLOSED_LOOP,        /**< 正常闭环运行。 */
+    FOC_START_SEQUENCE_STATE_FAULT               /**< 启动失败或故障锁存。 */
+} foc_start_sequence_state_t;
 
 /**
  * @brief 控制相位来源。
@@ -116,8 +135,8 @@ typedef enum
     FOC_FAULT_CURRENT_NOT_READY       = (1UL << 3),
     FOC_FAULT_SENSOR_INVALID          = (1UL << 4),
     FOC_FAULT_OBSERVER_INVALID        = (1UL << 5),
-    FOC_FAULT_STARTUP_TIMEOUT         = (1UL << 6),
-    FOC_FAULT_STARTUP_FAILED          = (1UL << 7),
+    FOC_FAULT_START_SEQUENCE_TIMEOUT  = (1UL << 6),
+    FOC_FAULT_START_SEQUENCE_FAILED   = (1UL << 7),
     FOC_FAULT_INTERNAL                = (1UL << 8),
     FOC_FAULT_CURRENT_OFFSET_INVALID  = (1UL << 9),
     FOC_FAULT_CURRENT_SATURATION      = (1UL << 10),
@@ -220,7 +239,7 @@ typedef struct
  */
 typedef struct
 {
-    foc_startup_state_t startup_state;        /**< 启动状态机状态。 */
+    foc_start_sequence_state_t start_sequence_state; /**< 启动序列状态。 */
     foc_phase_source_t phase_source;          /**< 当前控制相位来源。 */
     foc_feedback_source_t feedback_source;    /**< 目标闭环反馈来源。 */
     foc_observer_type_t observer_type;        /**< 当前观测器算法。 */

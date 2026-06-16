@@ -1,3 +1,11 @@
+/**
+ * @file    foc_current_sense.h
+ * @brief   电流采样抽象接口，支持 2/3 分流校准、换算和一致性检查。
+ *
+ * 关键函数:
+ * - foc_current_sense_accumulate_offset(): 上电静止阶段累积 ADC 零偏。
+ * - foc_current_sense_process_sample(): 把原始 ADC 转为相电流，并输出 alpha-beta 电流。
+ */
 #ifndef FOC_CURRENT_SENSE_REAL_H
 #define FOC_CURRENT_SENSE_REAL_H
 

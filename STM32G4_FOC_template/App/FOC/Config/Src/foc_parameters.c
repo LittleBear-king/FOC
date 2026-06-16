@@ -1,3 +1,10 @@
+/**
+ * @file    foc_parameters.c
+ * @brief   FOC 默认参数表实现，用于无 NVM 参数时的安全启动基线。
+ *
+ * 关键函数:
+ * - foc_parameters_load_defaults(): 统一填充电机参数、环路增益、限幅、安全阈值和传感器配置。
+ */
 #include "foc_parameters.h"
 
 #include <string.h>
@@ -6,7 +13,7 @@
 
 void foc_parameters_load_defaults(foc_motor_config_t *config)
 {
-    (void)memset(config, 0, sizeof(*config));
+    memset(config, 0, sizeof(*config));
 
     config->feedback_source = FOC_CFG_FEEDBACK_SOURCE;
     config->torque_strategy = FOC_CFG_TORQUE_STRATEGY;
@@ -67,22 +74,37 @@ void foc_parameters_load_defaults(foc_motor_config_t *config)
     config->observer.sample_period_s = config->sample_period_s;
     config->observer.motor = config->motor;
 
-    config->startup.feedback_source = config->feedback_source;
-    config->startup.sample_period_s = config->sample_period_s;
-    config->startup.min_bus_voltage_v = config->limits.bus_voltage_min_v;
-    config->startup.align_current_a = 0.8f;
-    config->startup.align_time_s = 0.30f;
-    config->startup.align_current_ramp_time_s = FOC_CFG_STARTUP_ALIGN_RAMP_TIME_S;
-    config->startup.align_angle_rad = 0.0f;
-    config->startup.open_loop_iq_a = 0.6f;
-    config->startup.open_loop_current_ramp_time_s =
-        FOC_CFG_STARTUP_OPEN_LOOP_IQ_RAMP_TIME_S;
-    config->startup.open_loop_accel_rad_s2 = 200.0f;
-    config->startup.open_loop_target_rad_s = 120.0f;
-    config->startup.transition_time_s = 0.20f;
-    config->startup.observer_lock_time_s = FOC_CFG_STARTUP_OBSERVER_LOCK_TIME_S;
-    config->startup.startup_timeout_s = FOC_CFG_STARTUP_TIMEOUT_S;
-    config->startup.allow_direct_closed_loop = true;
+    config->encoder.type = FOC_ENCODER_TYPE_NONE;
+    config->encoder.pole_pairs = config->motor.pole_pairs;
+    config->encoder.abz.counts_per_rev = 4096U;
+    config->encoder.abz.electrical_offset_rad = 0.0f;
+    config->encoder.abz.speed_mt_threshold_rpm = 100U;
+    config->encoder.abz.edge_timeout_ms = 100U;
+    config->encoder.abz.T_method_clocks_hz = 1000000U;
+    config->encoder.spi.spi_frequency_hz = 4000000U;
+    config->encoder.spi.frame_timeout_us = 500U;
+    config->encoder.spi.bits_per_frame = 32U;
+    config->encoder.spi.position_bits = 17U;
+    config->encoder.spi.position_mask = 0x1FFFFU;
+    config->encoder.spi.use_crc = false;
+    config->encoder.spi.electrical_offset_rad = 0.0f;
+
+    config->start_sequence.feedback_source = config->feedback_source;
+    config->start_sequence.sample_period_s = config->sample_period_s;
+    config->start_sequence.min_bus_voltage_v = config->limits.bus_voltage_min_v;
+    config->start_sequence.align_current_a = 0.8f;
+    config->start_sequence.align_time_s = 0.30f;
+    config->start_sequence.align_current_ramp_time_s = FOC_CFG_START_SEQUENCE_ALIGN_RAMP_TIME_S;
+    config->start_sequence.align_angle_rad = 0.0f;
+    config->start_sequence.open_loop_iq_a = 0.6f;
+    config->start_sequence.open_loop_current_ramp_time_s =
+        FOC_CFG_START_SEQUENCE_OPEN_LOOP_IQ_RAMP_TIME_S;
+    config->start_sequence.open_loop_accel_rad_s2 = 200.0f;
+    config->start_sequence.open_loop_target_rad_s = 120.0f;
+    config->start_sequence.transition_time_s = 0.20f;
+    config->start_sequence.observer_lock_time_s = FOC_CFG_START_SEQUENCE_OBSERVER_LOCK_TIME_S;
+    config->start_sequence.start_sequence_timeout_s = FOC_CFG_START_SEQUENCE_TIMEOUT_S;
+    config->start_sequence.allow_direct_closed_loop = true;
 
     config->safety.sample_period_s = config->sample_period_s;
     config->safety.bus_voltage_min_v = config->limits.bus_voltage_min_v;

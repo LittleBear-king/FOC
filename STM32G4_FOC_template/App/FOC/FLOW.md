@@ -75,9 +75,10 @@ flowchart LR
 |---|---|---|---|
 | `foc_adc_raw_sample_t` | `foc_platform_stm32g4_build_adc_sample()` | `foc_motor_on_current_sample()` | 三相电流、母线电压、命令通道的 ADC 原始值 |
 | `foc_current_sense_t` | `CurrentSense` | `Observer`、`Control`、`Safety`、`Telemetry` | 零漂、三相电流、αβ 电流、母线电压和采样故障 |
-| `foc_sensor_feedback_t` | `Platform` + `Sensor/Hall` | `Startup`、`Safety` | 传感器电角度、电角速度和有效性 |
-| `foc_observer_output_t` | `Observer` | `Startup`、`Runtime` | 无感角度、速度、锁定状态和 HFI 注入电压 |
-| `foc_startup_step_output_t` | `Startup` | `Runtime`、`Control` | 本拍是否允许 PWM、相位来源、启动电流参考 |
+| `foc_sensor_feedback_t` | `Platform` + `Sensor/Hall` | `Runtime`、`Safety`、`Startup` | 传感器电角度、电角速度和有效性；Startup 只消费有效性 |
+| `foc_observer_output_t` | `Observer` | `Runtime`、`Safety`、`Startup` | 无感角度、速度、锁定状态和 HFI 注入电压；Startup 只消费 valid/locked |
+| `foc_startup_step_result_t` | `Startup` | `Runtime` | 本拍是否允许 PWM、开环轨迹、启动电流参考、handoff 比例、速度环接管权限 |
+| `foc_motor_selected_phase_t` | `Runtime` | `Control`、`Telemetry` | Motor 顶层选定的最终相位来源、电角度和电角速度 |
 | `foc_phase_duty_t` | `Control/Modulation` | `Platform PWM` | 三相占空比 |
 | `foc_runtime_telemetry_t` | `Runtime` | 调试/通信层 | 当前状态快照 |
 
@@ -159,10 +160,11 @@ flowchart TD
     Observer[运行观测器<br/>foc_observer_run]
     Safety[安全检查与故障锁存<br/>foc_safety_step_fast]
     Startup[启动状态机<br/>foc_startup_step]
-    CanPWM{pwm_enable && 无故障 && current_valid?}
+    SelectPhase[选择最终控制相位<br/>开环/传感器/观测器/handoff]
+    CanPWM{pwm_enable && 无故障<br/>current_valid && phase_valid?}
 
     Park[Park 变换<br/>i_ab -> i_dq]
-    Closed{闭环已接管?}
+    SpeedReady{速度环可接管?}
     SpeedTraj[速度斜坡]
     SpeedPI[速度 PI<br/>speed -> Iq]
     Torque[MTPA/弱磁/电流圆<br/>Iq -> Id/Iq]
@@ -183,12 +185,12 @@ flowchart TD
     CurrentValid -- 是 --> Observer
     CurrentValid -- 否 --> ReadFb
     Observer --> ReadFb
-    ReadFb --> Safety --> Startup --> CanPWM
+    ReadFb --> Safety --> Startup --> SelectPhase --> CanPWM
 
     CanPWM -- 否 --> SafeStop --> Telemetry --> TimingEnd
-    CanPWM -- 是 --> Park --> Closed
-    Closed -- 是 --> SpeedTraj --> SpeedPI --> Torque --> CurrentPI
-    Closed -- 否 --> StartupIq --> CurrentPI
+    CanPWM -- 是 --> Park --> SpeedReady
+    SpeedReady -- 是 --> SpeedTraj --> SpeedPI --> Torque --> CurrentPI
+    SpeedReady -- 否 --> StartupIq --> CurrentPI
     CurrentPI --> Modulation --> PWMEnable --> PWMWrite --> Telemetry --> TimingEnd
 ```
 
@@ -198,10 +200,11 @@ flowchart TD
 2. `CurrentSense` 完成零漂、ADC 饱和检查、三相电流重构、Clarke 变换。
 3. `Observer` 使用上一拍实际输出的 `last_v_ab` 更新无感估计。
 4. `Safety` 合并电流采样故障、硬件 Break、母线、电流、温度和 I²t 状态。
-5. `Startup` 决定本拍相位来源、是否允许 PWM、启动阶段电流参考。
-6. `Control` 执行 Park、速度环、转矩策略、电流环、反 Park 和调制。
-7. `Platform` 通过端口回调使能 PWM 并写入 TIM1 CCR。
-8. `Runtime` 保存遥测和 `last_v_ab`，供下一拍观测器使用。
+5. `Startup` 只决定本拍是否允许 PWM、开环启动轨迹、启动阶段电流参考和速度环接管权限。
+6. `Runtime` 根据 Startup 结果和反馈健康状态选择最终控制相位，并在 handoff 时混合开环角与反馈角。
+7. `Control` 执行 Park、速度环、转矩策略、电流环、反 Park 和调制。
+8. `Platform` 通过端口回调使能 PWM 并写入 TIM1 CCR。
+9. `Runtime` 保存遥测和 `last_v_ab`，供下一拍观测器使用。
 
 ## 6. 启动状态机控制流
 
@@ -221,22 +224,22 @@ stateDiagram-v2
     ALIGNMENT --> FAULT: 超时或外部故障
     OPEN_LOOP --> FAULT: 超时或外部故障
     TRANSITION --> FAULT: 反馈失效或观测器失锁
-    CLOSED_LOOP --> FAULT: 闭环反馈失效
+    CLOSED_LOOP --> FAULT: 外部故障锁存
     FAULT --> IDLE: run_request = false 后复位状态机
 ```
 
 各阶段输出：
 
-| 状态 | PWM | 相位来源 | 电流参考 |
+| 状态 | PWM | Startup 输出 | Motor 顶层相位/电流选择 |
 |---|---|---|---|
-| `IDLE` | 禁止 | 开环默认值 | `Id=0, Iq=0` |
-| `WAIT_BUS` | 禁止 | 开环默认值 | `Id=0, Iq=0` |
-| `ADC_CALIB` | 禁止 | 开环默认值 | `Id=0, Iq=0` |
-| `ALIGNMENT` | 允许 | 固定对齐角 | `Id` 软爬升 |
-| `OPEN_LOOP` | 允许 | IF 开环积分角 | `Iq` 软爬升 |
-| `TRANSITION` | 允许 | 开环角到反馈角平滑混合 | 启动 `Iq` 逐步交给速度环 |
-| `CLOSED_LOOP` | 允许 | 霍尔/编码器/观测器 | 速度环和转矩策略生成 |
-| `FAULT` | 禁止 | 无效 | `Id=0, Iq=0` |
+| `IDLE` | 禁止 | 安全默认值 | 禁止输出，控制器复位 |
+| `WAIT_BUS` | 禁止 | 等待母线 | 禁止输出，控制器复位 |
+| `ADC_CALIB` | 禁止 | 等待零漂 | 禁止输出，控制器复位 |
+| `ALIGNMENT` | 允许 | 固定开环角 + `Id` 软爬升 | 使用开环角做 Park，电流参考来自 Startup |
+| `OPEN_LOOP` | 允许 | IF 开环积分角 + `Iq` 软爬升 | 使用开环角做 Park，电流参考来自 Startup |
+| `TRANSITION` | 允许 | 开环端点 + handoff_ratio + 启动 `Iq` | Runtime 混合开环角和反馈角，电流参考仍来自 Startup |
+| `CLOSED_LOOP` | 允许 | `speed_loop_ready = true` | Runtime 使用霍尔/编码器/观测器相位，速度环和转矩策略生成电流参考 |
+| `FAULT` | 禁止 | 安全默认值 | 禁止输出，控制器复位 |
 
 ## 7. 霍尔反馈数据流
 
@@ -247,12 +250,12 @@ flowchart LR
     Period[捕获计数 -> edge_period_s]
     HallAlgo[Sensor/foc_hall<br/>合法状态 / 方向 / 速度 / 超时]
     PortFb[port.get_feedback]
-    Startup[Startup]
+    RuntimePhase[Runtime 相位选择]
     Safety[Safety]
 
     TIM4 --> ReadGPIO --> Period --> HallAlgo
     HallAlgo --> PortFb
-    PortFb --> Startup
+    PortFb --> RuntimePhase
     PortFb --> Safety
 ```
 
@@ -374,8 +377,9 @@ void foc_motor_on_current_sample(...)
 
     safety_step_fast();
     startup_step();
+    selected_phase = select_final_phase();
 
-    if (!pwm_enable || fault || !current_valid) {
+    if (!pwm_enable || fault || !current_valid || !selected_phase.valid) {
         pwm_disable_outputs();
         reset_fast_controllers();
         update_safe_telemetry();
@@ -384,7 +388,7 @@ void foc_motor_on_current_sample(...)
 
     park_transform();
 
-    if (closed_loop_ready) {
+    if (speed_loop_ready) {
         speed_ref = trajectory_step(command);
         iq = speed_controller(speed_ref, speed_feedback);
         idq_ref = torque_strategy(iq, speed);

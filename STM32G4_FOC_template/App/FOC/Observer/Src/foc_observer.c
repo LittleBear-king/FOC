@@ -1,3 +1,12 @@
+/**
+ * @file    foc_observer.c
+ * @brief   统一无感观测器运行时实现，管理 PLL、锁定判据和多种估算路径。
+ *
+ * 关键函数:
+ * - foc_observer_run(): 快环调用入口，按观测器类型更新角度/速度估计。
+ * - foc_observer_seed_open_loop(): 启动切闭环前把开环相位注入 PLL。
+ * - foc_observer_reset(): 故障或模式切换时清空观测器内部状态。
+ */
 #include "foc_observer.h"
 
 #include <stdint.h>
@@ -218,7 +227,7 @@ static void foc_observer_run_smo(foc_observer_t *observer,
 
     /*
      * This is still a lightweight back-EMF + PLL path, not a full production SMO.
-     * Use stricter handoff conditions so startup does not treat a noisy estimate as locked.
+     * Use stricter handoff conditions so the start sequence does not treat a noisy estimate as locked.
      */
     smo_sample_stable = (common_math_absf(observer->pll.speed_rad_s) > min_speed_rad_s) &&
                         (back_emf_norm_sq > (min_back_emf_v * min_back_emf_v)) &&
@@ -279,7 +288,7 @@ void foc_observer_run(foc_observer_t *observer,
                       float open_loop_speed_rad_s)
 {
     observer->output.injection_v_ab.alpha = 0.0f;
-    observer->output.injection_v_ab.beta = 0.0f;
+    observer->output.injection_v_ab.beta  = 0.0f;
 
     switch (observer->config.type)
     {

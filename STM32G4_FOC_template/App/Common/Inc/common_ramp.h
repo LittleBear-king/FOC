@@ -1,3 +1,12 @@
+/**
+ * @file    common_ramp.h
+ * @brief   通用斜坡限速器接口，用于限制标量命令变化率。
+ *
+ * 关键函数:
+ * - common_ramp_init(): 设置初值和上升/下降斜率。
+ * - common_ramp_reset(): 直接重置当前输出，常用于状态切换。
+ * - common_ramp_step(): 按采样周期把输出逐步推进到目标值。
+ */
 #ifndef COMMON_RAMP_H
 #define COMMON_RAMP_H
 

@@ -1,3 +1,11 @@
+/**
+ * @file    foc_current_sense.c
+ * @brief   电流采样校准、ADC 到安培换算和 Clarke 输入生成实现。
+ *
+ * 关键函数:
+ * - foc_current_sense_accumulate_offset(): 采集并验证三相零偏稳定性。
+ * - foc_current_sense_process_sample(): 执行饱和检测、零偏扣除、三相一致性检查和坐标变换。
+ */
 #include "foc_current_sense.h"
 
 #include <string.h>

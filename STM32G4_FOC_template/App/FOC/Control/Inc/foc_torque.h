@@ -1,3 +1,10 @@
+/**
+ * @file    foc_torque.h
+ * @brief   转矩电流给定生成接口，支持 Iq-only、MTPA 和弱磁策略。
+ *
+ * 关键函数:
+ * - foc_torque_build_current_ref(): 根据上层 Iq 命令、电机参数和限幅生成 Id/Iq 给定。
+ */
 #ifndef FOC_TORQUE_H
 #define FOC_TORQUE_H
 

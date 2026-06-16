@@ -1,3 +1,12 @@
+/**
+ * @file    foc_control.c
+ * @brief   FOC 电流环和速度环控制实现。
+ *
+ * 关键函数:
+ * - foc_current_controller_run(): 快环核心，完成 Park 域电流闭环、限压和调制。
+ * - foc_speed_controller_run(): 慢环速度 PI，按 divider 输出 Iq 给定。
+ * - foc_current_controller_reset(): 故障、停机或模式切换时清空控制器状态。
+ */
 #include "foc_control.h"
 
 #include <math.h>
@@ -56,7 +65,7 @@ void foc_current_controller_init(foc_current_controller_t *controller,
      */
     float v_limit = limits->bus_voltage_max_v * limits->max_modulation * FOC_ONE_BY_SQRT3_F;
 
-    (void)memset(controller, 0, sizeof(*controller));
+    memset(controller, 0, sizeof(*controller));
     controller->motor = *motor;
     controller->limits = *limits;
     controller->sample_period_s = sample_period_s;
@@ -92,7 +101,7 @@ void foc_current_controller_reset(foc_current_controller_t *controller)
     /* 复位后 dq 电流环重新从“零积分、零上一拍电压”开始，适合故障后冷启动。 */
     foc_pi_reset(&controller->d_axis);
     foc_pi_reset(&controller->q_axis);
-    (void)memset(&controller->last_v_dq, 0, sizeof(controller->last_v_dq));
+    memset(&controller->last_v_dq, 0, sizeof(controller->last_v_dq));
 }
 
 void foc_current_controller_run(foc_current_controller_t *controller,

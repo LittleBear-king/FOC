@@ -1,3 +1,12 @@
+/**
+ * @file    foc_control.h
+ * @brief   FOC 电流环和速度环控制接口。
+ *
+ * 关键函数:
+ * - foc_current_controller_run(): 执行 dq 电流 PI、解耦前馈、电压限幅和 PWM 调制。
+ * - foc_speed_controller_run(): 按分频执行速度 PI，并输出 Iq 命令。
+ * - foc_current_controller_set_deadtime(): 运行时配置逆变器死区补偿。
+ */
 #ifndef FOC_CONTROL_H
 #define FOC_CONTROL_H
 

@@ -1,3 +1,12 @@
+/**
+ * @file    foc_math.h
+ * @brief   FOC 坐标变换和 SVPWM 数学接口。
+ *
+ * 关键函数:
+ * - foc_math_clarke_from_abc(): 三相电流/电压转换到 alpha-beta。
+ * - foc_math_park()/foc_math_inverse_park(): alpha-beta 与 dq 坐标互转。
+ * - foc_math_svpwm(): 根据 alpha-beta 电压生成三相占空比。
+ */
 #ifndef FOC_MATH_H
 #define FOC_MATH_H
 
@@ -21,6 +30,9 @@ float foc_math_wrap_pm_pi(float angle_rad);
 
 /** @brief 将角度归一化到 [0, 2pi)。 */
 float foc_math_wrap_0_2pi(float angle_rad);
+
+/** @brief 沿最短角度差混合两个电角度，ratio 限定在 [0,1]。 */
+float foc_math_blend_angle(float from_rad, float to_rad, float ratio);
 
 /** @brief 同时计算正弦和余弦，输出指针可为 NULL。 */
 void foc_math_sin_cos(float angle_rad, float *sin_out, float *cos_out);

@@ -1,3 +1,13 @@
+/**
+ * @file    foc_identification.c
+ * @brief   电机电气/机械参数辨识的累积计算实现。
+ *
+ * 关键函数:
+ * - foc_identification_accumulate_resistance(): 用稳态 V/I 累积比值估算 Rs。
+ * - foc_identification_accumulate_inductance(): 用电压阶跃和电流变化估算 L。
+ * - foc_identification_accumulate_flux(): 由反电动势和电角速度估算磁链。
+ * - foc_identification_accumulate_inertia(): 由转矩和加速度估算等效惯量。
+ */
 #include "foc_identification.h"
 
 #include <string.h>
@@ -21,7 +31,7 @@ static void foc_identification_update_valid(foc_identification_t *id)
 
 void foc_identification_init(foc_identification_t *id, float sample_period_s)
 {
-    (void)memset(id, 0, sizeof(*id));
+    memset(id, 0, sizeof(*id));
     id->sample_period_s = sample_period_s;
     id->state = FOC_ID_STATE_IDLE;
 }

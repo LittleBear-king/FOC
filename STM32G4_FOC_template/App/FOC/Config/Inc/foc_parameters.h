@@ -1,3 +1,10 @@
+/**
+ * @file    foc_parameters.h
+ * @brief   运行参数默认值加载接口，负责构造一份完整 foc_motor_config_t。
+ *
+ * 关键函数:
+ * - foc_parameters_load_defaults(): 清零配置结构并填入电机、控制器、安全、启动等默认值。
+ */
 #ifndef FOC_PARAMETERS_H
 #define FOC_PARAMETERS_H
 
@@ -8,6 +15,7 @@ extern "C" {
 #include <stdint.h>
 
 #include "foc_current_sense.h"
+#include "foc_encoder.h"
 #include "foc_observer.h"
 #include "foc_safety.h"
 #include "foc_startup.h"
@@ -32,8 +40,9 @@ typedef struct
     foc_motor_params_t motor;                    /**< 电机电气及机械参数。 */
     foc_limits_t limits;                         /**< 电压、电流、速度和调制限制。 */
     foc_current_sense_config_t current_sense;    /**< 电流采样换算和诊断配置。 */
+    foc_encoder_config_t encoder;                /**< 编码器配置。 */
     foc_observer_config_t observer;              /**< 观测器配置。 */
-    foc_startup_config_t startup;                /**< 启动状态机配置。 */
+    foc_start_sequence_config_t start_sequence;     /**< 启动序列配置。 */
     foc_safety_config_t safety;                  /**< 软件安全管理配置。 */
 } foc_motor_config_t;
 

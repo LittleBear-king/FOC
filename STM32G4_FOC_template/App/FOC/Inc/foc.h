@@ -1,3 +1,10 @@
+/**
+ * @file    foc.h
+ * @brief   FOC 应用层总入口头文件，汇总电机运行时 API。
+ *
+ * 关键内容:
+ * - 包含 foc_motor.h，供上层应用只引入一个 FOC 主头文件。
+ */
 #ifndef FOC_H
 #define FOC_H
 

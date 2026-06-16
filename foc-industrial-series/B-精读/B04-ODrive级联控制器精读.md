@@ -68,7 +68,7 @@ ControlMode control_mode = CONTROL_MODE_POSITION_CONTROL;  //see: ControlMode_t
 
 | 枚举值 | 数值 | 含义 | 激活的控制环 |
 |--------|------|------|-------------|
-| `CONTROL_MODE_VOLTAGE_CONTROL` | 0 | 电压控制 | 无(直接输出Vd/Vq) |
+| `CONTROL_MODE_VOLTAGE_CONTROL` | 0 | 电压控制 | 无（不激活Controller中的位置/速度环；Vd/Vq走独立电压控制链路） |
 | `CONTROL_MODE_TORQUE_CONTROL` | 1 | 转矩控制 | 无(直接输出转矩给Motor) |
 | `CONTROL_MODE_VELOCITY_CONTROL` | 2 | 速度控制 | 速度PI环 |
 | `CONTROL_MODE_POSITION_CONTROL` | 3 | 位置控制 | 位置P环 + 速度PI环 |
@@ -91,7 +91,7 @@ if (config_.control_mode >= CONTROL_MODE_VELOCITY_CONTROL) {
 > 在位置模式下，位置环和速度环都激活（级联）。在速度模式下，只有速度环激活。
 > 在转矩模式下，两个环都不激活，转矩设定值直接传递给Motor。
 
-### 1.3 8种输入模式 (InputMode)
+### 1.3 9种输入模式 (InputMode)
 
 `controller.hpp` line 26 定义了 `InputMode` 枚举：
 
@@ -106,10 +106,11 @@ InputMode input_mode = INPUT_MODE_PASSTHROUGH;             //see: InputMode_t
 | `INPUT_MODE_PASSTHROUGH` | 1 | 直接透传 | `input_pos_` | `input_vel_` | `input_torque_` |
 | `INPUT_MODE_VEL_RAMP` | 2 | 速度斜坡 | 保持原值 | 斜坡逼近`input_vel_` | 惯性前馈=`step/dt*inertia` |
 | `INPUT_MODE_POS_FILTER` | 3 | 二阶位置跟踪滤波器 | 滤波器输出 | 滤波器输出 | 惯性前馈=`accel*inertia` |
-| `INPUT_MODE_TRAP_TRAJ` | 4 | 梯形速度轨迹规划 | `trap_traj_.eval().Y` | `trap_traj_.eval().Yd` | `Ydd * inertia` |
-| `INPUT_MODE_TORQUE_RAMP` | 5 | 转矩斜坡 | 保持原值 | 保持原值 | 斜坡逼近`input_torque_` |
-| `INPUT_MODE_MIRROR` | 6 | 镜像另一轴 | 另一轴`pos_estimate` | 另一轴`vel_estimate` | 另一轴`torque*ratio` |
-| `INPUT_MODE_TUNING` | 7 | 正弦波注入(自整定) | `pos+A*sin(phi)` | `vel+A*cos(phi)` | `torque-A*sin(phi)` |
+| `INPUT_MODE_MIX_CHANNELS` | 4 | 预留枚举，当前未实现 | — | — | — |
+| `INPUT_MODE_TRAP_TRAJ` | 5 | 梯形速度轨迹规划 | `trap_traj_.eval().Y` | `trap_traj_.eval().Yd` | `Ydd * inertia` |
+| `INPUT_MODE_TORQUE_RAMP` | 6 | 转矩斜坡 | 保持原值 | 保持原值 | 斜坡逼近`input_torque_` |
+| `INPUT_MODE_MIRROR` | 7 | 镜像另一轴 | 另一轴`pos_estimate` | 另一轴`vel_estimate` | 另一轴`torque*ratio` |
+| `INPUT_MODE_TUNING` | 8 | 正弦波注入(自整定) | `pos+A*sin(phi)` | `vel+A*cos(phi)` | `torque-A*sin(phi)` |
 
 ### 1.4 数据流全景
 
@@ -169,7 +170,7 @@ Inputs (input_pos_, input_vel_, input_torque_)
 | `input_mode` | `PASSTHROUGH` | 枚举 | 输入处理模式 |
 | `pos_gain` | 20.0 | (turn/s)/turn = 1/s | 位置环P增益 |
 | `vel_gain` | 1/6 = 0.1667 | Nm/(turn/s) | 速度环P增益 |
-| `vel_integrator_gain` | 2/6 = 0.333 | Nm/(turn/s^2) | 速度环I增益 |
+| `vel_integrator_gain` | 2/6 = 0.333 | Nm/(turn/s·s) | 速度环I增益 |
 | `vel_limit` | 2.0 | turn/s | 速度限幅值 |
 | `vel_limit_tolerance` | 1.2 | 比值 | 超速检测阈值比例 = tol*vel_limit |
 | `vel_integrator_limit` | inf | Nm | 积分器限幅值 |
@@ -179,7 +180,7 @@ Inputs (input_pos_, input_vel_, input_torque_)
 | `circular_setpoint_range` | 1.0 | turn | 环形范围(圈数) |
 | `steps_per_circular_range` | 1024 | steps | 每环步数 |
 | `inertia` | 0.0 | Nm/(turn/s^2) | 负载惯量(用于前馈) |
-| `input_filter_bandwidth` | 2.0 | 1/s (rad/s) | 输入滤波器带宽 |
+| `input_filter_bandwidth` | 2.0 | 1/s | 输入滤波器带宽 |
 | `gain_scheduling_width` | 10.0 | turn | 增益调度V形宽度 |
 | `enable_gain_scheduling` | false | bool | 启用V形增益调度 |
 | `enable_vel_limit` | true | bool | 启用速度限幅 |
@@ -1505,13 +1506,13 @@ void Controller::update_filter_gains() {
 
 | 参数 | 公式 | 说明 |
 |------|------|------|
-| 有效带宽 | $\omega_{eff} = \min(\omega_{config}, 0.25 \cdot f_{meas})$ | Nyquist稳定性约束 |
+| 有效带宽 | $\omega_{eff} = \min(\omega_{config}, 0.25 \cdot f_{meas})$ | 离散稳定性约束，单位保持为1/s |
 | `input_filter_ki_` | $k_i = 2\omega_{eff}$ | 微分增益 (速度误差反馈) |
 | `input_filter_kp_` | $k_p = 0.25 \cdot k_i^2 = \omega_{eff}^2$ | 比例增益 (位置误差反馈) |
 
-> **Nyquist约束**：`0.25 * current_meas_hz = 0.25 * 8000 = 2000 Hz`。
-> 滤波器的截止频率不能超过采样频率的1/4，这是离散时间控制的Nyquist稳定性要求。
-> 由于默认 `input_filter_bandwidth = 2.0 rad/s`（约0.32 Hz），实际上远低于此约束。
+> **带宽上限约束**：`0.25 * current_meas_hz = 0.25 * 8000 = 2000 1/s`。
+> 这里源码中的 `input_filter_bandwidth` 按 `[1/s]` 使用，因此与 `current_meas_hz` 比较时也应保持同一量纲。
+> 默认 `input_filter_bandwidth = 2.0 1/s`，远低于这个上限。
 
 **临界阻尼条件**：$k_p = \frac{1}{4}k_i^2$
 
@@ -1863,7 +1864,7 @@ std::optional<float> anticogging_vel_estimate = axis_->encoder_.vel_estimate_.pr
 
 #### Step 5 详解: 输入模式处理 (lines 183-283)
 
-这是Controller中最长的代码块，8种模式各有不同行为：
+这是Controller中最长的代码块，9种模式各有不同行为：
 
 | 模式 | 行 | 更新pos_setpoint | 更新vel_setpoint | 更新torque_setpoint | 返回条件 |
 |------|----|-----------------|-----------------|---------------------|---------|
@@ -1871,6 +1872,7 @@ std::optional<float> anticogging_vel_estimate = axis_->encoder_.vel_estimate_.pr
 | PASSTHROUGH | 187-191 | =input_pos_ | =input_vel_ | =input_torque_ | — |
 | VEL_RAMP | 192-199 | ✗ | ramp→input_vel_ | =step/dt*inertia | — |
 | POS_FILTER | 207-222 | 滤波器积分 | 滤波器积分 | =accel*inertia | circular错误 |
+| MIX_CHANNELS | 注释保留 | 未实现 | 未实现 | 未实现 | 若启用将落入default错误 |
 | TRAP_TRAJ | 245-269 | =eval().Y | =eval().Yd | =Ydd*inertia | — |
 | TORQUE_RAMP | 200-206 | ✗ | ✗ | ramp→input_torque_ | — |
 | MIRROR | 223-241 | =other_pos | =other_vel | =other_torque*ratio | invalid estimate |
@@ -1946,7 +1948,7 @@ control_loop_cb() in axis.cpp:
 
 | 错误码 | 触发条件 | 行号 | 类型 |
 |--------|---------|------|------|
-| `ERROR_INVALID_ESTIMATE` | 估计值缺失 | 多处 | **非粘性** (每周期清除) |
+| `ERROR_INVALID_ESTIMATE` | 估计值缺失 | 多处 | **条件性非粘性**（成功执行到函数末尾时清除） |
 | `ERROR_OVERSPEED` | \|vel\| > tol*vel_limit | 338 | 粘性 |
 | `ERROR_SPINOUT_DETECTED` | 机械功率<0 且 电功率>0 | 439 | 粘性 |
 | `ERROR_INVALID_CIRCULAR_RANGE` | pos_wrap缺失 且 circular模式 | 155/176/212 | 粘性 |
@@ -1978,10 +1980,10 @@ error_ &= ~ERROR_INVALID_ESTIMATE;
 ```
 
 > **设计原因**：在电机校准和编码器校准过程中，位置/速度估计值会短暂不可用。
-> 如果 `ERROR_INVALID_ESTIMATE` 是粘性的，校准完成后的第一个
-> `Controller::update()` 就会遗留错误状态。因此设计为每周期自动清除：
-> 每个控制周期开始时可能设置 `ERROR_INVALID_ESTIMATE`（如果估计值仍缺失），
-> 周期结束时清除。这使得错误只在估计值持续缺失时存在。
+> 如果 `ERROR_INVALID_ESTIMATE` 是完全粘性的，校准完成后仍可能保留历史错误。
+> 因此源码选择在 `Controller::update()` 成功执行到函数末尾时清除它。
+> 这意味着它不是传统 sticky error，但也不是“无条件每周期清零”：
+> 如果本周期因为估计值缺失而中途 `return false`，该错误位会保留；后续只要有一次完整成功执行，就会被清除。
 
 ### 12.4 错误传播路径
 
@@ -2058,14 +2060,14 @@ Controller::reset() 被调用 → 清零所有内部状态
 |---------|--------|------|---------|
 | `controller.config.pos_gain` | 20.0 | (turn/s)/turn | controller.hpp:27 |
 | `controller.config.vel_gain` | 0.1667 | Nm/(turn/s) | controller.hpp:28 |
-| `controller.config.vel_integrator_gain` | 0.333 | Nm/(turn/s²) | controller.hpp:30 |
+| `controller.config.vel_integrator_gain` | 0.333 | Nm/(turn/s·s) | controller.hpp:30 |
 | `controller.config.vel_limit` | 2.0 | turn/s | controller.hpp:31 |
 | `controller.config.vel_limit_tolerance` | 1.2 | ratio | controller.hpp:32 |
 | `controller.config.vel_integrator_limit` | inf | Nm | controller.hpp:33 |
 | `controller.config.vel_ramp_rate` | 1.0 | (turn/s)/s | controller.hpp:34 |
 | `controller.config.torque_ramp_rate` | 0.01 | Nm/s | controller.hpp:35 |
 | `controller.config.inertia` | 0.0 | Nm/(turn/s²) | controller.hpp:39 |
-| `controller.config.input_filter_bandwidth` | 2.0 | rad/s | controller.hpp:40 |
+| `controller.config.input_filter_bandwidth` | 2.0 | 1/s | controller.hpp:40 |
 | `controller.config.gain_scheduling_width` | 10.0 | turn | controller.hpp:43 |
 | `trap_traj.config.vel_limit` | 2.0 | turn/s | trapTraj.hpp:7 |
 | `trap_traj.config.accel_limit` | 0.5 | turn/s² | trapTraj.hpp:8 |

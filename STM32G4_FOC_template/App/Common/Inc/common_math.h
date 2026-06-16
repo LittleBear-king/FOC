@@ -1,3 +1,12 @@
+/**
+ * @file    common_math.h
+ * @brief   通用数学工具和 FOC 常用角度/三角函数封装。
+ *
+ * 关键函数:
+ * - common_math_wrap_pm_pi()/common_math_wrap_0_2pi(): 统一角度归一化约定。
+ * - common_math_sin_cos(): 一次性计算 sin/cos，供 Park/逆 Park 使用。
+ * - common_math_isfinite(): 快环入口的 NaN/Inf 防护基础函数。
+ */
 #ifndef COMMON_MATH_H
 #define COMMON_MATH_H
 
