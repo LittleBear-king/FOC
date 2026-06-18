@@ -30,7 +30,7 @@ typedef struct
                       const foc_phase_duty_t *duty);          /**< 写入三相占空比。 */
     bool (*get_feedback)(void *user_data,
                          foc_feedback_source_t source,
-                         foc_sensor_feedback_t *feedback);    /**< 读取霍尔/编码器反馈。 */
+                         foc_electrical_angle_feedback_t *feedback); /**< 读取霍尔/编码器电角度反馈。 */
     bool (*hardware_fault_active)(void *user_data);           /**< 读取 Break/门驱动故障等硬件停机状态。 */
     bool (*clear_hardware_fault)(void *user_data);            /**< 原因解除后清除平台硬件故障锁存。 */
     bool (*get_temperature_c)(void *user_data,

@@ -200,6 +200,7 @@ typedef struct
     float lq_h;                           /**< q 轴电感 Lq [H]。 */
     float pm_flux_linkage_wb;             /**< 永磁体磁链 [Wb]。 */
     float pole_pairs;                     /**< 极对数。 */
+    float torque_constant_nm_per_a;        /**< Torque constant Kt [N*m/A]. */
     float current_loop_bandwidth_rad_s;   /**< 电流环目标带宽 [rad/s]。 */
     float speed_loop_bandwidth_rad_s;     /**< 速度环目标带宽 [rad/s]。 */
     float inertia;                        /**< 转动惯量，预留给前馈/辨识。 */
@@ -225,14 +226,20 @@ typedef struct
 } foc_limits_t;
 
 /**
- * @brief 统一传感器反馈。
+ * @brief FOC electrical-angle feedback.
  */
 typedef struct
 {
     bool valid;                           /**< 当前反馈是否可信。 */
     float electrical_angle_rad;           /**< 电角度 [rad]。 */
     float electrical_speed_rad_s;         /**< 电角速度 [rad/s]。 */
-} foc_sensor_feedback_t;
+    uint8_t sensor_state;                 /**< 传感器原始状态码，未使用时为 0。 */
+    int8_t sensor_sector;                 /**< 传感器解码扇区，未使用或非法时为 -1。 */
+    int8_t transition_direction;          /**< 最近一次相邻跳变方向，+1/-1，0 表示未知或非法。 */
+    uint32_t valid_transition_count;      /**< 合法相邻跳变计数。 */
+    uint32_t invalid_transition_count;    /**< 非法状态或非相邻跳变计数。 */
+    bool transition_valid;                /**< 最近一次跳变是否为合法相邻跳变。 */
+} foc_electrical_angle_feedback_t;
 
 /**
  * @brief 运行遥测快照。

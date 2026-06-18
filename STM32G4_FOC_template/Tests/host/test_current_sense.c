@@ -13,14 +13,12 @@ static foc_current_sense_config_t make_config(foc_current_sense_topology_t topol
     config.current_lsb_to_amp[1] = 0.01f;
     config.current_lsb_to_amp[2] = 0.01f;
     config.vbus_lsb_to_volt = 0.01f;
-    config.command_lsb_to_unit = 1.0f / 4095.0f;
     config.offset_calibration_samples = 4U;
     config.adc_raw_min = 10U;
     config.adc_raw_max = 4085U;
     config.offset_nominal_raw = 2048.0f;
     config.offset_max_deviation_raw = 100.0f;
     config.phase_sum_max_error_a = 0.2f;
-    config.current_filter_alpha = 1.0f;
     return config;
 }
 
@@ -68,16 +66,22 @@ static void test_2shunt_current_calc(void)
         make_config(FOC_CURRENT_SENSE_TOPOLOGY_2_SHUNT);
     foc_current_sense_t sense;
     foc_adc_raw_sample_t sample;
+    foc_abc_t current_abc;
+    foc_alpha_beta_t current_ab;
 
     foc_current_sense_init(&sense, &config);
     calibrate(&sense);
 
     sample = make_sample(2148U, 1998U, 0U);
-    TEST_ASSERT_TRUE(foc_current_sense_process_sample(&sense, &sample));
-    TEST_ASSERT_FLOAT_WITHIN(1.0e-6f, 1.0f, sense.i_abc.a);
-    TEST_ASSERT_FLOAT_WITHIN(1.0e-6f, -0.5f, sense.i_abc.b);
-    TEST_ASSERT_FLOAT_WITHIN(1.0e-6f, -0.5f, sense.i_abc.c);
-    TEST_ASSERT_FLOAT_WITHIN(1.0e-6f, 24.0f, sense.bus_voltage_v);
+    TEST_ASSERT_TRUE(foc_current_sense_update_currents_from_adc(&sense,
+                                                                &sample,
+                                                                &current_abc,
+                                                                &current_ab));
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-6f, 1.0f, current_abc.a);
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-6f, -0.5f, current_abc.b);
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-6f, -0.5f, current_abc.c);
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-6f, 1.0f, current_ab.alpha);
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-6f, 0.0f, current_ab.beta);
 }
 
 static void test_2shunt_saturation(void)
@@ -86,13 +90,18 @@ static void test_2shunt_saturation(void)
         make_config(FOC_CURRENT_SENSE_TOPOLOGY_2_SHUNT);
     foc_current_sense_t sense;
     foc_adc_raw_sample_t sample;
+    foc_abc_t current_abc;
+    foc_alpha_beta_t current_ab;
 
     foc_current_sense_init(&sense, &config);
     calibrate(&sense);
 
     sample = make_sample(2148U, 1998U, 0U);
     sample.phase_raw[0] = 0U;
-    TEST_ASSERT_FALSE(foc_current_sense_process_sample(&sense, &sample));
+    TEST_ASSERT_FALSE(foc_current_sense_update_currents_from_adc(&sense,
+                                                                 &sample,
+                                                                 &current_abc,
+                                                                 &current_ab));
     TEST_ASSERT_TRUE((sense.fault_flags & FOC_FAULT_CURRENT_SATURATION) != 0U);
 }
 
@@ -104,12 +113,17 @@ static void test_3shunt_imbalance_detected(void)
         make_config(FOC_CURRENT_SENSE_TOPOLOGY_3_SHUNT);
     foc_current_sense_t sense;
     foc_adc_raw_sample_t sample;
+    foc_abc_t current_abc;
+    foc_alpha_beta_t current_ab;
 
     foc_current_sense_init(&sense, &config);
     calibrate(&sense);
 
     sample = make_sample(2148U, 2048U, 2048U);
-    TEST_ASSERT_FALSE(foc_current_sense_process_sample(&sense, &sample));
+    TEST_ASSERT_FALSE(foc_current_sense_update_currents_from_adc(&sense,
+                                                                 &sample,
+                                                                 &current_abc,
+                                                                 &current_ab));
     TEST_ASSERT_TRUE(
         (sense.fault_flags & FOC_FAULT_PHASE_CURRENT_IMBALANCE) != 0U);
 }
@@ -154,18 +168,24 @@ static void test_offset_invalid_detected(void)
 
 /* ── numeric invalid config ─────────────────────────────────────── */
 
-static void test_nan_config_rejected(void)
+static void test_nan_gain_rejected(void)
 {
     foc_current_sense_config_t config =
         make_config(FOC_CURRENT_SENSE_TOPOLOGY_2_SHUNT);
     foc_current_sense_t sense;
     foc_adc_raw_sample_t sample;
+    foc_abc_t current_abc;
+    foc_alpha_beta_t current_ab;
 
-    config.command_lsb_to_unit = NAN;
+    config.current_lsb_to_amp[0] = NAN;
     foc_current_sense_init(&sense, &config);
+    calibrate(&sense);
 
     sample = make_sample(2048U, 2048U, 2048U);
-    TEST_ASSERT_FALSE(foc_current_sense_accumulate_offset(&sense, &sample));
+    TEST_ASSERT_FALSE(foc_current_sense_update_currents_from_adc(&sense,
+                                                                 &sample,
+                                                                 &current_abc,
+                                                                 &current_ab));
     TEST_ASSERT_TRUE(sense.status == FOC_CURRENT_SENSE_STATUS_FAULT);
     TEST_ASSERT_TRUE((sense.fault_flags & FOC_FAULT_NUMERIC_INVALID) != 0U);
 }
@@ -180,5 +200,5 @@ void test_current_sense_run_all(void)
     RUN_TEST(test_3shunt_imbalance_detected);
     RUN_TEST(test_1shunt_rejected);
     RUN_TEST(test_offset_invalid_detected);
-    RUN_TEST(test_nan_config_rejected);
+    RUN_TEST(test_nan_gain_rejected);
 }

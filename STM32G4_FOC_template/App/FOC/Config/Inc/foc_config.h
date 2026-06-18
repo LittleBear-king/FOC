@@ -62,7 +62,7 @@
  *
  * 保持与原模板中 120 度相移一致，便于沿用现有接线方向。
  */
-#define FOC_CFG_HALL_OFFSET_RAD                    (2.09439510239f)
+#define FOC_CFG_HALL_OFFSET_RAD                    0.0f//(2.09439510239f)
 
 /**
  * @brief 平台侧 ADC 电流换算系数。
@@ -214,5 +214,6 @@
  * 超时后速度估计归零，但合法静态霍尔码仍可提供转子扇区角度。
  */
 #define FOC_CFG_HALL_EDGE_TIMEOUT_MS                (100U)
+#define FOC_CFG_HALL_PLL_BANDWIDTH_RAD_S            (20.0f)
 
 #endif /* FOC_CONFIG_H */

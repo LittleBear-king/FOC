@@ -46,7 +46,7 @@ flowchart LR
 
     Platform[STM32G4 Platform<br/>打包硬件数据]
     Sample[foc_adc_raw_sample_t]
-    Feedback[foc_sensor_feedback_t]
+    Feedback[foc_electrical_angle_feedback_t]
     Motor[foc_motor_t Runtime]
     Telemetry[foc_runtime_telemetry_t]
     PWM[TIM1 CH1/2/3<br/>三相互补 PWM]
@@ -75,7 +75,7 @@ flowchart LR
 |---|---|---|---|
 | `foc_adc_raw_sample_t` | `foc_platform_stm32g4_build_adc_sample()` | `foc_motor_on_current_sample()` | 三相电流、母线电压、命令通道的 ADC 原始值 |
 | `foc_current_sense_t` | `CurrentSense` | `Observer`、`Control`、`Safety`、`Telemetry` | 零漂、三相电流、αβ 电流、母线电压和采样故障 |
-| `foc_sensor_feedback_t` | `Platform` + `Sensor/Hall` | `Runtime`、`Safety`、`Startup` | 传感器电角度、电角速度和有效性；Startup 只消费有效性 |
+| `foc_electrical_angle_feedback_t` | `Platform` + `Sensor/Hall` | `Runtime`、`Safety`、`Startup` | FOC 电角度、电角速度和有效性；Startup 只消费有效性 |
 | `foc_observer_output_t` | `Observer` | `Runtime`、`Safety`、`Startup` | 无感角度、速度、锁定状态和 HFI 注入电压；Startup 只消费 valid/locked |
 | `foc_startup_step_result_t` | `Startup` | `Runtime` | 本拍是否允许 PWM、开环轨迹、启动电流参考、handoff 比例、速度环接管权限 |
 | `foc_motor_selected_phase_t` | `Runtime` | `Control`、`Telemetry` | Motor 顶层选定的最终相位来源、电角度和电角速度 |
@@ -153,10 +153,10 @@ flowchart TD
     BusCmd[更新 bus_voltage_v / command_unit]
     OffsetReady{电流零漂完成?}
     OffsetCalib[累积零漂样本<br/>foc_current_sense_accumulate_offset]
-    ProcessCurrent[电流换算与诊断<br/>foc_current_sense_process_sample]
+    ProcessCurrent[电流换算与诊断<br/>foc_current_sense_update_currents_from_adc]
     CurrentValid{current_valid?}
 
-    ReadFb[读取传感器反馈<br/>port.get_feedback]
+    ReadFb[读取电角度反馈<br/>port.get_feedback]
     Observer[运行观测器<br/>foc_observer_run]
     Safety[安全检查与故障锁存<br/>foc_safety_step_fast]
     Startup[启动状态机<br/>foc_startup_step]
@@ -427,6 +427,6 @@ void foc_motor_on_current_sample(...)
 
 迁移后必须保持的数据边界：
 
-- 平台层只输出 `foc_adc_raw_sample_t` 和 `foc_sensor_feedback_t`。
+- 平台层只输出 `foc_adc_raw_sample_t` 和 `foc_electrical_angle_feedback_t`。
 - 算法层只通过 `foc_port_t` 写 PWM、读反馈、读硬件故障和温度。
 - `Runtime` 不包含任何 `HAL_`、寄存器或具体芯片头文件。

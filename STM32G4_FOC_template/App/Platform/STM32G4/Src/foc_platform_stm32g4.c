@@ -29,6 +29,7 @@ typedef struct
     uint16_t latest_vbus_raw;
     uint16_t latest_command_raw;
     foc_hall_t hall;
+    uint32_t hall_last_edge_cycle;
     bool pwm_outputs_enabled;
     bool control_timing_started;
     bool control_period_valid;
@@ -50,6 +51,16 @@ static uint32_t foc_platform_stm32g4_seconds_to_cycles(float seconds)
     }
 
     return (uint32_t)cycles;
+}
+
+static float foc_platform_stm32g4_cycles_to_seconds(uint32_t cycles)
+{
+    if (SystemCoreClock == 0U)
+    {
+        return 0.0f;
+    }
+
+    return (float)cycles / (float)SystemCoreClock;
 }
 
 static void foc_platform_stm32g4_control_timing_init(void)
@@ -76,19 +87,6 @@ static uint32_t foc_platform_stm32g4_pwm_period_counts(void)
      * 这样迁移到不同 PWM 频率或其他 G4 型号时，不会出现定时器配置与占空比换算脱节。
      */
     return __HAL_TIM_GET_AUTORELOAD(&htim1);
-}
-
-static float foc_platform_stm32g4_hall_counter_hz(void)
-{
-    uint32_t timer_clock_hz = HAL_RCC_GetPCLK1Freq();
-
-    /* APB 分频不为 1 时，STM32 通用定时器内核时钟自动乘 2。 */
-    if ((RCC->CFGR & RCC_CFGR_PPRE1) != RCC_CFGR_PPRE1_DIV1)
-    {
-        timer_clock_hz *= 2U;
-    }
-
-    return (float)timer_clock_hz / (float)(htim4.Init.Prescaler + 1U);
 }
 
 static uint8_t foc_platform_stm32g4_read_hall_state(void)
@@ -191,7 +189,7 @@ static void foc_platform_stm32g4_pwm_write(void *user_data, const foc_phase_duty
 
 static bool foc_platform_stm32g4_get_feedback(void *user_data,
                                               foc_feedback_source_t source,
-                                              foc_sensor_feedback_t *feedback)
+                                              foc_electrical_angle_feedback_t *feedback)
 {
     foc_platform_stm32g4_context_t *context = (foc_platform_stm32g4_context_t *)user_data;
 
@@ -200,7 +198,11 @@ static bool foc_platform_stm32g4_get_feedback(void *user_data,
     switch (source)
     {
     case FOC_FEEDBACK_SOURCE_HALL:
-        return foc_hall_get_feedback(&context->hall, HAL_GetTick(), feedback);
+        return foc_hall_get_feedback_elapsed_s(
+            &context->hall,
+            foc_platform_stm32g4_cycles_to_seconds(
+                DWT->CYCCNT - context->hall_last_edge_cycle),
+            feedback);
 
     case FOC_FEEDBACK_SOURCE_ENCODER:
     case FOC_FEEDBACK_SOURCE_SENSORLESS:
@@ -286,6 +288,7 @@ void foc_platform_stm32g4_init_port(foc_port_t *port)
     hall_config.sector_by_state[0x01U] = 5;
     hall_config.electrical_offset_rad = FOC_CFG_HALL_OFFSET_RAD;
     hall_config.edge_timeout_ms = FOC_CFG_HALL_EDGE_TIMEOUT_MS;
+    hall_config.pll_bandwidth_rad_s = FOC_CFG_HALL_PLL_BANDWIDTH_RAD_S;
     foc_hall_init(&g_platform_ctx.hall, &hall_config);
 
     port->user_data = &g_platform_ctx;
@@ -325,6 +328,8 @@ bool foc_platform_stm32g4_start(void)
      * 先建立 DAC 比较阈值、比较器硬件关断和霍尔反馈，再启动 ADC/TIM 触发。
      * 这样第一拍控制中断到来时，保护链和位置反馈已经处于可用状态。
      */
+    foc_platform_stm32g4_control_timing_init();
+
     if ((HAL_DAC_SetValue(&hdac3, DAC_CHANNEL_1, DAC_ALIGN_12B_R, 3000U) != HAL_OK) ||
         (HAL_DAC_Start(&hdac3, DAC_CHANNEL_1) != HAL_OK) ||
         (HAL_DAC_Start(&hdac1, DAC_CHANNEL_1) != HAL_OK) ||
@@ -340,8 +345,8 @@ bool foc_platform_stm32g4_start(void)
     }
 
     foc_hall_set_initial_state(&g_platform_ctx.hall,
-                               foc_platform_stm32g4_read_hall_state(),
-                               HAL_GetTick());
+                               foc_platform_stm32g4_read_hall_state());
+    g_platform_ctx.hall_last_edge_cycle = DWT->CYCCNT;
 
     /*
      * 电流通道使用 PWM 硬件触发的注入组。ADC1 开中断作为一拍 FOC 的统一入口，
@@ -359,7 +364,6 @@ bool foc_platform_stm32g4_start(void)
      */
     TIM1->CCR4 = foc_platform_stm32g4_pwm_period_counts() - 1U;
     __HAL_TIM_CLEAR_FLAG(&htim1, TIM_FLAG_BREAK);
-    foc_platform_stm32g4_control_timing_init();
 
     if ((HAL_TIM_Base_Start(&htim1) != HAL_OK) ||
         (HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_4) != HAL_OK))
@@ -487,23 +491,18 @@ float foc_platform_stm32g4_get_command_unit(void)
 
 void foc_platform_stm32g4_on_hall_capture(void)
 {
-    uint32_t capture_counts = HAL_TIM_ReadCapturedValue(&htim4, TIM_CHANNEL_1);
+    uint32_t now_cycle = DWT->CYCCNT;
     uint8_t hall_state = foc_platform_stm32g4_read_hall_state();
-    float edge_period_s = 0.0f;
+    float edge_period_s =
+        foc_platform_stm32g4_cycles_to_seconds(
+            now_cycle - g_platform_ctx.hall_last_edge_cycle);
 
-    if (capture_counts > 0U)
+    foc_hall_on_edge(&g_platform_ctx.hall,
+                     hall_state,
+                     edge_period_s);
+
+    if (g_platform_ctx.hall.valid)
     {
-        /*
-         * 相邻霍尔边沿相差 pi/3 电角度：
-         *   we = direction*(pi/3)/dt
-         *
-         * 平台层只把捕获计数换算为秒，方向、合法跳变和速度计算由通用 Hall 模块完成。
-         */
-        edge_period_s = (float)capture_counts / foc_platform_stm32g4_hall_counter_hz();
+        g_platform_ctx.hall_last_edge_cycle = now_cycle;
     }
-
-    (void)foc_hall_on_edge(&g_platform_ctx.hall,
-                           hall_state,
-                           edge_period_s,
-                           HAL_GetTick());
 }

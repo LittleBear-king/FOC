@@ -149,9 +149,6 @@ int main(void)
 
 
 /* 马鞍波测试
-	foc_modulation_config_t test_config;
-  foc_alpha_beta_t v_ab;
-  foc_phase_duty_t duty;
 	
   test_config.type = FOC_MODULATION_TYPE_SVPWM;
   test_config.max_duty = 0.95;

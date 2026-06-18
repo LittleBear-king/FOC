@@ -21,6 +21,7 @@ extern void test_trajectory_run_all(void);
 extern void test_torque_run_all(void);
 extern void test_observer_stub_run_all(void);
 extern void test_encoder_run_all(void);
+extern void test_hall_run_all(void);
 extern void test_flash_params_run_all(void);
 extern void test_observer_smo_run_all(void);
 extern void test_observer_hfi_run_all(void);
@@ -60,6 +61,7 @@ int main(void)
     test_torque_run_all();
     test_observer_stub_run_all();
     test_encoder_run_all();
+    test_hall_run_all();
     test_flash_params_run_all();
     test_observer_smo_run_all();
     test_observer_hfi_run_all();

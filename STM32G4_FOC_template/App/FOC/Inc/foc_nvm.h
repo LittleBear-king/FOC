@@ -29,7 +29,7 @@ extern "C" {
 
 #define FOC_NVM_MAGIC          0x464F434BUL  /**< "FOCK" — parameter block magic. */
 #define FOC_NVM_HEADER_SIZE    20U           /**< Header size in bytes. */
-#define FOC_NVM_VERSION_CURRENT 1U            /**< Current parameter layout version. */
+#define FOC_NVM_VERSION_CURRENT 2U            /**< Current parameter layout version. */
 
 /* ── NVM port (platform-provided) ───────────────────────────────── */
 

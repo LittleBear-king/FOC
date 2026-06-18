@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32G431xx,__TARGET_FPU_VFP,__FPU_PRESENT,ARM_MATH_CM4</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../App/Common/Inc;../App/FOC/Inc;../App/FOC/Config/Inc;../App/FOC/Math/Inc;../App/FOC/Control/Inc;../App/FOC/Observer/Inc;../App/FOC/Startup/Inc;../App/FOC/CurrentSense/Inc;../App/FOC/Sensor/Inc;../App/FOC/Safety/Inc;../App/FOC/Calibration/Inc;../App/FOC/MultiAxis/Inc;../App/Platform/STM32G4/Inc;              ../App/Protocol/CANopen/Inc;              ../Drivers/STM32G4xx_HAL_Driver/Inc;              ../Drivers/STM32G4xx_HAL_Driver/Inc/Legacy;              ../Drivers/CMSIS/Device/ST/STM32G4xx/Include;              ../Drivers/CMSIS/Include;  ../Middlewares/ST/ARM/DSP/Inc</IncludePath>
+              <IncludePath>../Core/Inc;../App/Common/Inc;../App/FOC/Inc;../App/FOC/Config/Inc;../App/FOC/Angle/Inc;../App/FOC/Math/Inc;../App/FOC/Control/Inc;../App/FOC/Observer/Inc;../App/FOC/Startup/Inc;../App/FOC/CurrentSense/Inc;../App/FOC/Sensor/Inc;../App/FOC/Safety/Inc;../App/FOC/Calibration/Inc;../App/FOC/MultiAxis/Inc;../App/Platform/STM32G4/Inc;              ../App/Protocol/CANopen/Inc;              ../Drivers/STM32G4xx_HAL_Driver/Inc;              ../Drivers/STM32G4xx_HAL_Driver/Inc/Legacy;              ../Drivers/CMSIS/Device/ST/STM32G4xx/Include;              ../Drivers/CMSIS/Include;  ../Middlewares/ST/ARM/DSP/Inc</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -910,6 +910,16 @@
           </Files>
         </Group>
         <Group>
+          <GroupName>Application/User/FOC/Angle</GroupName>
+          <Files>
+            <File>
+              <FileName>foc_angle.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/FOC/Angle/Src/foc_angle.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
           <GroupName>Application/User/FOC/Math</GroupName>
           <Files>
             <File>
@@ -971,6 +981,11 @@
               <FileName>foc_observer.c</FileName>
               <FileType>1</FileType>
               <FilePath>../App/FOC/Observer/Src/foc_observer.c</FilePath>
+            </File>
+            <File>
+              <FileName>foc_observer_flux_pll.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/FOC/Observer/Src/foc_observer_flux_pll.c</FilePath>
             </File>
             <File>
               <FileName>foc_observer_smo.c</FileName>

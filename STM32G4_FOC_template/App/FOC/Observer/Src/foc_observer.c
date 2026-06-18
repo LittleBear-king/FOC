@@ -13,6 +13,8 @@
 #include <string.h>
 
 #include "common_math.h"
+#include "foc_observer_flux_pll.h"
+#include "foc_observer_internal.h"
 
 #define FOC_OBSERVER_PLL_STABILITY_MARGIN  (0.95f)
 #define FOC_OBSERVER_VALID_COUNT_MIN       (20U)
@@ -50,7 +52,7 @@ static void foc_observer_pll_seed(foc_observer_t *observer, float angle_rad, flo
     observer->pll.speed_rad_s = speed_rad_s;
 }
 
-static void foc_observer_pll_step(foc_observer_t *observer, float raw_angle)
+void foc_observer_pll_step(foc_observer_t *observer, float raw_angle)
 {
     float ts = observer->config.sample_period_s;
     float phase_error = common_math_wrap_pm_pi(raw_angle - observer->pll.phase_rad);
@@ -61,10 +63,10 @@ static void foc_observer_pll_step(foc_observer_t *observer, float raw_angle)
                                                      (observer->pll.kp * phase_error * ts));
 }
 
-static void foc_observer_tracking_update(foc_observer_t *observer,
-                                         bool sample_stable,
-                                         float open_loop_angle_rad,
-                                         float open_loop_speed_rad_s)
+void foc_observer_tracking_update(foc_observer_t *observer,
+                                  bool sample_stable,
+                                  float open_loop_angle_rad,
+                                  float open_loop_speed_rad_s)
 {
     if (sample_stable)
     {
@@ -130,62 +132,6 @@ static void foc_observer_run_open_loop(foc_observer_t *observer,
     observer->output.locked = true;
     observer->output.electrical_angle_rad = common_math_wrap_pm_pi(open_loop_angle_rad);
     observer->output.electrical_speed_rad_s = open_loop_speed_rad_s;
-}
-
-static void foc_observer_run_flux_pll(foc_observer_t *observer,
-                                      const foc_alpha_beta_t *i_ab,
-                                      const foc_alpha_beta_t *v_ab,
-                                      float open_loop_angle_rad,
-                                      float open_loop_speed_rad_s)
-{
-    float ts = observer->config.sample_period_s;
-    float rs = observer->config.motor.phase_resistance_ohm;
-    float ls = 0.5f * (observer->config.motor.ld_h + observer->config.motor.lq_h);
-    float psi_f = observer->config.motor.pm_flux_linkage_wb;
-    float psi_f_sq = psi_f * psi_f;
-    /*
-     * Runtime 已传入上一拍真正作用到电机上的电压。这里必须直接消费该输入；
-     * 再经过内部缓存会把电压模型额外延迟一拍，降低相位裕度和锁定可靠性。
-     */
-    float y_alpha = v_ab->alpha - (rs * i_ab->alpha);
-    float y_beta = v_ab->beta - (rs * i_ab->beta);
-    float eta_norm_sq = 0.0f;
-    float eta_factor = 0.0f;
-    float raw_angle = 0.0f;
-    bool flux_sample_stable = false;
-
-    observer->flux_state.alpha += y_alpha * ts;
-    observer->flux_state.beta += y_beta * ts;
-    observer->eta_state.alpha = observer->flux_state.alpha - (ls * i_ab->alpha);
-    observer->eta_state.beta = observer->flux_state.beta - (ls * i_ab->beta);
-
-    eta_norm_sq = (observer->eta_state.alpha * observer->eta_state.alpha) +
-                  (observer->eta_state.beta * observer->eta_state.beta);
-
-    if (psi_f_sq > 1.0e-8f)
-    {
-        eta_factor = 0.5f * observer->config.observer_gain *
-                     ((psi_f_sq - eta_norm_sq) / psi_f_sq);
-        observer->flux_state.alpha += eta_factor * observer->eta_state.alpha * ts;
-        observer->flux_state.beta += eta_factor * observer->eta_state.beta * ts;
-        observer->eta_state.alpha = observer->flux_state.alpha - (ls * i_ab->alpha);
-        observer->eta_state.beta = observer->flux_state.beta - (ls * i_ab->beta);
-        eta_norm_sq = (observer->eta_state.alpha * observer->eta_state.alpha) +
-                      (observer->eta_state.beta * observer->eta_state.beta);
-    }
-
-    raw_angle = common_math_atan2f(observer->eta_state.beta, observer->eta_state.alpha);
-    foc_observer_pll_step(observer, raw_angle);
-
-    flux_sample_stable = (psi_f_sq > 1.0e-8f) &&
-                         (eta_norm_sq > (0.1f * psi_f_sq)) &&
-                         (eta_norm_sq < (4.0f * psi_f_sq));
-    foc_observer_tracking_update(observer,
-                                 flux_sample_stable,
-                                 open_loop_angle_rad,
-                                 open_loop_speed_rad_s);
-    observer->output.electrical_angle_rad = observer->pll.phase_rad;
-    observer->output.electrical_speed_rad_s = observer->pll.speed_rad_s;
 }
 
 static void foc_observer_run_smo(foc_observer_t *observer,
