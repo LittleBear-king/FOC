@@ -42,6 +42,492 @@ void foc_identification_reset(foc_identification_t *id)
     foc_identification_init(id, sample_period_s);
 }
 
+void foc_rotor_alignment_init(foc_rotor_alignment_t *alignment)
+{
+    if (alignment == 0)
+    {
+        return;
+    }
+
+    memset(alignment, 0, sizeof(*alignment));
+    alignment->CurrentA = 0.5f;
+    alignment->RampTimeS = 0.3f;
+}
+
+void foc_rotor_alignment_reset_run(foc_rotor_alignment_t *alignment)
+{
+    if (alignment == 0)
+    {
+        return;
+    }
+
+    alignment->ElapsedS = 0.0f;
+    alignment->CurrentRefA = 0.0f;
+}
+
+void foc_rotor_alignment_step(
+    foc_rotor_alignment_t *alignment,
+    const foc_rotor_alignment_step_input_t *input,
+    foc_rotor_alignment_step_output_t *output)
+{
+    float sample_period_s = 0.0f;
+    float current_limit_a = 0.0f;
+    float current_ref_a = 0.0f;
+    float ramp_ratio = 1.0f;
+
+    if (output != 0)
+    {
+        memset(output, 0, sizeof(*output));
+    }
+
+    if ((alignment == 0) || (input == 0) || (output == 0))
+    {
+        return;
+    }
+
+    if (!alignment->Enable)
+    {
+        foc_rotor_alignment_reset_run(alignment);
+        return;
+    }
+
+    sample_period_s = input->sample_period_s;
+    current_limit_a = input->current_limit_a;
+    if ((!common_math_isfinite(sample_period_s)) || (sample_period_s < 0.0f))
+    {
+        sample_period_s = 0.0f;
+    }
+
+    if ((!common_math_isfinite(current_limit_a)) || (current_limit_a < 0.0f))
+    {
+        current_limit_a = 0.0f;
+    }
+
+    output->electrical_angle_rad = common_math_wrap_0_2pi(alignment->AngleRad);
+
+    current_ref_a = common_math_isfinite(alignment->CurrentA) ?
+                    alignment->CurrentA : 0.0f;
+    current_ref_a = common_math_clampf(current_ref_a, 0.0f, current_limit_a);
+
+    alignment->ElapsedS += sample_period_s;
+    if ((!common_math_isfinite(alignment->RampTimeS)) ||
+        (alignment->RampTimeS <= sample_period_s))
+    {
+        ramp_ratio = 1.0f;
+    }
+    else
+    {
+        ramp_ratio = common_math_clampf(alignment->ElapsedS / alignment->RampTimeS,
+                                        0.0f,
+                                        1.0f);
+    }
+
+    alignment->CurrentRefA = current_ref_a * ramp_ratio;
+    output->id_ref_a = alignment->CurrentRefA;
+}
+
+void foc_phase_resistance_measurement_init(
+    foc_phase_resistance_measurement_t *measurement)
+{
+    if (measurement == 0)
+    {
+        return;
+    }
+
+    memset(measurement, 0, sizeof(*measurement));
+    measurement->VoltageV = 0.2f;
+    measurement->VoltageStartV = 0.0f;
+    measurement->RampTimeS = 0.05f;
+    measurement->SampleTimeS = 0.2f;
+    measurement->MaxCurrentA = 1.0f;
+    measurement->MinCurrentA = 0.1f;
+    measurement->SweepPointCount = 5U;
+}
+
+static void foc_identification_clear_resistance_result(foc_identification_t *id)
+{
+    id->result.phase_resistance_ohm = 0.0f;
+    id->result.valid_mask &= ~FOC_ID_RESULT_RESISTANCE;
+    id->result.valid = false;
+}
+
+static uint32_t foc_phase_resistance_sweep_point_count(
+    const foc_phase_resistance_measurement_t *measurement)
+{
+    uint32_t count = measurement->SweepPointCount;
+
+    if (count < 2U)
+    {
+        count = 5U;
+    }
+    else if (count > 16U)
+    {
+        count = 16U;
+    }
+
+    return count;
+}
+
+static float foc_phase_resistance_sweep_end_voltage(
+    const foc_phase_resistance_measurement_t *measurement,
+    float voltage_limit_v)
+{
+    float voltage_v = measurement->VoltageV;
+
+    if (!common_math_isfinite(voltage_v))
+    {
+        voltage_v = 0.0f;
+    }
+
+    return common_math_clampf(common_math_absf(voltage_v),
+                              0.0f,
+                              voltage_limit_v);
+}
+
+static float foc_phase_resistance_sweep_start_voltage(
+    const foc_phase_resistance_measurement_t *measurement,
+    float voltage_end_v)
+{
+    float voltage_start_v = measurement->VoltageStartV;
+
+    if ((!common_math_isfinite(voltage_start_v)) ||
+        (voltage_start_v <= 0.0f) ||
+        (voltage_start_v >= voltage_end_v))
+    {
+        voltage_start_v = 0.5f * voltage_end_v;
+    }
+
+    return common_math_clampf(voltage_start_v, 0.0f, voltage_end_v);
+}
+
+static float foc_phase_resistance_point_voltage(
+    const foc_phase_resistance_measurement_t *measurement,
+    float voltage_limit_v,
+    uint32_t point_index)
+{
+    uint32_t point_count =
+        foc_phase_resistance_sweep_point_count(measurement);
+    float voltage_end_v =
+        foc_phase_resistance_sweep_end_voltage(measurement, voltage_limit_v);
+    float voltage_start_v =
+        foc_phase_resistance_sweep_start_voltage(measurement, voltage_end_v);
+    float ratio = 0.0f;
+
+    if (point_count <= 1U)
+    {
+        return voltage_end_v;
+    }
+
+    if (point_index >= point_count)
+    {
+        point_index = point_count - 1U;
+    }
+
+    ratio = (float)point_index / (float)(point_count - 1U);
+    return voltage_start_v + ((voltage_end_v - voltage_start_v) * ratio);
+}
+
+static void foc_phase_resistance_reset_point_accumulators(
+    foc_identification_t *id)
+{
+    id->voltage_acc = 0.0f;
+    id->current_acc = 0.0f;
+    id->sample_count = 0U;
+}
+
+static void foc_phase_resistance_add_fit_point(
+    foc_phase_resistance_measurement_t *measurement,
+    float voltage_avg_v,
+    float current_avg_a)
+{
+    measurement->FitPointCount++;
+    measurement->FitVoltageSumV += voltage_avg_v;
+    measurement->FitCurrentSumA += current_avg_a;
+    measurement->FitCurrentVoltageSumVA += voltage_avg_v * current_avg_a;
+    measurement->FitCurrentSquaredSumA2 += current_avg_a * current_avg_a;
+}
+
+static bool foc_phase_resistance_finish_fit(
+    foc_phase_resistance_measurement_t *measurement,
+    foc_identification_t *id)
+{
+    float point_count = (float)measurement->FitPointCount;
+    float denominator = 0.0f;
+    float resistance_ohm = 0.0f;
+    float voltage_offset_v = 0.0f;
+
+    if (measurement->FitPointCount < 2U)
+    {
+        foc_identification_clear_resistance_result(id);
+        return false;
+    }
+
+    denominator =
+        (point_count * measurement->FitCurrentSquaredSumA2) -
+        (measurement->FitCurrentSumA * measurement->FitCurrentSumA);
+    if (common_math_absf(denominator) <= 1.0e-9f)
+    {
+        foc_identification_clear_resistance_result(id);
+        return false;
+    }
+
+    resistance_ohm =
+        ((point_count * measurement->FitCurrentVoltageSumVA) -
+         (measurement->FitCurrentSumA * measurement->FitVoltageSumV)) /
+        denominator;
+    voltage_offset_v =
+        (measurement->FitVoltageSumV -
+         (resistance_ohm * measurement->FitCurrentSumA)) /
+        point_count;
+
+    resistance_ohm = common_math_absf(resistance_ohm);
+    if ((!common_math_isfinite(resistance_ohm)) ||
+        (resistance_ohm <= 1.0e-6f))
+    {
+        foc_identification_clear_resistance_result(id);
+        return false;
+    }
+
+    measurement->VoltageOffsetV = voltage_offset_v;
+    id->result.phase_resistance_ohm = resistance_ohm;
+    id->result.valid_mask |= FOC_ID_RESULT_RESISTANCE;
+    foc_identification_update_valid(id);
+    return true;
+}
+
+void foc_phase_resistance_measurement_reset_run(
+    foc_phase_resistance_measurement_t *measurement,
+    foc_identification_t *id)
+{
+    if (measurement == 0)
+    {
+        return;
+    }
+
+    measurement->Active = true;
+    measurement->Done = false;
+    measurement->Fault = false;
+    measurement->ElapsedS = 0.0f;
+    measurement->PointElapsedS = 0.0f;
+    measurement->VoltageRefV = 0.0f;
+    measurement->CurrentAvgA = 0.0f;
+    measurement->VoltageOffsetV = 0.0f;
+    measurement->PointIndex = 0U;
+    measurement->FitPointCount = 0U;
+    measurement->FitVoltageSumV = 0.0f;
+    measurement->FitCurrentSumA = 0.0f;
+    measurement->FitCurrentVoltageSumVA = 0.0f;
+    measurement->FitCurrentSquaredSumA2 = 0.0f;
+
+    if (id != 0)
+    {
+        id->state = FOC_ID_STATE_RESISTANCE;
+        id->state_time_s = 0.0f;
+        foc_phase_resistance_reset_point_accumulators(id);
+        foc_identification_clear_resistance_result(id);
+    }
+}
+
+void foc_phase_resistance_measurement_step(
+    foc_phase_resistance_measurement_t *measurement,
+    foc_identification_t *id,
+    const foc_phase_resistance_step_input_t *input,
+    foc_phase_resistance_step_output_t *output)
+{
+    float sample_period_s = 0.0f;
+    float voltage_limit_v = 0.0f;
+    float voltage_end_v = 0.0f;
+    float voltage_target_v = 0.0f;
+    float voltage_previous_v = 0.0f;
+    float voltage_avg_v = 0.0f;
+    float current_avg_a = 0.0f;
+    float ramp_time_s = 0.0f;
+    float sample_time_s = 0.0f;
+    float sample_elapsed_s = 0.0f;
+    float max_current_a = 0.0f;
+    float min_current_a = 0.0f;
+    float ramp_ratio = 1.0f;
+    uint32_t point_count = 0U;
+
+    if (output != 0)
+    {
+        memset(output, 0, sizeof(*output));
+    }
+
+    if ((measurement == 0) || (id == 0) || (input == 0) || (output == 0))
+    {
+        return;
+    }
+
+    if (!measurement->Enable)
+    {
+        measurement->Active = false;
+        measurement->VoltageRefV = 0.0f;
+        return;
+    }
+
+    if (!measurement->Active)
+    {
+        foc_phase_resistance_measurement_reset_run(measurement, id);
+    }
+
+    output->voltage_override = true;
+    output->electrical_angle_rad =
+        common_math_wrap_0_2pi(measurement->AngleRad);
+
+    if (measurement->Done || measurement->Fault)
+    {
+        measurement->VoltageRefV = 0.0f;
+        return;
+    }
+
+    sample_period_s = input->sample_period_s;
+    voltage_limit_v = input->voltage_limit_v;
+    if ((!common_math_isfinite(sample_period_s)) ||
+        (sample_period_s <= 0.0f) ||
+        (!common_math_isfinite(voltage_limit_v)) ||
+        (voltage_limit_v <= 0.0f) ||
+        (!common_math_isfinite(input->id_meas_a)) ||
+        (!common_math_isfinite(input->iq_meas_a)))
+    {
+        measurement->Fault = true;
+        measurement->Done = true;
+        measurement->VoltageRefV = 0.0f;
+        foc_identification_clear_resistance_result(id);
+        return;
+    }
+
+    voltage_end_v =
+        foc_phase_resistance_sweep_end_voltage(measurement, voltage_limit_v);
+    if (voltage_end_v <= 0.0f)
+    {
+        measurement->Fault = true;
+        measurement->Done = true;
+        measurement->VoltageRefV = 0.0f;
+        foc_identification_clear_resistance_result(id);
+        return;
+    }
+
+    max_current_a = measurement->MaxCurrentA;
+    if ((!common_math_isfinite(max_current_a)) || (max_current_a <= 0.0f))
+    {
+        max_current_a = 1.0f;
+    }
+
+    if ((common_math_absf(input->id_meas_a) > max_current_a) ||
+        (common_math_absf(input->iq_meas_a) > max_current_a))
+    {
+        measurement->Fault = true;
+        measurement->Done = true;
+        measurement->VoltageRefV = 0.0f;
+        foc_identification_clear_resistance_result(id);
+        return;
+    }
+
+    min_current_a = measurement->MinCurrentA;
+    if ((!common_math_isfinite(min_current_a)) || (min_current_a < 0.0f))
+    {
+        min_current_a = 0.0f;
+    }
+
+    ramp_time_s = measurement->RampTimeS;
+    sample_time_s = measurement->SampleTimeS;
+    point_count = foc_phase_resistance_sweep_point_count(measurement);
+    voltage_target_v =
+        foc_phase_resistance_point_voltage(measurement,
+                                           voltage_limit_v,
+                                           measurement->PointIndex);
+    if (measurement->PointIndex == 0U)
+    {
+        voltage_previous_v = 0.0f;
+    }
+    else
+    {
+        voltage_previous_v =
+            foc_phase_resistance_point_voltage(measurement,
+                                               voltage_limit_v,
+                                               measurement->PointIndex - 1U);
+    }
+
+    measurement->ElapsedS += sample_period_s;
+    measurement->PointElapsedS += sample_period_s;
+    id->state_time_s = measurement->ElapsedS;
+
+    if ((!common_math_isfinite(ramp_time_s)) ||
+        (ramp_time_s <= sample_period_s))
+    {
+        ramp_time_s = 0.0f;
+        ramp_ratio = 1.0f;
+    }
+    else
+    {
+        ramp_ratio = common_math_clampf(measurement->PointElapsedS / ramp_time_s,
+                                        0.0f,
+                                        1.0f);
+    }
+
+    measurement->VoltageRefV =
+        voltage_previous_v +
+        ((voltage_target_v - voltage_previous_v) * ramp_ratio);
+    output->vd_ref_v = measurement->VoltageRefV;
+    output->vq_ref_v = 0.0f;
+
+    sample_elapsed_s = measurement->PointElapsedS - ramp_time_s;
+    if (sample_elapsed_s >= 0.0f)
+    {
+        id->voltage_acc += measurement->VoltageRefV;
+        id->current_acc += input->id_meas_a;
+        id->sample_count++;
+        if (id->sample_count > 0U)
+        {
+            measurement->CurrentAvgA =
+                id->current_acc / (float)id->sample_count;
+        }
+    }
+
+    if ((!common_math_isfinite(sample_time_s)) ||
+        (sample_time_s <= sample_period_s))
+    {
+        sample_time_s = sample_period_s;
+    }
+
+    if (sample_elapsed_s >= sample_time_s)
+    {
+        if (id->sample_count > 0U)
+        {
+            voltage_avg_v = id->voltage_acc / (float)id->sample_count;
+            current_avg_a = id->current_acc / (float)id->sample_count;
+            measurement->CurrentAvgA = current_avg_a;
+
+            if (common_math_absf(current_avg_a) >= min_current_a)
+            {
+                foc_phase_resistance_add_fit_point(measurement,
+                                                   voltage_avg_v,
+                                                   current_avg_a);
+            }
+        }
+
+        measurement->PointIndex++;
+        if (measurement->PointIndex >= point_count)
+        {
+            if (!foc_phase_resistance_finish_fit(measurement, id))
+            {
+                measurement->Fault = true;
+            }
+
+            measurement->Done = true;
+            measurement->VoltageRefV = 0.0f;
+            output->vd_ref_v = 0.0f;
+            output->vq_ref_v = 0.0f;
+        }
+        else
+        {
+            measurement->PointElapsedS = 0.0f;
+            foc_phase_resistance_reset_point_accumulators(id);
+        }
+    }
+}
+
 void foc_identification_accumulate_resistance(foc_identification_t *id,
                                               float voltage_v,
                                               float current_a)

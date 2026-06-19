@@ -13,6 +13,7 @@ extern void test_math_run_all(void);
 extern void test_pi_run_all(void);
 extern void test_modulation_run_all(void);
 extern void test_current_sense_run_all(void);
+extern void test_identification_run_all(void);
 extern void test_start_sequence_run_all(void);
 extern void test_safety_run_all(void);
 extern void test_filter_run_all(void);
@@ -53,6 +54,7 @@ int main(void)
     test_pi_run_all();
     test_modulation_run_all();
     test_current_sense_run_all();
+    test_identification_run_all();
     test_start_sequence_run_all();
     test_safety_run_all();
     test_filter_run_all();

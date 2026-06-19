@@ -3,9 +3,9 @@
 <title>Static Call Graph - [STM32G4_GPIO\STM32G4_GPIO.axf]</title></head>
 <body><HR>
 <H1>Static Call Graph for image STM32G4_GPIO\STM32G4_GPIO.axf</H1><HR>
-<BR><P>#&#060CALLGRAPH&#062# ARM Linker, 5060960: Last Updated: Thu Jun 18 14:26:49 2026
+<BR><P>#&#060CALLGRAPH&#062# ARM Linker, 5060960: Last Updated: Fri Jun 19 15:34:57 2026
 <BR><P>
-<H3>Maximum Stack Usage =        344 bytes + Unknown(Functions without stacksize, Cycles, Untraceable Function Pointers)</H3><H3>
+<H3>Maximum Stack Usage =        400 bytes + Unknown(Functions without stacksize, Cycles, Untraceable Function Pointers)</H3><H3>
 Call chain for Maximum Stack Depth:</H3>
 ADC1_2_IRQHandler &rArr; HAL_ADC_IRQHandler &rArr; HAL_ADCEx_InjectedConvCpltCallback &rArr; foc_motor_on_current_sample &rArr; foc_motor_update_observer_angle &rArr; foc_observer_run &rArr; foc_observer_run_mras &rArr; foc_observer_run_smo &rArr; foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 <P>
@@ -127,8 +127,8 @@ Function Pointers
 Global Symbols
 </H3>
 <P><STRONG><a name="[63]"></a>__main</STRONG> (Thumb, 8 bytes, Stack size 0 bytes, __main.o(!!!main))
-<BR><BR>[Calls]<UL><LI><a href="#[65]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__rt_entry
-<LI><a href="#[64]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__scatterload
+<BR><BR>[Calls]<UL><LI><a href="#[64]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__scatterload
+<LI><a href="#[65]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__rt_entry
 </UL>
 
 <P><STRONG><a name="[64]"></a>__scatterload</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, __scatter.o(!!!scatter))
@@ -139,9 +139,9 @@ Global Symbols
 <BR><BR>[Calls]<UL><LI><a href="#[65]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__rt_entry
 </UL>
 
-<P><STRONG><a name="[1ad]"></a>__scatterload_rt2_thumb_only</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, __scatter.o(!!!scatter), UNUSED)
+<P><STRONG><a name="[1bd]"></a>__scatterload_rt2_thumb_only</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, __scatter.o(!!!scatter), UNUSED)
 
-<P><STRONG><a name="[1ae]"></a>__scatterload_null</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, __scatter.o(!!!scatter), UNUSED)
+<P><STRONG><a name="[1be]"></a>__scatterload_null</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, __scatter.o(!!!scatter), UNUSED)
 
 <P><STRONG><a name="[67]"></a>__scatterload_copy</STRONG> (Thumb, 26 bytes, Stack size unknown bytes, __scatter_copy.o(!!handler_copy), UNUSED)
 <BR><BR>[Calls]<UL><LI><a href="#[67]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__scatterload_copy
@@ -149,7 +149,7 @@ Global Symbols
 <BR>[Called By]<UL><LI><a href="#[67]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__scatterload_copy
 </UL>
 
-<P><STRONG><a name="[1af]"></a>__scatterload_zeroinit</STRONG> (Thumb, 28 bytes, Stack size unknown bytes, __scatter_zi.o(!!handler_zi), UNUSED)
+<P><STRONG><a name="[1bf]"></a>__scatterload_zeroinit</STRONG> (Thumb, 28 bytes, Stack size unknown bytes, __scatter_zi.o(!!handler_zi), UNUSED)
 
 <P><STRONG><a name="[6d]"></a>__rt_lib_init</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit.o(.ARM.Collect$$libinit$$00000000))
 <BR><BR>[Called By]<UL><LI><a href="#[6c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__rt_entry_li
@@ -159,72 +159,72 @@ Global Symbols
 <BR><BR>[Calls]<UL><LI><a href="#[69]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;_fp_init
 </UL>
 
-<P><STRONG><a name="[1b0]"></a>__rt_lib_init_alloca_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000002E))
+<P><STRONG><a name="[1c0]"></a>__rt_lib_init_alloca_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000002E))
 
-<P><STRONG><a name="[1b1]"></a>__rt_lib_init_argv_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000002C))
+<P><STRONG><a name="[1c1]"></a>__rt_lib_init_argv_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000002C))
 
-<P><STRONG><a name="[1b2]"></a>__rt_lib_init_atexit_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000001B))
+<P><STRONG><a name="[1c2]"></a>__rt_lib_init_atexit_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000001B))
 
-<P><STRONG><a name="[1b3]"></a>__rt_lib_init_clock_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000021))
+<P><STRONG><a name="[1c3]"></a>__rt_lib_init_clock_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000021))
 
-<P><STRONG><a name="[1b4]"></a>__rt_lib_init_cpp_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000032))
+<P><STRONG><a name="[1c4]"></a>__rt_lib_init_cpp_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000032))
 
-<P><STRONG><a name="[1b5]"></a>__rt_lib_init_exceptions_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000030))
+<P><STRONG><a name="[1c5]"></a>__rt_lib_init_exceptions_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000030))
 
-<P><STRONG><a name="[1b6]"></a>__rt_lib_init_fp_trap_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000001F))
+<P><STRONG><a name="[1c6]"></a>__rt_lib_init_fp_trap_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000001F))
 
-<P><STRONG><a name="[1b7]"></a>__rt_lib_init_getenv_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000023))
+<P><STRONG><a name="[1c7]"></a>__rt_lib_init_getenv_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000023))
 
-<P><STRONG><a name="[1b8]"></a>__rt_lib_init_heap_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000000A))
+<P><STRONG><a name="[1c8]"></a>__rt_lib_init_heap_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000000A))
 
-<P><STRONG><a name="[1b9]"></a>__rt_lib_init_lc_collate_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000011))
+<P><STRONG><a name="[1c9]"></a>__rt_lib_init_lc_collate_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000011))
 
-<P><STRONG><a name="[1ba]"></a>__rt_lib_init_lc_ctype_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000013))
+<P><STRONG><a name="[1ca]"></a>__rt_lib_init_lc_ctype_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000013))
 
-<P><STRONG><a name="[1bb]"></a>__rt_lib_init_lc_monetary_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000015))
+<P><STRONG><a name="[1cb]"></a>__rt_lib_init_lc_monetary_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000015))
 
-<P><STRONG><a name="[1bc]"></a>__rt_lib_init_lc_numeric_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000017))
+<P><STRONG><a name="[1cc]"></a>__rt_lib_init_lc_numeric_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000017))
 
-<P><STRONG><a name="[1bd]"></a>__rt_lib_init_lc_time_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000019))
+<P><STRONG><a name="[1cd]"></a>__rt_lib_init_lc_time_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000019))
 
-<P><STRONG><a name="[1be]"></a>__rt_lib_init_preinit_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000004))
+<P><STRONG><a name="[1ce]"></a>__rt_lib_init_preinit_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000004))
 
-<P><STRONG><a name="[1bf]"></a>__rt_lib_init_rand_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000000E))
+<P><STRONG><a name="[1cf]"></a>__rt_lib_init_rand_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000000E))
 
-<P><STRONG><a name="[1c0]"></a>__rt_lib_init_return</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000033))
+<P><STRONG><a name="[1d0]"></a>__rt_lib_init_return</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000033))
 
-<P><STRONG><a name="[1c1]"></a>__rt_lib_init_signal_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000001D))
+<P><STRONG><a name="[1d1]"></a>__rt_lib_init_signal_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000001D))
 
-<P><STRONG><a name="[1c2]"></a>__rt_lib_init_stdio_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000025))
+<P><STRONG><a name="[1d2]"></a>__rt_lib_init_stdio_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$00000025))
 
-<P><STRONG><a name="[1c3]"></a>__rt_lib_init_user_alloc_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000000C))
+<P><STRONG><a name="[1d3]"></a>__rt_lib_init_user_alloc_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libinit2.o(.ARM.Collect$$libinit$$0000000C))
 
 <P><STRONG><a name="[72]"></a>__rt_lib_shutdown</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown.o(.ARM.Collect$$libshutdown$$00000000))
 <BR><BR>[Called By]<UL><LI><a href="#[71]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__rt_exit_ls
 </UL>
 
-<P><STRONG><a name="[1c4]"></a>__rt_lib_shutdown_cpp_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$00000004))
+<P><STRONG><a name="[1d4]"></a>__rt_lib_shutdown_cpp_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$00000004))
 
-<P><STRONG><a name="[1c5]"></a>__rt_lib_shutdown_fini_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$00000002))
+<P><STRONG><a name="[1d5]"></a>__rt_lib_shutdown_fini_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$00000002))
 
-<P><STRONG><a name="[1c6]"></a>__rt_lib_shutdown_fp_trap_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$00000009))
+<P><STRONG><a name="[1d6]"></a>__rt_lib_shutdown_fp_trap_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$00000009))
 
-<P><STRONG><a name="[1c7]"></a>__rt_lib_shutdown_heap_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$00000011))
+<P><STRONG><a name="[1d7]"></a>__rt_lib_shutdown_heap_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$00000011))
 
-<P><STRONG><a name="[1c8]"></a>__rt_lib_shutdown_return</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$00000012))
+<P><STRONG><a name="[1d8]"></a>__rt_lib_shutdown_return</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$00000012))
 
-<P><STRONG><a name="[1c9]"></a>__rt_lib_shutdown_signal_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$0000000C))
+<P><STRONG><a name="[1d9]"></a>__rt_lib_shutdown_signal_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$0000000C))
 
-<P><STRONG><a name="[1ca]"></a>__rt_lib_shutdown_stdio_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$00000006))
+<P><STRONG><a name="[1da]"></a>__rt_lib_shutdown_stdio_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$00000006))
 
-<P><STRONG><a name="[1cb]"></a>__rt_lib_shutdown_user_alloc_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$0000000E))
+<P><STRONG><a name="[1db]"></a>__rt_lib_shutdown_user_alloc_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, libshutdown2.o(.ARM.Collect$$libshutdown$$0000000E))
 
 <P><STRONG><a name="[65]"></a>__rt_entry</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, __rtentry.o(.ARM.Collect$$rtentry$$00000000))
 <BR><BR>[Called By]<UL><LI><a href="#[63]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__main
 <LI><a href="#[66]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__scatterload_rt2
 </UL>
 
-<P><STRONG><a name="[1cc]"></a>__rt_entry_presh_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, __rtentry2.o(.ARM.Collect$$rtentry$$00000002))
+<P><STRONG><a name="[1dc]"></a>__rt_entry_presh_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, __rtentry2.o(.ARM.Collect$$rtentry$$00000002))
 
 <P><STRONG><a name="[6a]"></a>__rt_entry_sh</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, __rtentry4.o(.ARM.Collect$$rtentry$$00000004))
 <BR><BR>[Stack]<UL><LI>Max Depth = 8 + Unknown Stack Size
@@ -237,7 +237,7 @@ Global Symbols
 <BR><BR>[Calls]<UL><LI><a href="#[6d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__rt_lib_init
 </UL>
 
-<P><STRONG><a name="[1cd]"></a>__rt_entry_postsh_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, __rtentry2.o(.ARM.Collect$$rtentry$$00000009))
+<P><STRONG><a name="[1dd]"></a>__rt_entry_postsh_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, __rtentry2.o(.ARM.Collect$$rtentry$$00000009))
 
 <P><STRONG><a name="[6e]"></a>__rt_entry_main</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, __rtentry2.o(.ARM.Collect$$rtentry$$0000000D))
 <BR><BR>[Stack]<UL><LI>Max Depth = 320 + Unknown Stack Size
@@ -247,7 +247,7 @@ Global Symbols
 <LI><a href="#[70]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;exit
 </UL>
 
-<P><STRONG><a name="[1ce]"></a>__rt_entry_postli_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, __rtentry2.o(.ARM.Collect$$rtentry$$0000000C))
+<P><STRONG><a name="[1de]"></a>__rt_entry_postli_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, __rtentry2.o(.ARM.Collect$$rtentry$$0000000C))
 
 <P><STRONG><a name="[7a]"></a>__rt_exit</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, rtexit.o(.ARM.Collect$$rtexit$$00000000))
 <BR><BR>[Called By]<UL><LI><a href="#[70]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;exit
@@ -257,7 +257,7 @@ Global Symbols
 <BR><BR>[Calls]<UL><LI><a href="#[72]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__rt_lib_shutdown
 </UL>
 
-<P><STRONG><a name="[1cf]"></a>__rt_exit_prels_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, rtexit2.o(.ARM.Collect$$rtexit$$00000002))
+<P><STRONG><a name="[1df]"></a>__rt_exit_prels_1</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, rtexit2.o(.ARM.Collect$$rtexit$$00000002))
 
 <P><STRONG><a name="[73]"></a>__rt_exit_exit</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, rtexit2.o(.ARM.Collect$$rtexit$$00000004))
 <BR><BR>[Calls]<UL><LI><a href="#[74]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;_sys_exit
@@ -460,25 +460,25 @@ Global Symbols
 <BR>[Called By]<UL><LI><a href="#[126]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;UART_SetConfig
 </UL>
 
-<P><STRONG><a name="[1d0]"></a>_ll_udiv</STRONG> (Thumb, 238 bytes, Stack size 48 bytes, lludivv7m.o(.text), UNUSED)
+<P><STRONG><a name="[1e0]"></a>_ll_udiv</STRONG> (Thumb, 238 bytes, Stack size 48 bytes, lludivv7m.o(.text), UNUSED)
 
 <P><STRONG><a name="[16a]"></a>__aeabi_memcpy4</STRONG> (Thumb, 0 bytes, Stack size 8 bytes, rt_memcpy_w.o(.text))
 <BR><BR>[Stack]<UL><LI>Max Depth = 8<LI>Call Chain = __aeabi_memcpy4
 </UL>
 <BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
-<LI><a href="#[180]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
+<LI><a href="#[181]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
 <LI><a href="#[16f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_init
-<LI><a href="#[181]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_parameters_load_defaults
-<LI><a href="#[186]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_reset
-<LI><a href="#[182]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_init
+<LI><a href="#[182]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_parameters_load_defaults
+<LI><a href="#[18c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_reset
+<LI><a href="#[185]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_init
 <LI><a href="#[169]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_current_sense_init
 </UL>
 
-<P><STRONG><a name="[1d1]"></a>__aeabi_memcpy8</STRONG> (Thumb, 0 bytes, Stack size 8 bytes, rt_memcpy_w.o(.text), UNUSED)
+<P><STRONG><a name="[1e1]"></a>__aeabi_memcpy8</STRONG> (Thumb, 0 bytes, Stack size 8 bytes, rt_memcpy_w.o(.text), UNUSED)
 
-<P><STRONG><a name="[1d2]"></a>__rt_memcpy_w</STRONG> (Thumb, 100 bytes, Stack size 8 bytes, rt_memcpy_w.o(.text), UNUSED)
+<P><STRONG><a name="[1e2]"></a>__rt_memcpy_w</STRONG> (Thumb, 100 bytes, Stack size 8 bytes, rt_memcpy_w.o(.text), UNUSED)
 
-<P><STRONG><a name="[1d3]"></a>_memcpy_lastbytes_aligned</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, rt_memcpy_w.o(.text), UNUSED)
+<P><STRONG><a name="[1e3]"></a>_memcpy_lastbytes_aligned</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, rt_memcpy_w.o(.text), UNUSED)
 
 <P><STRONG><a name="[b3]"></a>__aeabi_memclr4</STRONG> (Thumb, 0 bytes, Stack size 4 bytes, rt_memclr_w.o(.text))
 <BR><BR>[Stack]<UL><LI>Max Depth = 4<LI>Call Chain = __aeabi_memclr4
@@ -490,9 +490,9 @@ Global Symbols
 <LI><a href="#[c4]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_DAC_MspInit
 <LI><a href="#[bd]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_COMP_MspInit
 <LI><a href="#[b1]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_MspInit
-<LI><a href="#[198]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_init_port
+<LI><a href="#[1a8]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_init_port
 <LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
-<LI><a href="#[180]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
+<LI><a href="#[181]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
 <LI><a href="#[13a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;MX_TIM1_Init
 <LI><a href="#[135]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;MX_GPIO_Init
 <LI><a href="#[132]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;MX_DAC3_Init
@@ -500,32 +500,35 @@ Global Symbols
 <LI><a href="#[12f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;MX_ADC2_Init
 <LI><a href="#[12e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;MX_ADC1_Init
 <LI><a href="#[142]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;SystemClock_Config
-<LI><a href="#[5e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_get_feedback
 <LI><a href="#[16f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_init
 <LI><a href="#[16c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_get_feedback_elapsed_s
-<LI><a href="#[181]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_parameters_load_defaults
-<LI><a href="#[186]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_reset
-<LI><a href="#[182]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_init
+<LI><a href="#[5e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_get_feedback
+<LI><a href="#[183]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_rotor_alignment_init
+<LI><a href="#[184]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_init
+<LI><a href="#[182]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_parameters_load_defaults
+<LI><a href="#[18c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_reset
+<LI><a href="#[185]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_init
+<LI><a href="#[179]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_identification_init
 <LI><a href="#[169]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_current_sense_init
 <LI><a href="#[165]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_current_controller_init
 <LI><a href="#[161]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_control_angle_blend
-<LI><a href="#[184]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_sensor_control_angle
-<LI><a href="#[185]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_observer_angle
-<LI><a href="#[183]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_step_open_loop_angle
+<LI><a href="#[189]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_sensor_control_angle
+<LI><a href="#[18a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_observer_angle
+<LI><a href="#[188]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_step_open_loop_angle
 <LI><a href="#[125]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_UART_MspInit
 </UL>
 
-<P><STRONG><a name="[1d4]"></a>__aeabi_memclr8</STRONG> (Thumb, 0 bytes, Stack size 4 bytes, rt_memclr_w.o(.text), UNUSED)
+<P><STRONG><a name="[1e4]"></a>__aeabi_memclr8</STRONG> (Thumb, 0 bytes, Stack size 4 bytes, rt_memclr_w.o(.text), UNUSED)
 
-<P><STRONG><a name="[1d5]"></a>__rt_memclr_w</STRONG> (Thumb, 78 bytes, Stack size 4 bytes, rt_memclr_w.o(.text), UNUSED)
+<P><STRONG><a name="[1e5]"></a>__rt_memclr_w</STRONG> (Thumb, 78 bytes, Stack size 4 bytes, rt_memclr_w.o(.text), UNUSED)
 
-<P><STRONG><a name="[1d6]"></a>_memset_w</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, rt_memclr_w.o(.text), UNUSED)
+<P><STRONG><a name="[1e6]"></a>_memset_w</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, rt_memclr_w.o(.text), UNUSED)
 
-<P><STRONG><a name="[1d7]"></a>__use_two_region_memory</STRONG> (Thumb, 2 bytes, Stack size 0 bytes, heapauxi.o(.text), UNUSED)
+<P><STRONG><a name="[1e7]"></a>__use_two_region_memory</STRONG> (Thumb, 2 bytes, Stack size 0 bytes, heapauxi.o(.text), UNUSED)
 
-<P><STRONG><a name="[1d8]"></a>__rt_heap_escrow$2region</STRONG> (Thumb, 2 bytes, Stack size 0 bytes, heapauxi.o(.text), UNUSED)
+<P><STRONG><a name="[1e8]"></a>__rt_heap_escrow$2region</STRONG> (Thumb, 2 bytes, Stack size 0 bytes, heapauxi.o(.text), UNUSED)
 
-<P><STRONG><a name="[1d9]"></a>__rt_heap_expand$2region</STRONG> (Thumb, 2 bytes, Stack size 0 bytes, heapauxi.o(.text), UNUSED)
+<P><STRONG><a name="[1e9]"></a>__rt_heap_expand$2region</STRONG> (Thumb, 2 bytes, Stack size 0 bytes, heapauxi.o(.text), UNUSED)
 
 <P><STRONG><a name="[75]"></a>__read_errno</STRONG> (Thumb, 10 bytes, Stack size 8 bytes, _rserrno.o(.text), UNUSED)
 <BR><BR>[Calls]<UL><LI><a href="#[76]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_errno_addr
@@ -547,17 +550,17 @@ Global Symbols
 <LI><a href="#[75]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__read_errno
 </UL>
 
-<P><STRONG><a name="[1da]"></a>__errno$intlibspace</STRONG> (Thumb, 0 bytes, Stack size 0 bytes, rt_errno_addr_intlibspace.o(.text), UNUSED)
+<P><STRONG><a name="[1ea]"></a>__errno$intlibspace</STRONG> (Thumb, 0 bytes, Stack size 0 bytes, rt_errno_addr_intlibspace.o(.text), UNUSED)
 
-<P><STRONG><a name="[1db]"></a>__rt_errno_addr$intlibspace</STRONG> (Thumb, 0 bytes, Stack size 0 bytes, rt_errno_addr_intlibspace.o(.text), UNUSED)
+<P><STRONG><a name="[1eb]"></a>__rt_errno_addr$intlibspace</STRONG> (Thumb, 0 bytes, Stack size 0 bytes, rt_errno_addr_intlibspace.o(.text), UNUSED)
 
-<P><STRONG><a name="[1dc]"></a>__user_libspace</STRONG> (Thumb, 8 bytes, Stack size 0 bytes, libspace.o(.text), UNUSED)
+<P><STRONG><a name="[1ec]"></a>__user_libspace</STRONG> (Thumb, 8 bytes, Stack size 0 bytes, libspace.o(.text), UNUSED)
 
 <P><STRONG><a name="[78]"></a>__user_perproc_libspace</STRONG> (Thumb, 0 bytes, Stack size 0 bytes, libspace.o(.text))
 <BR><BR>[Called By]<UL><LI><a href="#[6b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__user_setup_stackheap
 </UL>
 
-<P><STRONG><a name="[1dd]"></a>__user_perthread_libspace</STRONG> (Thumb, 0 bytes, Stack size 0 bytes, libspace.o(.text), UNUSED)
+<P><STRONG><a name="[1ed]"></a>__user_perthread_libspace</STRONG> (Thumb, 0 bytes, Stack size 0 bytes, libspace.o(.text), UNUSED)
 
 <P><STRONG><a name="[6b]"></a>__user_setup_stackheap</STRONG> (Thumb, 74 bytes, Stack size 8 bytes, sys_stackheap_outer.o(.text))
 <BR><BR>[Stack]<UL><LI>Max Depth = 8 + Unknown Stack Size
@@ -582,14 +585,14 @@ Global Symbols
 <BR><BR>[Called By]<UL><LI><a href="#[73]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__rt_exit_exit
 </UL>
 
-<P><STRONG><a name="[1de]"></a>__I$use$semihosting</STRONG> (Thumb, 0 bytes, Stack size 0 bytes, use_no_semi.o(.text), UNUSED)
+<P><STRONG><a name="[1ee]"></a>__I$use$semihosting</STRONG> (Thumb, 0 bytes, Stack size 0 bytes, use_no_semi.o(.text), UNUSED)
 
-<P><STRONG><a name="[1df]"></a>__use_no_semihosting_swi</STRONG> (Thumb, 2 bytes, Stack size 0 bytes, use_no_semi.o(.text), UNUSED)
+<P><STRONG><a name="[1ef]"></a>__use_no_semihosting_swi</STRONG> (Thumb, 2 bytes, Stack size 0 bytes, use_no_semi.o(.text), UNUSED)
 
-<P><STRONG><a name="[1e0]"></a>__semihosting_library_function</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, indicate_semi.o(.text), UNUSED)
+<P><STRONG><a name="[1f0]"></a>__semihosting_library_function</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, indicate_semi.o(.text), UNUSED)
 
 <P><STRONG><a name="[1f]"></a>ADC1_2_IRQHandler</STRONG> (Thumb, 16 bytes, Stack size 8 bytes, stm32g4xx_it.o(i.ADC1_2_IRQHandler))
-<BR><BR>[Stack]<UL><LI>Max Depth = 344<LI>Call Chain = ADC1_2_IRQHandler &rArr; HAL_ADC_IRQHandler &rArr; HAL_ADCEx_InjectedConvCpltCallback &rArr; foc_motor_on_current_sample &rArr; foc_motor_update_observer_angle &rArr; foc_observer_run &rArr; foc_observer_run_mras &rArr; foc_observer_run_smo &rArr; foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
+<BR><BR>[Stack]<UL><LI>Max Depth = 400<LI>Call Chain = ADC1_2_IRQHandler &rArr; HAL_ADC_IRQHandler &rArr; HAL_ADCEx_InjectedConvCpltCallback &rArr; foc_motor_on_current_sample &rArr; foc_motor_update_observer_angle &rArr; foc_observer_run &rArr; foc_observer_run_mras &rArr; foc_observer_run_smo &rArr; foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
 <BR>[Calls]<UL><LI><a href="#[7b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_IRQHandler
 </UL>
@@ -689,7 +692,7 @@ Global Symbols
 </UL>
 <BR>[Calls]<UL><LI><a href="#[81]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;ADC_Disable
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 </UL>
 
 <P><STRONG><a name="[a8]"></a>HAL_ADCEx_EndOfSamplingCallback</STRONG> (Thumb, 2 bytes, Stack size 0 bytes, stm32g4xx_hal_adc_ex.o(i.HAL_ADCEx_EndOfSamplingCallback))
@@ -713,7 +716,7 @@ Global Symbols
 </UL>
 
 <P><STRONG><a name="[94]"></a>HAL_ADCEx_InjectedConvCpltCallback</STRONG> (Thumb, 54 bytes, Stack size 8 bytes, main.o(i.HAL_ADCEx_InjectedConvCpltCallback))
-<BR><BR>[Stack]<UL><LI>Max Depth = 296<LI>Call Chain = HAL_ADCEx_InjectedConvCpltCallback &rArr; foc_motor_on_current_sample &rArr; foc_motor_update_observer_angle &rArr; foc_observer_run &rArr; foc_observer_run_mras &rArr; foc_observer_run_smo &rArr; foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
+<BR><BR>[Stack]<UL><LI>Max Depth = 352<LI>Call Chain = HAL_ADCEx_InjectedConvCpltCallback &rArr; foc_motor_on_current_sample &rArr; foc_motor_update_observer_angle &rArr; foc_observer_run &rArr; foc_observer_run_mras &rArr; foc_observer_run_smo &rArr; foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
 <BR>[Calls]<UL><LI><a href="#[98]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_control_timing_end
 <LI><a href="#[95]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_control_timing_begin
@@ -736,7 +739,7 @@ Global Symbols
 <LI><a href="#[9b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;LL_ADC_INJ_GetTrigAuto
 <LI><a href="#[83]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;ADC_Enable
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 </UL>
 
 <P><STRONG><a name="[9d]"></a>HAL_ADCEx_InjectedStart_IT</STRONG> (Thumb, 338 bytes, Stack size 24 bytes, stm32g4xx_hal_adc_ex.o(i.HAL_ADCEx_InjectedStart_IT))
@@ -747,7 +750,7 @@ Global Symbols
 <LI><a href="#[9b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;LL_ADC_INJ_GetTrigAuto
 <LI><a href="#[83]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;ADC_Enable
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 </UL>
 
 <P><STRONG><a name="[9e]"></a>HAL_ADCEx_InjectedStop</STRONG> (Thumb, 92 bytes, Stack size 16 bytes, stm32g4xx_hal_adc_ex.o(i.HAL_ADCEx_InjectedStop))
@@ -757,7 +760,7 @@ Global Symbols
 <LI><a href="#[81]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;ADC_Disable
 <LI><a href="#[7c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;ADC_ConversionStop
 </UL>
-<BR>[Called By]<UL><LI><a href="#[1a3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
+<BR>[Called By]<UL><LI><a href="#[1b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
 </UL>
 
 <P><STRONG><a name="[9f]"></a>HAL_ADCEx_InjectedStop_IT</STRONG> (Thumb, 104 bytes, Stack size 16 bytes, stm32g4xx_hal_adc_ex.o(i.HAL_ADCEx_InjectedStop_IT))
@@ -767,7 +770,7 @@ Global Symbols
 <LI><a href="#[81]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;ADC_Disable
 <LI><a href="#[7c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;ADC_ConversionStop
 </UL>
-<BR>[Called By]<UL><LI><a href="#[1a3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
+<BR>[Called By]<UL><LI><a href="#[1b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
 </UL>
 
 <P><STRONG><a name="[ac]"></a>HAL_ADCEx_LevelOutOfWindow2Callback</STRONG> (Thumb, 2 bytes, Stack size 0 bytes, stm32g4xx_hal_adc_ex.o(i.HAL_ADCEx_LevelOutOfWindow2Callback))
@@ -811,12 +814,12 @@ Global Symbols
 <BR><BR>[Called By]<UL><LI><a href="#[7b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_IRQHandler
 </UL>
 
-<P><STRONG><a name="[19b]"></a>HAL_ADC_GetValue</STRONG> (Thumb, 8 bytes, Stack size 0 bytes, stm32g4xx_hal_adc.o(i.HAL_ADC_GetValue))
-<BR><BR>[Called By]<UL><LI><a href="#[19a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_poll_regular_channels
+<P><STRONG><a name="[1ab]"></a>HAL_ADC_GetValue</STRONG> (Thumb, 8 bytes, Stack size 0 bytes, stm32g4xx_hal_adc.o(i.HAL_ADC_GetValue))
+<BR><BR>[Called By]<UL><LI><a href="#[1aa]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_poll_regular_channels
 </UL>
 
 <P><STRONG><a name="[7b]"></a>HAL_ADC_IRQHandler</STRONG> (Thumb, 808 bytes, Stack size 40 bytes, stm32g4xx_hal_adc.o(i.HAL_ADC_IRQHandler))
-<BR><BR>[Stack]<UL><LI>Max Depth = 336<LI>Call Chain = HAL_ADC_IRQHandler &rArr; HAL_ADCEx_InjectedConvCpltCallback &rArr; foc_motor_on_current_sample &rArr; foc_motor_update_observer_angle &rArr; foc_observer_run &rArr; foc_observer_run_mras &rArr; foc_observer_run_smo &rArr; foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
+<BR><BR>[Stack]<UL><LI>Max Depth = 392<LI>Call Chain = HAL_ADC_IRQHandler &rArr; HAL_ADCEx_InjectedConvCpltCallback &rArr; foc_motor_on_current_sample &rArr; foc_motor_update_observer_angle &rArr; foc_observer_run &rArr; foc_observer_run_mras &rArr; foc_observer_run_smo &rArr; foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
 <BR>[Calls]<UL><LI><a href="#[94]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADCEx_InjectedConvCpltCallback
 <LI><a href="#[ab]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_LevelOutOfWindowCallback
@@ -869,7 +872,7 @@ Global Symbols
 <LI><a href="#[a9]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;LL_ADC_REG_IsTriggerSourceSWStart
 <LI><a href="#[a7]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;LL_ADC_GetMultimode
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_poll_regular_channels
+<BR>[Called By]<UL><LI><a href="#[1aa]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_poll_regular_channels
 </UL>
 
 <P><STRONG><a name="[b8]"></a>HAL_ADC_Start</STRONG> (Thumb, 276 bytes, Stack size 24 bytes, stm32g4xx_hal_adc.o(i.HAL_ADC_Start))
@@ -880,11 +883,11 @@ Global Symbols
 <LI><a href="#[7d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;LL_ADC_REG_IsConversionOngoing
 <LI><a href="#[a7]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;LL_ADC_GetMultimode
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_poll_regular_channels
+<BR>[Called By]<UL><LI><a href="#[1aa]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_poll_regular_channels
 </UL>
 
-<P><STRONG><a name="[194]"></a>HAL_COMP_GetOutputLevel</STRONG> (Thumb, 12 bytes, Stack size 0 bytes, stm32g4xx_hal_comp.o(i.HAL_COMP_GetOutputLevel))
-<BR><BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<P><STRONG><a name="[1a4]"></a>HAL_COMP_GetOutputLevel</STRONG> (Thumb, 12 bytes, Stack size 0 bytes, stm32g4xx_hal_comp.o(i.HAL_COMP_GetOutputLevel))
+<BR><BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 <LI><a href="#[60]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_clear_hardware_fault
 </UL>
 
@@ -919,14 +922,14 @@ Global Symbols
 <BR>[Called By]<UL><LI><a href="#[bc]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_COMP_Init
 </UL>
 
-<P><STRONG><a name="[1a1]"></a>HAL_COMP_Start</STRONG> (Thumb, 92 bytes, Stack size 8 bytes, stm32g4xx_hal_comp.o(i.HAL_COMP_Start))
+<P><STRONG><a name="[1b1]"></a>HAL_COMP_Start</STRONG> (Thumb, 92 bytes, Stack size 8 bytes, stm32g4xx_hal_comp.o(i.HAL_COMP_Start))
 <BR><BR>[Stack]<UL><LI>Max Depth = 8<LI>Call Chain = HAL_COMP_Start
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 </UL>
 
-<P><STRONG><a name="[1a5]"></a>HAL_COMP_Stop</STRONG> (Thumb, 54 bytes, Stack size 0 bytes, stm32g4xx_hal_comp.o(i.HAL_COMP_Stop))
-<BR><BR>[Called By]<UL><LI><a href="#[1a3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
+<P><STRONG><a name="[1b5]"></a>HAL_COMP_Stop</STRONG> (Thumb, 54 bytes, Stack size 0 bytes, stm32g4xx_hal_comp.o(i.HAL_COMP_Stop))
+<BR><BR>[Called By]<UL><LI><a href="#[1b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
 </UL>
 
 <P><STRONG><a name="[bb]"></a>HAL_COMP_TriggerCallback</STRONG> (Thumb, 2 bytes, Stack size 0 bytes, stm32g4xx_hal_comp.o(i.HAL_COMP_TriggerCallback))
@@ -962,10 +965,10 @@ Global Symbols
 <BR>[Called By]<UL><LI><a href="#[c3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_DAC_Init
 </UL>
 
-<P><STRONG><a name="[1a0]"></a>HAL_DAC_SetValue</STRONG> (Thumb, 64 bytes, Stack size 20 bytes, stm32g4xx_hal_dac.o(i.HAL_DAC_SetValue))
+<P><STRONG><a name="[1b0]"></a>HAL_DAC_SetValue</STRONG> (Thumb, 64 bytes, Stack size 20 bytes, stm32g4xx_hal_dac.o(i.HAL_DAC_SetValue))
 <BR><BR>[Stack]<UL><LI>Max Depth = 20<LI>Call Chain = HAL_DAC_SetValue
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 </UL>
 
 <P><STRONG><a name="[c5]"></a>HAL_DAC_Start</STRONG> (Thumb, 128 bytes, Stack size 16 bytes, stm32g4xx_hal_dac.o(i.HAL_DAC_Start))
@@ -973,7 +976,7 @@ Global Symbols
 </UL>
 <BR>[Calls]<UL><LI><a href="#[c1]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_Delay
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 </UL>
 
 <P><STRONG><a name="[c6]"></a>HAL_DAC_Stop</STRONG> (Thumb, 38 bytes, Stack size 16 bytes, stm32g4xx_hal_dac.o(i.HAL_DAC_Stop))
@@ -981,7 +984,7 @@ Global Symbols
 </UL>
 <BR>[Calls]<UL><LI><a href="#[c1]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_Delay
 </UL>
-<BR>[Called By]<UL><LI><a href="#[1a3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
+<BR>[Called By]<UL><LI><a href="#[1b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
 </UL>
 
 <P><STRONG><a name="[11e]"></a>HAL_DMA_Abort</STRONG> (Thumb, 118 bytes, Stack size 0 bytes, stm32g4xx_hal_dma.o(i.HAL_DMA_Abort))
@@ -1139,8 +1142,8 @@ Global Symbols
 <LI><a href="#[125]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_UART_MspInit
 </UL>
 
-<P><STRONG><a name="[19d]"></a>HAL_GPIO_ReadPin</STRONG> (Thumb, 16 bytes, Stack size 0 bytes, stm32g4xx_hal_gpio.o(i.HAL_GPIO_ReadPin))
-<BR><BR>[Called By]<UL><LI><a href="#[199]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_read_hall_state
+<P><STRONG><a name="[1ad]"></a>HAL_GPIO_ReadPin</STRONG> (Thumb, 16 bytes, Stack size 0 bytes, stm32g4xx_hal_gpio.o(i.HAL_GPIO_ReadPin))
+<BR><BR>[Called By]<UL><LI><a href="#[1a9]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_read_hall_state
 </UL>
 
 <P><STRONG><a name="[136]"></a>HAL_GPIO_WritePin</STRONG> (Thumb, 10 bytes, Stack size 0 bytes, stm32g4xx_hal_gpio.o(i.HAL_GPIO_WritePin))
@@ -1155,12 +1158,12 @@ Global Symbols
 <LI><a href="#[e6]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_RCC_ClockConfig
 <LI><a href="#[e5]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_RCCEx_PeriphCLKConfig
 <LI><a href="#[6f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;main
-<LI><a href="#[144]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;UART_WaitOnFlagUntilTimeout
-<LI><a href="#[128]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;UART_CheckIdleState
 <LI><a href="#[83]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;ADC_Enable
 <LI><a href="#[81]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;ADC_Disable
 <LI><a href="#[7c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;ADC_ConversionStop
 <LI><a href="#[b7]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_PollForConversion
+<LI><a href="#[144]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;UART_WaitOnFlagUntilTimeout
+<LI><a href="#[128]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;UART_CheckIdleState
 <LI><a href="#[c1]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_Delay
 </UL>
 
@@ -1251,15 +1254,15 @@ Global Symbols
 </UL>
 <BR>[Calls]<UL><LI><a href="#[c1]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_Delay
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 </UL>
 
-<P><STRONG><a name="[19f]"></a>HAL_OPAMP_Start</STRONG> (Thumb, 54 bytes, Stack size 0 bytes, stm32g4xx_hal_opamp.o(i.HAL_OPAMP_Start))
-<BR><BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<P><STRONG><a name="[1af]"></a>HAL_OPAMP_Start</STRONG> (Thumb, 54 bytes, Stack size 0 bytes, stm32g4xx_hal_opamp.o(i.HAL_OPAMP_Start))
+<BR><BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 </UL>
 
-<P><STRONG><a name="[1a6]"></a>HAL_OPAMP_Stop</STRONG> (Thumb, 66 bytes, Stack size 0 bytes, stm32g4xx_hal_opamp.o(i.HAL_OPAMP_Stop))
-<BR><BR>[Called By]<UL><LI><a href="#[1a3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
+<P><STRONG><a name="[1b6]"></a>HAL_OPAMP_Stop</STRONG> (Thumb, 66 bytes, Stack size 0 bytes, stm32g4xx_hal_opamp.o(i.HAL_OPAMP_Stop))
+<BR><BR>[Called By]<UL><LI><a href="#[1b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
 </UL>
 
 <P><STRONG><a name="[143]"></a>HAL_PWREx_ControlVoltageScaling</STRONG> (Thumb, 268 bytes, Stack size 0 bytes, stm32g4xx_hal_pwr_ex.o(i.HAL_PWREx_ControlVoltageScaling))
@@ -1387,7 +1390,7 @@ Global Symbols
 </UL>
 <BR>[Calls]<UL><LI><a href="#[f2]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;TIM_CCxChannelCmd
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 </UL>
 
 <P><STRONG><a name="[f3]"></a>HAL_TIMEx_HallSensor_Stop_IT</STRONG> (Thumb, 90 bytes, Stack size 8 bytes, stm32g4xx_hal_tim_ex.o(i.HAL_TIMEx_HallSensor_Stop_IT))
@@ -1395,7 +1398,7 @@ Global Symbols
 </UL>
 <BR>[Calls]<UL><LI><a href="#[f2]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;TIM_CCxChannelCmd
 </UL>
-<BR>[Called By]<UL><LI><a href="#[1a3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
+<BR>[Called By]<UL><LI><a href="#[1b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
 </UL>
 
 <P><STRONG><a name="[10a]"></a>HAL_TIMEx_IndexErrorCallback</STRONG> (Thumb, 2 bytes, Stack size 0 bytes, stm32g4xx_hal_tim_ex.o(i.HAL_TIMEx_IndexErrorCallback))
@@ -1450,12 +1453,12 @@ Global Symbols
 <BR>[Called By]<UL><LI><a href="#[f7]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIM_Base_Init
 </UL>
 
-<P><STRONG><a name="[1a2]"></a>HAL_TIM_Base_Start</STRONG> (Thumb, 118 bytes, Stack size 0 bytes, stm32g4xx_hal_tim.o(i.HAL_TIM_Base_Start))
-<BR><BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<P><STRONG><a name="[1b2]"></a>HAL_TIM_Base_Start</STRONG> (Thumb, 118 bytes, Stack size 0 bytes, stm32g4xx_hal_tim.o(i.HAL_TIM_Base_Start))
+<BR><BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 </UL>
 
-<P><STRONG><a name="[1a4]"></a>HAL_TIM_Base_Stop</STRONG> (Thumb, 50 bytes, Stack size 0 bytes, stm32g4xx_hal_tim.o(i.HAL_TIM_Base_Stop))
-<BR><BR>[Called By]<UL><LI><a href="#[1a3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
+<P><STRONG><a name="[1b4]"></a>HAL_TIM_Base_Stop</STRONG> (Thumb, 50 bytes, Stack size 0 bytes, stm32g4xx_hal_tim.o(i.HAL_TIM_Base_Stop))
+<BR><BR>[Called By]<UL><LI><a href="#[1b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
 </UL>
 
 <P><STRONG><a name="[f9]"></a>HAL_TIM_ConfigClockSource</STRONG> (Thumb, 296 bytes, Stack size 24 bytes, stm32g4xx_hal_tim.o(i.HAL_TIM_ConfigClockSource))
@@ -1548,7 +1551,7 @@ Global Symbols
 </UL>
 <BR>[Calls]<UL><LI><a href="#[f2]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;TIM_CCxChannelCmd
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 <LI><a href="#[5b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_enable_outputs
 </UL>
 
@@ -1557,7 +1560,7 @@ Global Symbols
 </UL>
 <BR>[Calls]<UL><LI><a href="#[f2]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;TIM_CCxChannelCmd
 </UL>
-<BR>[Called By]<UL><LI><a href="#[1a3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
+<BR>[Called By]<UL><LI><a href="#[1b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
 <LI><a href="#[5c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_disable_outputs
 </UL>
 
@@ -1619,14 +1622,14 @@ Global Symbols
 <P><STRONG><a name="[11a]"></a>HAL_UART_IRQHandler</STRONG> (Thumb, 762 bytes, Stack size 32 bytes, stm32g4xx_hal_uart.o(i.HAL_UART_IRQHandler))
 <BR><BR>[Stack]<UL><LI>Max Depth = 48<LI>Call Chain = HAL_UART_IRQHandler &rArr; HAL_DMA_Abort_IT
 </UL>
-<BR>[Calls]<UL><LI><a href="#[11d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_UART_ErrorCallback
+<BR>[Calls]<UL><LI><a href="#[11e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_DMA_Abort
+<LI><a href="#[11d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_UART_ErrorCallback
 <LI><a href="#[11f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_UARTEx_RxEventCallback
 <LI><a href="#[120]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_UARTEx_WakeupCallback
 <LI><a href="#[122]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_UARTEx_TxFifoEmptyCallback
 <LI><a href="#[123]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_UARTEx_RxFifoFullCallback
 <LI><a href="#[121]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;UART_EndTransmit_IT
 <LI><a href="#[11b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;UART_EndRxTransfer
-<LI><a href="#[11e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_DMA_Abort
 <LI><a href="#[11c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_DMA_Abort_IT
 </UL>
 <BR>[Called By]<UL><LI><a href="#[34]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;USART3_IRQHandler
@@ -2005,10 +2008,10 @@ Global Symbols
 <P><STRONG><a name="[14b]"></a>__hardfp_cosf</STRONG> (Thumb, 280 bytes, Stack size 8 bytes, cosf.o(i.__hardfp_cosf))
 <BR><BR>[Stack]<UL><LI>Max Depth = 28<LI>Call Chain = __hardfp_cosf &rArr; __mathlib_rredf2
 </UL>
-<BR>[Calls]<UL><LI><a href="#[14d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__mathlib_flt_invalid
+<BR>[Calls]<UL><LI><a href="#[14c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__mathlib_rredf2
+<LI><a href="#[14d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__mathlib_flt_invalid
 <LI><a href="#[14e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__mathlib_flt_infnan
 <LI><a href="#[77]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__set_errno
-<LI><a href="#[14c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__mathlib_rredf2
 </UL>
 <BR>[Called By]<UL><LI><a href="#[158]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_sin_cos
 </UL>
@@ -2043,12 +2046,12 @@ Global Symbols
 <P><STRONG><a name="[154]"></a>__hardfp_sinf</STRONG> (Thumb, 344 bytes, Stack size 16 bytes, sinf.o(i.__hardfp_sinf))
 <BR><BR>[Stack]<UL><LI>Max Depth = 36<LI>Call Chain = __hardfp_sinf &rArr; __mathlib_rredf2
 </UL>
-<BR>[Calls]<UL><LI><a href="#[149]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__mathlib_flt_underflow
+<BR>[Calls]<UL><LI><a href="#[14c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__mathlib_rredf2
+<LI><a href="#[149]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__mathlib_flt_underflow
 <LI><a href="#[14d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__mathlib_flt_invalid
 <LI><a href="#[14e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__mathlib_flt_infnan
 <LI><a href="#[148]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__ARM_fpclassifyf
 <LI><a href="#[77]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__set_errno
-<LI><a href="#[14c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__mathlib_rredf2
 </UL>
 <BR>[Called By]<UL><LI><a href="#[158]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_sin_cos
 </UL>
@@ -2082,7 +2085,10 @@ Global Symbols
 
 <P><STRONG><a name="[15d]"></a>common_math_absf</STRONG> (Thumb, 42 bytes, Stack size 0 bytes, common_math.o(i.common_math_absf))
 <BR><BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
-<LI><a href="#[18f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
+<LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_sweep_end_voltage
+<LI><a href="#[199]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_finish_fit
+<LI><a href="#[195]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
+<LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_step
 <LI><a href="#[160]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_pi_set_limits
 <LI><a href="#[15c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_pi_init
 </UL>
@@ -2092,13 +2098,17 @@ Global Symbols
 </UL>
 <BR>[Calls]<UL><LI><a href="#[147]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__hardfp_atan2f
 </UL>
-<BR>[Called By]<UL><LI><a href="#[18e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_flux_pll
-<LI><a href="#[18f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
+<BR>[Called By]<UL><LI><a href="#[194]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_flux_pll
+<LI><a href="#[195]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
 </UL>
 
 <P><STRONG><a name="[15f]"></a>common_math_clampf</STRONG> (Thumb, 42 bytes, Stack size 0 bytes, common_math.o(i.common_math_clampf))
-<BR><BR>[Called By]<UL><LI><a href="#[170]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_limited_advance
+<BR><BR>[Called By]<UL><LI><a href="#[1a2]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_sweep_start_voltage
+<LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_sweep_end_voltage
+<LI><a href="#[170]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_limited_advance
 <LI><a href="#[164]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_blend_angle
+<LI><a href="#[187]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_rotor_alignment_step
+<LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_step
 <LI><a href="#[163]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_clampf
 <LI><a href="#[160]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_pi_set_limits
 <LI><a href="#[15e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_pi_run
@@ -2106,15 +2116,20 @@ Global Symbols
 
 <P><STRONG><a name="[15a]"></a>common_math_isfinite</STRONG> (Thumb, 28 bytes, Stack size 0 bytes, common_math.o(i.common_math_isfinite))
 <BR><BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
-<LI><a href="#[5d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_write
+<LI><a href="#[1a2]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_sweep_start_voltage
+<LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_sweep_end_voltage
+<LI><a href="#[199]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_finish_fit
 <LI><a href="#[171]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_on_edge
 <LI><a href="#[16c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_get_feedback_elapsed_s
 <LI><a href="#[175]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_pll_update_on_edge
 <LI><a href="#[16e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_pll_enabled
-<LI><a href="#[17c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_svpwm
+<LI><a href="#[5d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_write
+<LI><a href="#[187]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_rotor_alignment_step
+<LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_step
+<LI><a href="#[17d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_svpwm
 <LI><a href="#[162]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_control_angle_is_valid
-<LI><a href="#[184]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_sensor_control_angle
-<LI><a href="#[185]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_observer_angle
+<LI><a href="#[189]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_sensor_control_angle
+<LI><a href="#[18a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_observer_angle
 <LI><a href="#[15b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_wrap_pm_pi
 <LI><a href="#[159]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_wrap_0_2pi
 </UL>
@@ -2124,8 +2139,9 @@ Global Symbols
 </UL>
 <BR>[Calls]<UL><LI><a href="#[14f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__hardfp_fmaxf
 </UL>
-<BR>[Called By]<UL><LI><a href="#[18f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
-<LI><a href="#[17c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_svpwm
+<BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
+<LI><a href="#[195]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
+<LI><a href="#[17d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_svpwm
 </UL>
 
 <P><STRONG><a name="[157]"></a>common_math_minf</STRONG> (Thumb, 32 bytes, Stack size 16 bytes, common_math.o(i.common_math_minf))
@@ -2134,9 +2150,9 @@ Global Symbols
 <BR>[Calls]<UL><LI><a href="#[151]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__hardfp_fminf
 </UL>
 <BR>[Called By]<UL><LI><a href="#[176]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_pll_kp
-<LI><a href="#[18f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
-<LI><a href="#[18a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_config
-<LI><a href="#[17c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_svpwm
+<LI><a href="#[195]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
+<LI><a href="#[190]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_config
+<LI><a href="#[17d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_svpwm
 </UL>
 
 <P><STRONG><a name="[158]"></a>common_math_sin_cos</STRONG> (Thumb, 48 bytes, Stack size 24 bytes, common_math.o(i.common_math_sin_cos))
@@ -2145,8 +2161,8 @@ Global Symbols
 <BR>[Calls]<UL><LI><a href="#[154]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__hardfp_sinf
 <LI><a href="#[14b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__hardfp_cosf
 </UL>
-<BR>[Called By]<UL><LI><a href="#[191]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_hfi
-<LI><a href="#[17a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_sin_cos
+<BR>[Called By]<UL><LI><a href="#[197]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_hfi
+<LI><a href="#[17b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_sin_cos
 </UL>
 
 <P><STRONG><a name="[159]"></a>common_math_wrap_0_2pi</STRONG> (Thumb, 74 bytes, Stack size 16 bytes, common_math.o(i.common_math_wrap_0_2pi))
@@ -2158,9 +2174,11 @@ Global Symbols
 <BR>[Called By]<UL><LI><a href="#[174]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_sector_angle
 <LI><a href="#[16d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_predict_from_edge
 <LI><a href="#[175]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_pll_update_on_edge
-<LI><a href="#[191]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_hfi
+<LI><a href="#[197]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_hfi
 <LI><a href="#[164]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_blend_angle
-<LI><a href="#[17d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_wrap_0_2pi
+<LI><a href="#[187]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_rotor_alignment_step
+<LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_step
+<LI><a href="#[17e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_wrap_0_2pi
 </UL>
 
 <P><STRONG><a name="[15b]"></a>common_math_wrap_pm_pi</STRONG> (Thumb, 106 bytes, Stack size 16 bytes, common_math.o(i.common_math_wrap_pm_pi))
@@ -2170,14 +2188,14 @@ Global Symbols
 <LI><a href="#[152]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__hardfp_fmodf
 </UL>
 <BR>[Called By]<UL><LI><a href="#[175]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_pll_update_on_edge
-<LI><a href="#[18c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_step
-<LI><a href="#[18f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
-<LI><a href="#[18d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_open_loop
-<LI><a href="#[191]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_hfi
-<LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_seed
+<LI><a href="#[192]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_step
+<LI><a href="#[195]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
+<LI><a href="#[193]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_open_loop
+<LI><a href="#[197]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_hfi
+<LI><a href="#[191]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_seed
 <LI><a href="#[164]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_blend_angle
-<LI><a href="#[188]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run
-<LI><a href="#[17e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_wrap_pm_pi
+<LI><a href="#[18e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run
+<LI><a href="#[17f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_wrap_pm_pi
 </UL>
 
 <P><STRONG><a name="[15c]"></a>common_pi_init</STRONG> (Thumb, 70 bytes, Stack size 24 bytes, common_pi.o(i.common_pi_init))
@@ -2188,7 +2206,7 @@ Global Symbols
 <BR>[Called By]<UL><LI><a href="#[166]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_pi_init
 </UL>
 
-<P><STRONG><a name="[193]"></a>common_pi_reset</STRONG> (Thumb, 10 bytes, Stack size 0 bytes, common_pi.o(i.common_pi_reset))
+<P><STRONG><a name="[1a3]"></a>common_pi_reset</STRONG> (Thumb, 10 bytes, Stack size 0 bytes, common_pi.o(i.common_pi_reset))
 <BR><BR>[Called By]<UL><LI><a href="#[168]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_pi_reset
 </UL>
 
@@ -2227,7 +2245,7 @@ Global Symbols
 </UL>
 <BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
 <LI><a href="#[161]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_control_angle_blend
-<LI><a href="#[183]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_step_open_loop_angle
+<LI><a href="#[188]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_step_open_loop_angle
 </UL>
 
 <P><STRONG><a name="[165]"></a>foc_current_controller_init</STRONG> (Thumb, 198 bytes, Stack size 40 bytes, foc_control.o(i.foc_current_controller_init))
@@ -2236,7 +2254,7 @@ Global Symbols
 <BR>[Calls]<UL><LI><a href="#[166]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_pi_init
 <LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
 </UL>
-<BR>[Called By]<UL><LI><a href="#[180]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
+<BR>[Called By]<UL><LI><a href="#[181]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
 </UL>
 
 <P><STRONG><a name="[167]"></a>foc_current_controller_reset</STRONG> (Thumb, 26 bytes, Stack size 8 bytes, foc_control.o(i.foc_current_controller_reset))
@@ -2244,7 +2262,8 @@ Global Symbols
 </UL>
 <BR>[Calls]<UL><LI><a href="#[168]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_pi_reset
 </UL>
-<BR>[Called By]<UL><LI><a href="#[17f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_disable_power_stage
+<BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
+<LI><a href="#[180]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_disable_power_stage
 </UL>
 
 <P><STRONG><a name="[169]"></a>foc_current_sense_init</STRONG> (Thumb, 60 bytes, Stack size 56 bytes, foc_current_sense.o(i.foc_current_sense_init))
@@ -2254,10 +2273,10 @@ Global Symbols
 <LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
 <LI><a href="#[16a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memcpy4
 </UL>
-<BR>[Called By]<UL><LI><a href="#[180]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
+<BR>[Called By]<UL><LI><a href="#[181]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
 </UL>
 
-<P><STRONG><a name="[187]"></a>foc_current_sense_reset_offset</STRONG> (Thumb, 42 bytes, Stack size 0 bytes, foc_current_sense.o(i.foc_current_sense_reset_offset))
+<P><STRONG><a name="[18d]"></a>foc_current_sense_reset_offset</STRONG> (Thumb, 42 bytes, Stack size 0 bytes, foc_current_sense.o(i.foc_current_sense_reset_offset))
 <BR><BR>[Called By]<UL><LI><a href="#[d9]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_set_run_request
 </UL>
 
@@ -2278,7 +2297,7 @@ Global Symbols
 <BR>[Calls]<UL><LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
 <LI><a href="#[16a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memcpy4
 </UL>
-<BR>[Called By]<UL><LI><a href="#[198]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_init_port
+<BR>[Called By]<UL><LI><a href="#[1a8]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_init_port
 </UL>
 
 <P><STRONG><a name="[171]"></a>foc_hall_on_edge</STRONG> (Thumb, 262 bytes, Stack size 40 bytes, foc_hall.o(i.foc_hall_on_edge))
@@ -2299,7 +2318,15 @@ Global Symbols
 <BR>[Calls]<UL><LI><a href="#[174]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_sector_angle
 <LI><a href="#[172]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_sector
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+</UL>
+
+<P><STRONG><a name="[179]"></a>foc_identification_init</STRONG> (Thumb, 34 bytes, Stack size 16 bytes, foc_identification.o(i.foc_identification_init))
+<BR><BR>[Stack]<UL><LI>Max Depth = 20<LI>Call Chain = foc_identification_init &rArr; __aeabi_memclr4
+</UL>
+<BR>[Calls]<UL><LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
+</UL>
+<BR>[Called By]<UL><LI><a href="#[181]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
 </UL>
 
 <P><STRONG><a name="[164]"></a>foc_math_blend_angle</STRONG> (Thumb, 76 bytes, Stack size 32 bytes, foc_math.o(i.foc_math_blend_angle))
@@ -2319,36 +2346,36 @@ Global Symbols
 </UL>
 <BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
 <LI><a href="#[5d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_write
-<LI><a href="#[17c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_svpwm
+<LI><a href="#[17d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_svpwm
 <LI><a href="#[161]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_control_angle_blend
 </UL>
 
-<P><STRONG><a name="[179]"></a>foc_math_inverse_park</STRONG> (Thumb, 108 bytes, Stack size 32 bytes, foc_math.o(i.foc_math_inverse_park))
+<P><STRONG><a name="[17a]"></a>foc_math_inverse_park</STRONG> (Thumb, 108 bytes, Stack size 32 bytes, foc_math.o(i.foc_math_inverse_park))
 <BR><BR>[Stack]<UL><LI>Max Depth = 116<LI>Call Chain = foc_math_inverse_park &rArr; foc_math_sin_cos &rArr; common_math_sin_cos &rArr; __hardfp_sinf &rArr; __mathlib_rredf2
 </UL>
-<BR>[Calls]<UL><LI><a href="#[17a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_sin_cos
+<BR>[Calls]<UL><LI><a href="#[17b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_sin_cos
 </UL>
 <BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
 </UL>
 
-<P><STRONG><a name="[17b]"></a>foc_math_park</STRONG> (Thumb, 112 bytes, Stack size 32 bytes, foc_math.o(i.foc_math_park))
+<P><STRONG><a name="[17c]"></a>foc_math_park</STRONG> (Thumb, 112 bytes, Stack size 32 bytes, foc_math.o(i.foc_math_park))
 <BR><BR>[Stack]<UL><LI>Max Depth = 116<LI>Call Chain = foc_math_park &rArr; foc_math_sin_cos &rArr; common_math_sin_cos &rArr; __hardfp_sinf &rArr; __mathlib_rredf2
 </UL>
-<BR>[Calls]<UL><LI><a href="#[17a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_sin_cos
+<BR>[Calls]<UL><LI><a href="#[17b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_sin_cos
 </UL>
 <BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
 </UL>
 
-<P><STRONG><a name="[17a]"></a>foc_math_sin_cos</STRONG> (Thumb, 32 bytes, Stack size 24 bytes, foc_math.o(i.foc_math_sin_cos))
+<P><STRONG><a name="[17b]"></a>foc_math_sin_cos</STRONG> (Thumb, 32 bytes, Stack size 24 bytes, foc_math.o(i.foc_math_sin_cos))
 <BR><BR>[Stack]<UL><LI>Max Depth = 84<LI>Call Chain = foc_math_sin_cos &rArr; common_math_sin_cos &rArr; __hardfp_sinf &rArr; __mathlib_rredf2
 </UL>
 <BR>[Calls]<UL><LI><a href="#[158]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_sin_cos
 </UL>
-<BR>[Called By]<UL><LI><a href="#[17b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_park
-<LI><a href="#[179]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_inverse_park
+<BR>[Called By]<UL><LI><a href="#[17c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_park
+<LI><a href="#[17a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_inverse_park
 </UL>
 
-<P><STRONG><a name="[17c]"></a>foc_math_svpwm</STRONG> (Thumb, 408 bytes, Stack size 56 bytes, foc_math.o(i.foc_math_svpwm))
+<P><STRONG><a name="[17d]"></a>foc_math_svpwm</STRONG> (Thumb, 408 bytes, Stack size 56 bytes, foc_math.o(i.foc_math_svpwm))
 <BR><BR>[Stack]<UL><LI>Max Depth = 104<LI>Call Chain = foc_math_svpwm &rArr; common_math_minf &rArr; __hardfp_fminf &rArr; __ARM_fcmp4
 </UL>
 <BR>[Calls]<UL><LI><a href="#[163]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_clampf
@@ -2359,15 +2386,16 @@ Global Symbols
 <BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
 </UL>
 
-<P><STRONG><a name="[17d]"></a>foc_math_wrap_0_2pi</STRONG> (Thumb, 24 bytes, Stack size 16 bytes, foc_math.o(i.foc_math_wrap_0_2pi))
+<P><STRONG><a name="[17e]"></a>foc_math_wrap_0_2pi</STRONG> (Thumb, 24 bytes, Stack size 16 bytes, foc_math.o(i.foc_math_wrap_0_2pi))
 <BR><BR>[Stack]<UL><LI>Max Depth = 72<LI>Call Chain = foc_math_wrap_0_2pi &rArr; common_math_wrap_0_2pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
 <BR>[Calls]<UL><LI><a href="#[159]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_wrap_0_2pi
 </UL>
-<BR>[Called By]<UL><LI><a href="#[183]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_step_open_loop_angle
+<BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
+<LI><a href="#[188]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_step_open_loop_angle
 </UL>
 
-<P><STRONG><a name="[17e]"></a>foc_math_wrap_pm_pi</STRONG> (Thumb, 24 bytes, Stack size 16 bytes, foc_math.o(i.foc_math_wrap_pm_pi))
+<P><STRONG><a name="[17f]"></a>foc_math_wrap_pm_pi</STRONG> (Thumb, 24 bytes, Stack size 16 bytes, foc_math.o(i.foc_math_wrap_pm_pi))
 <BR><BR>[Stack]<UL><LI>Max Depth = 72<LI>Call Chain = foc_math_wrap_pm_pi &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
 <BR>[Calls]<UL><LI><a href="#[15b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_wrap_pm_pi
@@ -2375,7 +2403,7 @@ Global Symbols
 <BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
 </UL>
 
-<P><STRONG><a name="[1a8]"></a>foc_motor_background</STRONG> (Thumb, 52 bytes, Stack size 16 bytes, foc_motor.o(i.foc_motor_background))
+<P><STRONG><a name="[1b8]"></a>foc_motor_background</STRONG> (Thumb, 52 bytes, Stack size 16 bytes, foc_motor.o(i.foc_motor_background))
 <BR><BR>[Stack]<UL><LI>Max Depth = 16<LI>Call Chain = foc_motor_background
 </UL>
 <BR>[Called By]<UL><LI><a href="#[6f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;main
@@ -2387,11 +2415,14 @@ Global Symbols
 <BR>[Called By]<UL><LI><a href="#[12c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_UART_RxCpltCallback
 </UL>
 
-<P><STRONG><a name="[180]"></a>foc_motor_init</STRONG> (Thumb, 184 bytes, Stack size 224 bytes, foc_motor.o(i.foc_motor_init))
+<P><STRONG><a name="[181]"></a>foc_motor_init</STRONG> (Thumb, 212 bytes, Stack size 224 bytes, foc_motor.o(i.foc_motor_init))
 <BR><BR>[Stack]<UL><LI>Max Depth = 312<LI>Call Chain = foc_motor_init &rArr; foc_current_controller_init &rArr; foc_pi_init &rArr; common_pi_init
 </UL>
-<BR>[Calls]<UL><LI><a href="#[181]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_parameters_load_defaults
-<LI><a href="#[182]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_init
+<BR>[Calls]<UL><LI><a href="#[183]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_rotor_alignment_init
+<LI><a href="#[184]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_init
+<LI><a href="#[182]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_parameters_load_defaults
+<LI><a href="#[185]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_init
+<LI><a href="#[179]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_identification_init
 <LI><a href="#[169]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_current_sense_init
 <LI><a href="#[165]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_current_controller_init
 <LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
@@ -2403,30 +2434,36 @@ Global Symbols
 <P><STRONG><a name="[99]"></a>foc_motor_latch_fault</STRONG> (Thumb, 28 bytes, Stack size 16 bytes, foc_motor.o(i.foc_motor_latch_fault))
 <BR><BR>[Stack]<UL><LI>Max Depth = 40<LI>Call Chain = foc_motor_latch_fault &rArr; foc_motor_disable_power_stage &rArr; foc_current_controller_reset &rArr; foc_pi_reset
 </UL>
-<BR>[Calls]<UL><LI><a href="#[17f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_disable_power_stage
+<BR>[Calls]<UL><LI><a href="#[180]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_disable_power_stage
 </UL>
 <BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
 <LI><a href="#[6f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;main
 <LI><a href="#[94]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADCEx_InjectedConvCpltCallback
 </UL>
 
-<P><STRONG><a name="[97]"></a>foc_motor_on_current_sample</STRONG> (Thumb, 1858 bytes, Stack size 40 bytes, foc_motor.o(i.foc_motor_on_current_sample))
-<BR><BR>[Stack]<UL><LI>Max Depth = 288<LI>Call Chain = foc_motor_on_current_sample &rArr; foc_motor_update_observer_angle &rArr; foc_observer_run &rArr; foc_observer_run_mras &rArr; foc_observer_run_smo &rArr; foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
+<P><STRONG><a name="[97]"></a>foc_motor_on_current_sample</STRONG> (Thumb, 2276 bytes, Stack size 96 bytes, foc_motor.o(i.foc_motor_on_current_sample))
+<BR><BR>[Stack]<UL><LI>Max Depth = 344<LI>Call Chain = foc_motor_on_current_sample &rArr; foc_motor_update_observer_angle &rArr; foc_observer_run &rArr; foc_observer_run_mras &rArr; foc_observer_run_smo &rArr; foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
 <BR>[Calls]<UL><LI><a href="#[99]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_latch_fault
-<LI><a href="#[17e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_wrap_pm_pi
-<LI><a href="#[17c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_svpwm
-<LI><a href="#[17b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_park
-<LI><a href="#[179]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_inverse_park
+<LI><a href="#[187]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_rotor_alignment_step
+<LI><a href="#[186]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_rotor_alignment_reset_run
+<LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_step
+<LI><a href="#[17f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_wrap_pm_pi
+<LI><a href="#[17e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_wrap_0_2pi
+<LI><a href="#[17d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_svpwm
+<LI><a href="#[17c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_park
+<LI><a href="#[17a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_inverse_park
 <LI><a href="#[163]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_clampf
+<LI><a href="#[167]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_current_controller_reset
 <LI><a href="#[162]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_control_angle_is_valid
 <LI><a href="#[161]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_control_angle_blend
-<LI><a href="#[184]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_sensor_control_angle
-<LI><a href="#[185]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_observer_angle
-<LI><a href="#[183]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_step_open_loop_angle
-<LI><a href="#[17f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_disable_power_stage
+<LI><a href="#[189]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_sensor_control_angle
+<LI><a href="#[18a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_observer_angle
+<LI><a href="#[188]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_step_open_loop_angle
+<LI><a href="#[180]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_disable_power_stage
 <LI><a href="#[160]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_pi_set_limits
 <LI><a href="#[15e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_pi_run
+<LI><a href="#[156]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_maxf
 <LI><a href="#[15a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_isfinite
 <LI><a href="#[15d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_absf
 <LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
@@ -2438,82 +2475,118 @@ Global Symbols
 <P><STRONG><a name="[d9]"></a>foc_motor_set_run_request</STRONG> (Thumb, 46 bytes, Stack size 16 bytes, foc_motor.o(i.foc_motor_set_run_request))
 <BR><BR>[Stack]<UL><LI>Max Depth = 160<LI>Call Chain = foc_motor_set_run_request &rArr; foc_observer_reset &rArr; foc_observer_pll_config &rArr; common_math_minf &rArr; __hardfp_fminf &rArr; __ARM_fcmp4
 </UL>
-<BR>[Calls]<UL><LI><a href="#[186]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_reset
-<LI><a href="#[187]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_current_sense_reset_offset
-<LI><a href="#[17f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_disable_power_stage
+<BR>[Calls]<UL><LI><a href="#[18c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_reset
+<LI><a href="#[18d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_current_sense_reset_offset
+<LI><a href="#[180]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_disable_power_stage
 </UL>
 <BR>[Called By]<UL><LI><a href="#[12c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_UART_RxCpltCallback
 <LI><a href="#[d8]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_GPIO_EXTI_Callback
 </UL>
 
-<P><STRONG><a name="[182]"></a>foc_observer_init</STRONG> (Thumb, 98 bytes, Stack size 16 bytes, foc_observer.o(i.foc_observer_init))
+<P><STRONG><a name="[185]"></a>foc_observer_init</STRONG> (Thumb, 98 bytes, Stack size 16 bytes, foc_observer.o(i.foc_observer_init))
 <BR><BR>[Stack]<UL><LI>Max Depth = 80<LI>Call Chain = foc_observer_init &rArr; foc_observer_pll_config &rArr; common_math_minf &rArr; __hardfp_fminf &rArr; __ARM_fcmp4
 </UL>
-<BR>[Calls]<UL><LI><a href="#[18a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_config
+<BR>[Calls]<UL><LI><a href="#[190]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_config
 <LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
 <LI><a href="#[16a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memcpy4
 </UL>
-<BR>[Called By]<UL><LI><a href="#[180]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
+<BR>[Called By]<UL><LI><a href="#[181]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
 </UL>
 
-<P><STRONG><a name="[18c]"></a>foc_observer_pll_step</STRONG> (Thumb, 102 bytes, Stack size 24 bytes, foc_observer.o(i.foc_observer_pll_step))
+<P><STRONG><a name="[192]"></a>foc_observer_pll_step</STRONG> (Thumb, 102 bytes, Stack size 24 bytes, foc_observer.o(i.foc_observer_pll_step))
 <BR><BR>[Stack]<UL><LI>Max Depth = 80<LI>Call Chain = foc_observer_pll_step &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
 <BR>[Calls]<UL><LI><a href="#[15b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_wrap_pm_pi
 </UL>
-<BR>[Called By]<UL><LI><a href="#[18e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_flux_pll
-<LI><a href="#[18f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
+<BR>[Called By]<UL><LI><a href="#[194]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_flux_pll
+<LI><a href="#[195]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
 </UL>
 
-<P><STRONG><a name="[186]"></a>foc_observer_reset</STRONG> (Thumb, 44 bytes, Stack size 80 bytes, foc_observer.o(i.foc_observer_reset))
+<P><STRONG><a name="[18c]"></a>foc_observer_reset</STRONG> (Thumb, 44 bytes, Stack size 80 bytes, foc_observer.o(i.foc_observer_reset))
 <BR><BR>[Stack]<UL><LI>Max Depth = 144<LI>Call Chain = foc_observer_reset &rArr; foc_observer_pll_config &rArr; common_math_minf &rArr; __hardfp_fminf &rArr; __ARM_fcmp4
 </UL>
-<BR>[Calls]<UL><LI><a href="#[18a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_config
+<BR>[Calls]<UL><LI><a href="#[190]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_config
 <LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
 <LI><a href="#[16a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memcpy4
 </UL>
 <BR>[Called By]<UL><LI><a href="#[d9]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_set_run_request
 </UL>
 
-<P><STRONG><a name="[188]"></a>foc_observer_run</STRONG> (Thumb, 188 bytes, Stack size 24 bytes, foc_observer.o(i.foc_observer_run))
+<P><STRONG><a name="[18e]"></a>foc_observer_run</STRONG> (Thumb, 188 bytes, Stack size 24 bytes, foc_observer.o(i.foc_observer_run))
 <BR><BR>[Stack]<UL><LI>Max Depth = 216<LI>Call Chain = foc_observer_run &rArr; foc_observer_run_mras &rArr; foc_observer_run_smo &rArr; foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
-<BR>[Calls]<UL><LI><a href="#[18e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_flux_pll
-<LI><a href="#[18f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
-<LI><a href="#[18d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_open_loop
-<LI><a href="#[190]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_mras
-<LI><a href="#[191]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_hfi
+<BR>[Calls]<UL><LI><a href="#[194]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_flux_pll
+<LI><a href="#[195]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
+<LI><a href="#[193]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_open_loop
+<LI><a href="#[196]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_mras
+<LI><a href="#[197]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_hfi
 <LI><a href="#[15b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_wrap_pm_pi
 </UL>
-<BR>[Called By]<UL><LI><a href="#[185]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_observer_angle
+<BR>[Called By]<UL><LI><a href="#[18a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_observer_angle
 </UL>
 
-<P><STRONG><a name="[18e]"></a>foc_observer_run_flux_pll</STRONG> (Thumb, 486 bytes, Stack size 72 bytes, foc_observer_flux_pll.o(i.foc_observer_run_flux_pll))
+<P><STRONG><a name="[194]"></a>foc_observer_run_flux_pll</STRONG> (Thumb, 486 bytes, Stack size 72 bytes, foc_observer_flux_pll.o(i.foc_observer_run_flux_pll))
 <BR><BR>[Stack]<UL><LI>Max Depth = 168<LI>Call Chain = foc_observer_run_flux_pll &rArr; foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
-<BR>[Calls]<UL><LI><a href="#[192]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_tracking_update
-<LI><a href="#[18c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_step
+<BR>[Calls]<UL><LI><a href="#[198]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_tracking_update
+<LI><a href="#[192]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_step
 <LI><a href="#[155]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_atan2f
 </UL>
-<BR>[Called By]<UL><LI><a href="#[188]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run
+<BR>[Called By]<UL><LI><a href="#[18e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run
 </UL>
 
-<P><STRONG><a name="[192]"></a>foc_observer_tracking_update</STRONG> (Thumb, 102 bytes, Stack size 24 bytes, foc_observer.o(i.foc_observer_tracking_update))
+<P><STRONG><a name="[198]"></a>foc_observer_tracking_update</STRONG> (Thumb, 102 bytes, Stack size 24 bytes, foc_observer.o(i.foc_observer_tracking_update))
 <BR><BR>[Stack]<UL><LI>Max Depth = 96<LI>Call Chain = foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
-<BR>[Calls]<UL><LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_seed
+<BR>[Calls]<UL><LI><a href="#[191]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_seed
 </UL>
-<BR>[Called By]<UL><LI><a href="#[18e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_flux_pll
-<LI><a href="#[18f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
+<BR>[Called By]<UL><LI><a href="#[194]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_flux_pll
+<LI><a href="#[195]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
 </UL>
 
-<P><STRONG><a name="[181]"></a>foc_parameters_load_defaults</STRONG> (Thumb, 364 bytes, Stack size 8 bytes, foc_parameters.o(i.foc_parameters_load_defaults))
+<P><STRONG><a name="[182]"></a>foc_parameters_load_defaults</STRONG> (Thumb, 364 bytes, Stack size 8 bytes, foc_parameters.o(i.foc_parameters_load_defaults))
 <BR><BR>[Stack]<UL><LI>Max Depth = 16<LI>Call Chain = foc_parameters_load_defaults &rArr; __aeabi_memcpy4
 </UL>
 <BR>[Calls]<UL><LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
 <LI><a href="#[16a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memcpy4
 </UL>
-<BR>[Called By]<UL><LI><a href="#[180]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
+<BR>[Called By]<UL><LI><a href="#[181]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
+</UL>
+
+<P><STRONG><a name="[184]"></a>foc_phase_resistance_measurement_init</STRONG> (Thumb, 72 bytes, Stack size 8 bytes, foc_identification.o(i.foc_phase_resistance_measurement_init))
+<BR><BR>[Stack]<UL><LI>Max Depth = 12<LI>Call Chain = foc_phase_resistance_measurement_init &rArr; __aeabi_memclr4
+</UL>
+<BR>[Calls]<UL><LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
+</UL>
+<BR>[Called By]<UL><LI><a href="#[181]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
+</UL>
+
+<P><STRONG><a name="[19c]"></a>foc_phase_resistance_measurement_reset_run</STRONG> (Thumb, 126 bytes, Stack size 16 bytes, foc_identification.o(i.foc_phase_resistance_measurement_reset_run))
+<BR><BR>[Stack]<UL><LI>Max Depth = 16<LI>Call Chain = foc_phase_resistance_measurement_reset_run
+</UL>
+<BR>[Calls]<UL><LI><a href="#[19d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_reset_point_accumulators
+<LI><a href="#[19a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_identification_clear_resistance_result
+</UL>
+<BR>[Called By]<UL><LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_step
+</UL>
+
+<P><STRONG><a name="[18b]"></a>foc_phase_resistance_measurement_step</STRONG> (Thumb, 988 bytes, Stack size 80 bytes, foc_identification.o(i.foc_phase_resistance_measurement_step))
+<BR><BR>[Stack]<UL><LI>Max Depth = 136<LI>Call Chain = foc_phase_resistance_measurement_step &rArr; foc_phase_resistance_point_voltage &rArr; foc_phase_resistance_sweep_end_voltage
+</UL>
+<BR>[Calls]<UL><LI><a href="#[19c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_reset_run
+<LI><a href="#[19f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_sweep_point_count
+<LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_sweep_end_voltage
+<LI><a href="#[19d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_reset_point_accumulators
+<LI><a href="#[1a0]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_point_voltage
+<LI><a href="#[199]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_finish_fit
+<LI><a href="#[1a1]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_add_fit_point
+<LI><a href="#[19a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_identification_clear_resistance_result
+<LI><a href="#[159]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_wrap_0_2pi
+<LI><a href="#[15a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_isfinite
+<LI><a href="#[15f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_clampf
+<LI><a href="#[15d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_absf
+</UL>
+<BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
 </UL>
 
 <P><STRONG><a name="[166]"></a>foc_pi_init</STRONG> (Thumb, 58 bytes, Stack size 24 bytes, foc_control.o(i.foc_pi_init))
@@ -2527,7 +2600,7 @@ Global Symbols
 <P><STRONG><a name="[168]"></a>foc_pi_reset</STRONG> (Thumb, 18 bytes, Stack size 8 bytes, foc_control.o(i.foc_pi_reset))
 <BR><BR>[Stack]<UL><LI>Max Depth = 8<LI>Call Chain = foc_pi_reset
 </UL>
-<BR>[Calls]<UL><LI><a href="#[193]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_pi_reset
+<BR>[Calls]<UL><LI><a href="#[1a3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_pi_reset
 </UL>
 <BR>[Called By]<UL><LI><a href="#[167]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_current_controller_reset
 </UL>
@@ -2544,11 +2617,11 @@ Global Symbols
 <BR><BR>[Called By]<UL><LI><a href="#[94]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADCEx_InjectedConvCpltCallback
 </UL>
 
-<P><STRONG><a name="[1a7]"></a>foc_platform_stm32g4_get_command_unit</STRONG> (Thumb, 22 bytes, Stack size 0 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_get_command_unit))
+<P><STRONG><a name="[1b7]"></a>foc_platform_stm32g4_get_command_unit</STRONG> (Thumb, 22 bytes, Stack size 0 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_get_command_unit))
 <BR><BR>[Called By]<UL><LI><a href="#[6f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;main
 </UL>
 
-<P><STRONG><a name="[198]"></a>foc_platform_stm32g4_init_port</STRONG> (Thumb, 154 bytes, Stack size 32 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_init_port))
+<P><STRONG><a name="[1a8]"></a>foc_platform_stm32g4_init_port</STRONG> (Thumb, 154 bytes, Stack size 32 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_init_port))
 <BR><BR>[Stack]<UL><LI>Max Depth = 56<LI>Call Chain = foc_platform_stm32g4_init_port &rArr; foc_hall_init &rArr; __aeabi_memcpy4
 </UL>
 <BR>[Calls]<UL><LI><a href="#[16f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_init
@@ -2560,57 +2633,81 @@ Global Symbols
 <P><STRONG><a name="[ff]"></a>foc_platform_stm32g4_on_hall_capture</STRONG> (Thumb, 62 bytes, Stack size 24 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_on_hall_capture))
 <BR><BR>[Stack]<UL><LI>Max Depth = 168<LI>Call Chain = foc_platform_stm32g4_on_hall_capture &rArr; foc_hall_on_edge &rArr; foc_hall_pll_update_on_edge &rArr; foc_hall_pll_kp &rArr; common_math_minf &rArr; __hardfp_fminf &rArr; __ARM_fcmp4
 </UL>
-<BR>[Calls]<UL><LI><a href="#[199]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_read_hall_state
-<LI><a href="#[197]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_cycles_to_seconds
-<LI><a href="#[171]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_on_edge
+<BR>[Calls]<UL><LI><a href="#[171]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_on_edge
+<LI><a href="#[1a9]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_read_hall_state
+<LI><a href="#[1a7]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_cycles_to_seconds
 </UL>
 <BR>[Called By]<UL><LI><a href="#[fe]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIM_IC_CaptureCallback
 </UL>
 
-<P><STRONG><a name="[19a]"></a>foc_platform_stm32g4_poll_regular_channels</STRONG> (Thumb, 56 bytes, Stack size 8 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_poll_regular_channels))
+<P><STRONG><a name="[1aa]"></a>foc_platform_stm32g4_poll_regular_channels</STRONG> (Thumb, 56 bytes, Stack size 8 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_poll_regular_channels))
 <BR><BR>[Stack]<UL><LI>Max Depth = 48<LI>Call Chain = foc_platform_stm32g4_poll_regular_channels &rArr; HAL_ADC_Start &rArr; ADC_Enable
 </UL>
 <BR>[Calls]<UL><LI><a href="#[b8]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_Start
 <LI><a href="#[b7]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_PollForConversion
-<LI><a href="#[19b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_GetValue
+<LI><a href="#[1ab]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_GetValue
 </UL>
 <BR>[Called By]<UL><LI><a href="#[6f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;main
 </UL>
 
-<P><STRONG><a name="[19e]"></a>foc_platform_stm32g4_start</STRONG> (Thumb, 260 bytes, Stack size 8 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_start))
+<P><STRONG><a name="[1ae]"></a>foc_platform_stm32g4_start</STRONG> (Thumb, 260 bytes, Stack size 8 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_start))
 <BR><BR>[Stack]<UL><LI>Max Depth = 96<LI>Call Chain = foc_platform_stm32g4_start &rArr; foc_hall_set_initial_state &rArr; foc_hall_sector_angle &rArr; common_math_wrap_0_2pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
-<BR>[Calls]<UL><LI><a href="#[1a3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
-<LI><a href="#[199]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_read_hall_state
-<LI><a href="#[19c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_period_counts
-<LI><a href="#[195]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_control_timing_init
-<LI><a href="#[178]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_set_initial_state
+<BR>[Calls]<UL><LI><a href="#[178]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_set_initial_state
 <LI><a href="#[115]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIM_PWM_Start
-<LI><a href="#[1a2]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIM_Base_Start
+<LI><a href="#[1b2]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIM_Base_Start
 <LI><a href="#[f1]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIMEx_HallSensor_Start_IT
-<LI><a href="#[19f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_OPAMP_Start
+<LI><a href="#[1af]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_OPAMP_Start
 <LI><a href="#[e4]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_OPAMP_SelfCalibrate
 <LI><a href="#[c5]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_DAC_Start
-<LI><a href="#[1a0]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_DAC_SetValue
-<LI><a href="#[1a1]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_COMP_Start
-<LI><a href="#[194]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_COMP_GetOutputLevel
+<LI><a href="#[1b0]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_DAC_SetValue
+<LI><a href="#[1b1]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_COMP_Start
+<LI><a href="#[1a4]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_COMP_GetOutputLevel
 <LI><a href="#[9d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADCEx_InjectedStart_IT
 <LI><a href="#[9a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADCEx_InjectedStart
 <LI><a href="#[8a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADCEx_Calibration_Start
+<LI><a href="#[1b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
+<LI><a href="#[1a9]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_read_hall_state
+<LI><a href="#[1ac]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_period_counts
+<LI><a href="#[1a5]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_control_timing_init
 </UL>
 <BR>[Called By]<UL><LI><a href="#[6f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;main
+</UL>
+
+<P><STRONG><a name="[183]"></a>foc_rotor_alignment_init</STRONG> (Thumb, 36 bytes, Stack size 8 bytes, foc_identification.o(i.foc_rotor_alignment_init))
+<BR><BR>[Stack]<UL><LI>Max Depth = 12<LI>Call Chain = foc_rotor_alignment_init &rArr; __aeabi_memclr4
+</UL>
+<BR>[Calls]<UL><LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
+</UL>
+<BR>[Called By]<UL><LI><a href="#[181]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
+</UL>
+
+<P><STRONG><a name="[186]"></a>foc_rotor_alignment_reset_run</STRONG> (Thumb, 24 bytes, Stack size 0 bytes, foc_identification.o(i.foc_rotor_alignment_reset_run))
+<BR><BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
+<LI><a href="#[187]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_rotor_alignment_step
+</UL>
+
+<P><STRONG><a name="[187]"></a>foc_rotor_alignment_step</STRONG> (Thumb, 318 bytes, Stack size 40 bytes, foc_identification.o(i.foc_rotor_alignment_step))
+<BR><BR>[Stack]<UL><LI>Max Depth = 96<LI>Call Chain = foc_rotor_alignment_step &rArr; common_math_wrap_0_2pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
+</UL>
+<BR>[Calls]<UL><LI><a href="#[186]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_rotor_alignment_reset_run
+<LI><a href="#[159]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_wrap_0_2pi
+<LI><a href="#[15a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_isfinite
+<LI><a href="#[15f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_clampf
+</UL>
+<BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
 </UL>
 
 <P><STRONG><a name="[6f]"></a>main</STRONG> (Thumb, 190 bytes, Stack size 8 bytes, main.o(i.main))
 <BR><BR>[Stack]<UL><LI>Max Depth = 320<LI>Call Chain = main &rArr; foc_motor_init &rArr; foc_current_controller_init &rArr; foc_pi_init &rArr; common_pi_init
 </UL>
-<BR>[Calls]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
-<LI><a href="#[19a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_poll_regular_channels
-<LI><a href="#[198]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_init_port
-<LI><a href="#[1a7]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_get_command_unit
+<BR>[Calls]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<LI><a href="#[1aa]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_poll_regular_channels
+<LI><a href="#[1a8]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_init_port
+<LI><a href="#[1b7]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_get_command_unit
 <LI><a href="#[99]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_latch_fault
-<LI><a href="#[180]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
-<LI><a href="#[1a8]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_background
+<LI><a href="#[181]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_init
+<LI><a href="#[1b8]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_background
 <LI><a href="#[13f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;MX_USART3_UART_Init
 <LI><a href="#[13e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;MX_TIM4_Init
 <LI><a href="#[13a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;MX_TIM1_Init
@@ -2634,46 +2731,46 @@ Global Symbols
 <BR>[Called By]<UL><LI><a href="#[6e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__rt_entry_main
 </UL>
 
-<P><STRONG><a name="[1aa]"></a>__fcmp4</STRONG> (Thumb, 24 bytes, Stack size 0 bytes, fcmp4.o(x$fpl$fcmp4), UNUSED)
-<BR><BR>[Called By]<UL><LI><a href="#[1a9]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;_fcmp4
+<P><STRONG><a name="[1ba]"></a>__fcmp4</STRONG> (Thumb, 24 bytes, Stack size 0 bytes, fcmp4.o(x$fpl$fcmp4), UNUSED)
+<BR><BR>[Called By]<UL><LI><a href="#[1b9]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;_fcmp4
 </UL>
 
 <P><STRONG><a name="[150]"></a>__ARM_fcmp4</STRONG> (Thumb, 0 bytes, Stack size 16 bytes, fcmp4.o(x$fpl$fcmp4))
 <BR><BR>[Stack]<UL><LI>Max Depth = 16<LI>Call Chain = __ARM_fcmp4
 </UL>
-<BR>[Called By]<UL><LI><a href="#[151]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__hardfp_fminf
-<LI><a href="#[14f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__hardfp_fmaxf
+<BR>[Called By]<UL><LI><a href="#[14f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__hardfp_fmaxf
+<LI><a href="#[151]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__hardfp_fminf
 </UL>
 
-<P><STRONG><a name="[1a9]"></a>_fcmp4</STRONG> (Thumb, 58 bytes, Stack size 16 bytes, fcmp4.o(x$fpl$fcmp4), UNUSED)
-<BR><BR>[Calls]<UL><LI><a href="#[1aa]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__fcmp4
-<LI><a href="#[1ab]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__fpl_fnaninf
-<LI><a href="#[1ac]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__fpl_fcmp_Inf
+<P><STRONG><a name="[1b9]"></a>_fcmp4</STRONG> (Thumb, 58 bytes, Stack size 16 bytes, fcmp4.o(x$fpl$fcmp4), UNUSED)
+<BR><BR>[Calls]<UL><LI><a href="#[1bb]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__fpl_fnaninf
+<LI><a href="#[1bc]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__fpl_fcmp_Inf
+<LI><a href="#[1ba]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__fcmp4
 </UL>
 
-<P><STRONG><a name="[1ac]"></a>__fpl_fcmp_Inf</STRONG> (Thumb, 24 bytes, Stack size 0 bytes, fcmpi.o(x$fpl$fcmpinf), UNUSED)
-<BR><BR>[Called By]<UL><LI><a href="#[1a9]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;_fcmp4
+<P><STRONG><a name="[1bc]"></a>__fpl_fcmp_Inf</STRONG> (Thumb, 24 bytes, Stack size 0 bytes, fcmpi.o(x$fpl$fcmpinf), UNUSED)
+<BR><BR>[Called By]<UL><LI><a href="#[1b9]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;_fcmp4
 </UL>
 
-<P><STRONG><a name="[1ab]"></a>__fpl_fnaninf</STRONG> (Thumb, 140 bytes, Stack size 8 bytes, fnaninf.o(x$fpl$fnaninf))
+<P><STRONG><a name="[1bb]"></a>__fpl_fnaninf</STRONG> (Thumb, 140 bytes, Stack size 8 bytes, fnaninf.o(x$fpl$fnaninf))
 <BR><BR>[Stack]<UL><LI>Max Depth = 8<LI>Call Chain = __fpl_fnaninf
 </UL>
 <BR>[Called By]<UL><LI><a href="#[153]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;_frem
-<LI><a href="#[1a9]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;_fcmp4
+<LI><a href="#[1b9]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;_fcmp4
 </UL>
 
 <P><STRONG><a name="[69]"></a>_fp_init</STRONG> (Thumb, 10 bytes, Stack size 0 bytes, fpinit.o(x$fpl$fpinit))
 <BR><BR>[Called By]<UL><LI><a href="#[68]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__rt_lib_init_fp_1
 </UL>
 
-<P><STRONG><a name="[1e1]"></a>__fplib_config_fpu_vfp</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, fpinit.o(x$fpl$fpinit), UNUSED)
+<P><STRONG><a name="[1f1]"></a>__fplib_config_fpu_vfp</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, fpinit.o(x$fpl$fpinit), UNUSED)
 
-<P><STRONG><a name="[1e2]"></a>__fplib_config_pureend_doubles</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, fpinit.o(x$fpl$fpinit), UNUSED)
+<P><STRONG><a name="[1f2]"></a>__fplib_config_pureend_doubles</STRONG> (Thumb, 0 bytes, Stack size unknown bytes, fpinit.o(x$fpl$fpinit), UNUSED)
 
 <P><STRONG><a name="[153]"></a>_frem</STRONG> (Thumb, 240 bytes, Stack size 16 bytes, frem_clz.o(x$fpl$frem))
 <BR><BR>[Stack]<UL><LI>Max Depth = 24<LI>Call Chain = _frem &rArr; __fpl_fnaninf
 </UL>
-<BR>[Calls]<UL><LI><a href="#[1ab]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__fpl_fnaninf
+<BR>[Calls]<UL><LI><a href="#[1bb]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__fpl_fnaninf
 </UL>
 <BR>[Called By]<UL><LI><a href="#[152]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__hardfp_fmodf
 </UL>
@@ -2681,7 +2778,7 @@ Global Symbols
 <H3>
 Local Symbols
 </H3>
-<P><STRONG><a name="[17f]"></a>foc_motor_disable_power_stage</STRONG> (Thumb, 40 bytes, Stack size 8 bytes, foc_motor.o(i.foc_motor_disable_power_stage))
+<P><STRONG><a name="[180]"></a>foc_motor_disable_power_stage</STRONG> (Thumb, 40 bytes, Stack size 8 bytes, foc_motor.o(i.foc_motor_disable_power_stage))
 <BR><BR>[Stack]<UL><LI>Max Depth = 24<LI>Call Chain = foc_motor_disable_power_stage &rArr; foc_current_controller_reset &rArr; foc_pi_reset
 </UL>
 <BR>[Calls]<UL><LI><a href="#[167]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_current_controller_reset
@@ -2691,96 +2788,96 @@ Local Symbols
 <LI><a href="#[99]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_latch_fault
 </UL>
 
-<P><STRONG><a name="[189]"></a>foc_motor_sensor_phase_source</STRONG> (Thumb, 20 bytes, Stack size 0 bytes, foc_motor.o(i.foc_motor_sensor_phase_source))
-<BR><BR>[Called By]<UL><LI><a href="#[184]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_sensor_control_angle
+<P><STRONG><a name="[18f]"></a>foc_motor_sensor_phase_source</STRONG> (Thumb, 20 bytes, Stack size 0 bytes, foc_motor.o(i.foc_motor_sensor_phase_source))
+<BR><BR>[Called By]<UL><LI><a href="#[189]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_update_sensor_control_angle
 </UL>
 
-<P><STRONG><a name="[183]"></a>foc_motor_step_open_loop_angle</STRONG> (Thumb, 70 bytes, Stack size 16 bytes, foc_motor.o(i.foc_motor_step_open_loop_angle))
+<P><STRONG><a name="[188]"></a>foc_motor_step_open_loop_angle</STRONG> (Thumb, 70 bytes, Stack size 16 bytes, foc_motor.o(i.foc_motor_step_open_loop_angle))
 <BR><BR>[Stack]<UL><LI>Max Depth = 88<LI>Call Chain = foc_motor_step_open_loop_angle &rArr; foc_math_wrap_0_2pi &rArr; common_math_wrap_0_2pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
-<BR>[Calls]<UL><LI><a href="#[17d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_wrap_0_2pi
+<BR>[Calls]<UL><LI><a href="#[17e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_wrap_0_2pi
 <LI><a href="#[162]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_control_angle_is_valid
 <LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
 </UL>
 <BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
 </UL>
 
-<P><STRONG><a name="[185]"></a>foc_motor_update_observer_angle</STRONG> (Thumb, 134 bytes, Stack size 32 bytes, foc_motor.o(i.foc_motor_update_observer_angle))
+<P><STRONG><a name="[18a]"></a>foc_motor_update_observer_angle</STRONG> (Thumb, 134 bytes, Stack size 32 bytes, foc_motor.o(i.foc_motor_update_observer_angle))
 <BR><BR>[Stack]<UL><LI>Max Depth = 248<LI>Call Chain = foc_motor_update_observer_angle &rArr; foc_observer_run &rArr; foc_observer_run_mras &rArr; foc_observer_run_smo &rArr; foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
-<BR>[Calls]<UL><LI><a href="#[188]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run
+<BR>[Calls]<UL><LI><a href="#[18e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run
 <LI><a href="#[15a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_isfinite
 <LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
 </UL>
 <BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
 </UL>
 
-<P><STRONG><a name="[184]"></a>foc_motor_update_sensor_control_angle</STRONG> (Thumb, 138 bytes, Stack size 48 bytes, foc_motor.o(i.foc_motor_update_sensor_control_angle))
+<P><STRONG><a name="[189]"></a>foc_motor_update_sensor_control_angle</STRONG> (Thumb, 138 bytes, Stack size 48 bytes, foc_motor.o(i.foc_motor_update_sensor_control_angle))
 <BR><BR>[Stack]<UL><LI>Max Depth = 52<LI>Call Chain = foc_motor_update_sensor_control_angle &rArr; __aeabi_memclr4
 </UL>
-<BR>[Calls]<UL><LI><a href="#[189]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_sensor_phase_source
+<BR>[Calls]<UL><LI><a href="#[18f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_sensor_phase_source
 <LI><a href="#[15a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_isfinite
 <LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
 </UL>
 <BR>[Called By]<UL><LI><a href="#[97]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_motor_on_current_sample
 </UL>
 
-<P><STRONG><a name="[18a]"></a>foc_observer_pll_config</STRONG> (Thumb, 130 bytes, Stack size 16 bytes, foc_observer.o(i.foc_observer_pll_config))
+<P><STRONG><a name="[190]"></a>foc_observer_pll_config</STRONG> (Thumb, 130 bytes, Stack size 16 bytes, foc_observer.o(i.foc_observer_pll_config))
 <BR><BR>[Stack]<UL><LI>Max Depth = 64<LI>Call Chain = foc_observer_pll_config &rArr; common_math_minf &rArr; __hardfp_fminf &rArr; __ARM_fcmp4
 </UL>
 <BR>[Calls]<UL><LI><a href="#[157]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_minf
 </UL>
-<BR>[Called By]<UL><LI><a href="#[186]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_reset
-<LI><a href="#[182]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_init
+<BR>[Called By]<UL><LI><a href="#[18c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_reset
+<LI><a href="#[185]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_init
 </UL>
 
-<P><STRONG><a name="[18b]"></a>foc_observer_pll_seed</STRONG> (Thumb, 38 bytes, Stack size 16 bytes, foc_observer.o(i.foc_observer_pll_seed))
+<P><STRONG><a name="[191]"></a>foc_observer_pll_seed</STRONG> (Thumb, 38 bytes, Stack size 16 bytes, foc_observer.o(i.foc_observer_pll_seed))
 <BR><BR>[Stack]<UL><LI>Max Depth = 72<LI>Call Chain = foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
 <BR>[Calls]<UL><LI><a href="#[15b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_wrap_pm_pi
 </UL>
-<BR>[Called By]<UL><LI><a href="#[192]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_tracking_update
+<BR>[Called By]<UL><LI><a href="#[198]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_tracking_update
 </UL>
 
-<P><STRONG><a name="[191]"></a>foc_observer_run_hfi</STRONG> (Thumb, 194 bytes, Stack size 32 bytes, foc_observer.o(i.foc_observer_run_hfi))
+<P><STRONG><a name="[197]"></a>foc_observer_run_hfi</STRONG> (Thumb, 194 bytes, Stack size 32 bytes, foc_observer.o(i.foc_observer_run_hfi))
 <BR><BR>[Stack]<UL><LI>Max Depth = 92<LI>Call Chain = foc_observer_run_hfi &rArr; common_math_sin_cos &rArr; __hardfp_sinf &rArr; __mathlib_rredf2
 </UL>
 <BR>[Calls]<UL><LI><a href="#[15b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_wrap_pm_pi
 <LI><a href="#[159]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_wrap_0_2pi
 <LI><a href="#[158]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_sin_cos
 </UL>
-<BR>[Called By]<UL><LI><a href="#[188]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run
+<BR>[Called By]<UL><LI><a href="#[18e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run
 </UL>
 
-<P><STRONG><a name="[190]"></a>foc_observer_run_mras</STRONG> (Thumb, 44 bytes, Stack size 24 bytes, foc_observer.o(i.foc_observer_run_mras))
+<P><STRONG><a name="[196]"></a>foc_observer_run_mras</STRONG> (Thumb, 44 bytes, Stack size 24 bytes, foc_observer.o(i.foc_observer_run_mras))
 <BR><BR>[Stack]<UL><LI>Max Depth = 192<LI>Call Chain = foc_observer_run_mras &rArr; foc_observer_run_smo &rArr; foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
-<BR>[Calls]<UL><LI><a href="#[18f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
+<BR>[Calls]<UL><LI><a href="#[195]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_smo
 </UL>
-<BR>[Called By]<UL><LI><a href="#[188]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run
+<BR>[Called By]<UL><LI><a href="#[18e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run
 </UL>
 
-<P><STRONG><a name="[18d]"></a>foc_observer_run_open_loop</STRONG> (Thumb, 50 bytes, Stack size 16 bytes, foc_observer.o(i.foc_observer_run_open_loop))
+<P><STRONG><a name="[193]"></a>foc_observer_run_open_loop</STRONG> (Thumb, 50 bytes, Stack size 16 bytes, foc_observer.o(i.foc_observer_run_open_loop))
 <BR><BR>[Stack]<UL><LI>Max Depth = 72<LI>Call Chain = foc_observer_run_open_loop &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
 <BR>[Calls]<UL><LI><a href="#[15b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_wrap_pm_pi
 </UL>
-<BR>[Called By]<UL><LI><a href="#[188]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run
+<BR>[Called By]<UL><LI><a href="#[18e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run
 </UL>
 
-<P><STRONG><a name="[18f]"></a>foc_observer_run_smo</STRONG> (Thumb, 446 bytes, Stack size 72 bytes, foc_observer.o(i.foc_observer_run_smo))
+<P><STRONG><a name="[195]"></a>foc_observer_run_smo</STRONG> (Thumb, 446 bytes, Stack size 72 bytes, foc_observer.o(i.foc_observer_run_smo))
 <BR><BR>[Stack]<UL><LI>Max Depth = 168<LI>Call Chain = foc_observer_run_smo &rArr; foc_observer_tracking_update &rArr; foc_observer_pll_seed &rArr; common_math_wrap_pm_pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
-<BR>[Calls]<UL><LI><a href="#[192]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_tracking_update
-<LI><a href="#[18c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_step
+<BR>[Calls]<UL><LI><a href="#[198]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_tracking_update
+<LI><a href="#[192]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_pll_step
 <LI><a href="#[15b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_wrap_pm_pi
 <LI><a href="#[157]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_minf
 <LI><a href="#[156]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_maxf
 <LI><a href="#[155]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_atan2f
 <LI><a href="#[15d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_absf
 </UL>
-<BR>[Called By]<UL><LI><a href="#[190]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_mras
-<LI><a href="#[188]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run
+<BR>[Called By]<UL><LI><a href="#[196]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run_mras
+<LI><a href="#[18e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_observer_run
 </UL>
 
 <P><STRONG><a name="[16b]"></a>foc_current_sense_apply_config_defaults</STRONG> (Thumb, 72 bytes, Stack size 0 bytes, foc_current_sense.o(i.foc_current_sense_apply_config_defaults))
@@ -2858,22 +2955,87 @@ Local Symbols
 <LI><a href="#[171]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_on_edge
 </UL>
 
+<P><STRONG><a name="[19a]"></a>foc_identification_clear_resistance_result</STRONG> (Thumb, 24 bytes, Stack size 0 bytes, foc_identification.o(i.foc_identification_clear_resistance_result))
+<BR><BR>[Called By]<UL><LI><a href="#[19c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_reset_run
+<LI><a href="#[199]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_finish_fit
+<LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_step
+</UL>
+
+<P><STRONG><a name="[19b]"></a>foc_identification_update_valid</STRONG> (Thumb, 30 bytes, Stack size 0 bytes, foc_identification.o(i.foc_identification_update_valid))
+<BR><BR>[Called By]<UL><LI><a href="#[199]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_finish_fit
+</UL>
+
+<P><STRONG><a name="[1a1]"></a>foc_phase_resistance_add_fit_point</STRONG> (Thumb, 56 bytes, Stack size 0 bytes, foc_identification.o(i.foc_phase_resistance_add_fit_point))
+<BR><BR>[Called By]<UL><LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_step
+</UL>
+
+<P><STRONG><a name="[199]"></a>foc_phase_resistance_finish_fit</STRONG> (Thumb, 244 bytes, Stack size 32 bytes, foc_identification.o(i.foc_phase_resistance_finish_fit))
+<BR><BR>[Stack]<UL><LI>Max Depth = 32<LI>Call Chain = foc_phase_resistance_finish_fit
+</UL>
+<BR>[Calls]<UL><LI><a href="#[19b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_identification_update_valid
+<LI><a href="#[19a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_identification_clear_resistance_result
+<LI><a href="#[15a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_isfinite
+<LI><a href="#[15d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_absf
+</UL>
+<BR>[Called By]<UL><LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_step
+</UL>
+
+<P><STRONG><a name="[1a0]"></a>foc_phase_resistance_point_voltage</STRONG> (Thumb, 118 bytes, Stack size 32 bytes, foc_identification.o(i.foc_phase_resistance_point_voltage))
+<BR><BR>[Stack]<UL><LI>Max Depth = 56<LI>Call Chain = foc_phase_resistance_point_voltage &rArr; foc_phase_resistance_sweep_end_voltage
+</UL>
+<BR>[Calls]<UL><LI><a href="#[1a2]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_sweep_start_voltage
+<LI><a href="#[19f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_sweep_point_count
+<LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_sweep_end_voltage
+</UL>
+<BR>[Called By]<UL><LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_step
+</UL>
+
+<P><STRONG><a name="[19d]"></a>foc_phase_resistance_reset_point_accumulators</STRONG> (Thumb, 22 bytes, Stack size 0 bytes, foc_identification.o(i.foc_phase_resistance_reset_point_accumulators))
+<BR><BR>[Called By]<UL><LI><a href="#[19c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_reset_run
+<LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_step
+</UL>
+
+<P><STRONG><a name="[19e]"></a>foc_phase_resistance_sweep_end_voltage</STRONG> (Thumb, 68 bytes, Stack size 24 bytes, foc_identification.o(i.foc_phase_resistance_sweep_end_voltage))
+<BR><BR>[Stack]<UL><LI>Max Depth = 24<LI>Call Chain = foc_phase_resistance_sweep_end_voltage
+</UL>
+<BR>[Calls]<UL><LI><a href="#[15a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_isfinite
+<LI><a href="#[15f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_clampf
+<LI><a href="#[15d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_absf
+</UL>
+<BR>[Called By]<UL><LI><a href="#[1a0]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_point_voltage
+<LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_step
+</UL>
+
+<P><STRONG><a name="[19f]"></a>foc_phase_resistance_sweep_point_count</STRONG> (Thumb, 20 bytes, Stack size 0 bytes, foc_identification.o(i.foc_phase_resistance_sweep_point_count))
+<BR><BR>[Called By]<UL><LI><a href="#[1a0]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_point_voltage
+<LI><a href="#[18b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_measurement_step
+</UL>
+
+<P><STRONG><a name="[1a2]"></a>foc_phase_resistance_sweep_start_voltage</STRONG> (Thumb, 84 bytes, Stack size 16 bytes, foc_identification.o(i.foc_phase_resistance_sweep_start_voltage))
+<BR><BR>[Stack]<UL><LI>Max Depth = 16<LI>Call Chain = foc_phase_resistance_sweep_start_voltage
+</UL>
+<BR>[Calls]<UL><LI><a href="#[15a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_isfinite
+<LI><a href="#[15f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_clampf
+</UL>
+<BR>[Called By]<UL><LI><a href="#[1a0]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_phase_resistance_point_voltage
+</UL>
+
 <P><STRONG><a name="[60]"></a>foc_platform_stm32g4_clear_hardware_fault</STRONG> (Thumb, 52 bytes, Stack size 16 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_clear_hardware_fault))
 <BR><BR>[Stack]<UL><LI>Max Depth = 16<LI>Call Chain = foc_platform_stm32g4_clear_hardware_fault
 </UL>
-<BR>[Calls]<UL><LI><a href="#[194]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_COMP_GetOutputLevel
+<BR>[Calls]<UL><LI><a href="#[1a4]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_COMP_GetOutputLevel
 </UL>
 <BR>[Address Reference Count : 1]<UL><LI> foc_platform_stm32g4.o(i.foc_platform_stm32g4_init_port)
 </UL>
-<P><STRONG><a name="[195]"></a>foc_platform_stm32g4_control_timing_init</STRONG> (Thumb, 70 bytes, Stack size 8 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_control_timing_init))
+<P><STRONG><a name="[1a5]"></a>foc_platform_stm32g4_control_timing_init</STRONG> (Thumb, 70 bytes, Stack size 8 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_control_timing_init))
 <BR><BR>[Stack]<UL><LI>Max Depth = 8<LI>Call Chain = foc_platform_stm32g4_control_timing_init
 </UL>
-<BR>[Calls]<UL><LI><a href="#[196]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_seconds_to_cycles
+<BR>[Calls]<UL><LI><a href="#[1a6]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_seconds_to_cycles
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 </UL>
 
-<P><STRONG><a name="[197]"></a>foc_platform_stm32g4_cycles_to_seconds</STRONG> (Thumb, 36 bytes, Stack size 0 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_cycles_to_seconds))
+<P><STRONG><a name="[1a7]"></a>foc_platform_stm32g4_cycles_to_seconds</STRONG> (Thumb, 36 bytes, Stack size 0 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_cycles_to_seconds))
 <BR><BR>[Called By]<UL><LI><a href="#[ff]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_on_hall_capture
 <LI><a href="#[5e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_get_feedback
 </UL>
@@ -2881,8 +3043,8 @@ Local Symbols
 <P><STRONG><a name="[5e]"></a>foc_platform_stm32g4_get_feedback</STRONG> (Thumb, 82 bytes, Stack size 32 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_get_feedback))
 <BR><BR>[Stack]<UL><LI>Max Depth = 144<LI>Call Chain = foc_platform_stm32g4_get_feedback &rArr; foc_hall_get_feedback_elapsed_s &rArr; foc_hall_predict_from_edge &rArr; common_math_wrap_0_2pi &rArr; __hardfp_fmodf &rArr; _frem &rArr; __fpl_fnaninf
 </UL>
-<BR>[Calls]<UL><LI><a href="#[197]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_cycles_to_seconds
-<LI><a href="#[16c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_get_feedback_elapsed_s
+<BR>[Calls]<UL><LI><a href="#[16c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_hall_get_feedback_elapsed_s
+<LI><a href="#[1a7]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_cycles_to_seconds
 <LI><a href="#[b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;__aeabi_memclr4
 </UL>
 <BR>[Address Reference Count : 1]<UL><LI> foc_platform_stm32g4.o(i.foc_platform_stm32g4_init_port)
@@ -2896,11 +3058,11 @@ Local Symbols
 <P><STRONG><a name="[5c]"></a>foc_platform_stm32g4_pwm_disable_outputs</STRONG> (Thumb, 86 bytes, Stack size 16 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_pwm_disable_outputs))
 <BR><BR>[Stack]<UL><LI>Max Depth = 44<LI>Call Chain = foc_platform_stm32g4_pwm_disable_outputs &rArr; HAL_TIMEx_PWMN_Stop &rArr; TIM_CCxNChannelCmd
 </UL>
-<BR>[Calls]<UL><LI><a href="#[19c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_period_counts
-<LI><a href="#[116]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIM_PWM_Stop
+<BR>[Calls]<UL><LI><a href="#[116]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIM_PWM_Stop
 <LI><a href="#[f6]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIMEx_PWMN_Stop
+<LI><a href="#[1ac]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_period_counts
 </UL>
-<BR>[Called By]<UL><LI><a href="#[1a3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
+<BR>[Called By]<UL><LI><a href="#[1b3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_stop_peripherals
 <LI><a href="#[5d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_write
 </UL>
 <BR>[Address Reference Count : 1]<UL><LI> foc_platform_stm32g4.o(i.foc_platform_stm32g4_init_port)
@@ -2908,14 +3070,14 @@ Local Symbols
 <P><STRONG><a name="[5b]"></a>foc_platform_stm32g4_pwm_enable_outputs</STRONG> (Thumb, 108 bytes, Stack size 16 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_pwm_enable_outputs))
 <BR><BR>[Stack]<UL><LI>Max Depth = 44<LI>Call Chain = foc_platform_stm32g4_pwm_enable_outputs &rArr; HAL_TIM_PWM_Start &rArr; TIM_CCxChannelCmd
 </UL>
-<BR>[Calls]<UL><LI><a href="#[19c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_period_counts
-<LI><a href="#[115]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIM_PWM_Start
+<BR>[Calls]<UL><LI><a href="#[115]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIM_PWM_Start
 <LI><a href="#[f4]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIMEx_PWMN_Start
+<LI><a href="#[1ac]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_period_counts
 </UL>
 <BR>[Address Reference Count : 1]<UL><LI> foc_platform_stm32g4.o(i.foc_platform_stm32g4_init_port)
 </UL>
-<P><STRONG><a name="[19c]"></a>foc_platform_stm32g4_pwm_period_counts</STRONG> (Thumb, 8 bytes, Stack size 0 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_pwm_period_counts))
-<BR><BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<P><STRONG><a name="[1ac]"></a>foc_platform_stm32g4_pwm_period_counts</STRONG> (Thumb, 8 bytes, Stack size 0 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_pwm_period_counts))
+<BR><BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 <LI><a href="#[5d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_write
 <LI><a href="#[5b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_enable_outputs
 <LI><a href="#[5c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_disable_outputs
@@ -2924,24 +3086,24 @@ Local Symbols
 <P><STRONG><a name="[5d]"></a>foc_platform_stm32g4_pwm_write</STRONG> (Thumb, 202 bytes, Stack size 24 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_pwm_write))
 <BR><BR>[Stack]<UL><LI>Max Depth = 68<LI>Call Chain = foc_platform_stm32g4_pwm_write &rArr; foc_platform_stm32g4_pwm_disable_outputs &rArr; HAL_TIMEx_PWMN_Stop &rArr; TIM_CCxNChannelCmd
 </UL>
-<BR>[Calls]<UL><LI><a href="#[19c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_period_counts
+<BR>[Calls]<UL><LI><a href="#[1ac]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_period_counts
 <LI><a href="#[5c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_disable_outputs
 <LI><a href="#[163]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_math_clampf
 <LI><a href="#[15a]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;common_math_isfinite
 </UL>
 <BR>[Address Reference Count : 1]<UL><LI> foc_platform_stm32g4.o(i.foc_platform_stm32g4_init_port)
 </UL>
-<P><STRONG><a name="[199]"></a>foc_platform_stm32g4_read_hall_state</STRONG> (Thumb, 48 bytes, Stack size 8 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_read_hall_state))
+<P><STRONG><a name="[1a9]"></a>foc_platform_stm32g4_read_hall_state</STRONG> (Thumb, 48 bytes, Stack size 8 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_read_hall_state))
 <BR><BR>[Stack]<UL><LI>Max Depth = 8<LI>Call Chain = foc_platform_stm32g4_read_hall_state
 </UL>
-<BR>[Calls]<UL><LI><a href="#[19d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_GPIO_ReadPin
+<BR>[Calls]<UL><LI><a href="#[1ad]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_GPIO_ReadPin
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 <LI><a href="#[ff]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_on_hall_capture
 </UL>
 
-<P><STRONG><a name="[196]"></a>foc_platform_stm32g4_seconds_to_cycles</STRONG> (Thumb, 46 bytes, Stack size 0 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_seconds_to_cycles))
-<BR><BR>[Called By]<UL><LI><a href="#[195]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_control_timing_init
+<P><STRONG><a name="[1a6]"></a>foc_platform_stm32g4_seconds_to_cycles</STRONG> (Thumb, 46 bytes, Stack size 0 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_seconds_to_cycles))
+<BR><BR>[Called By]<UL><LI><a href="#[1a5]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_control_timing_init
 </UL>
 
 <P><STRONG><a name="[62]"></a>foc_platform_stm32g4_set_status_led</STRONG> (Thumb, 30 bytes, Stack size 16 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_set_status_led))
@@ -2951,20 +3113,20 @@ Local Symbols
 </UL>
 <BR>[Address Reference Count : 1]<UL><LI> foc_platform_stm32g4.o(i.foc_platform_stm32g4_init_port)
 </UL>
-<P><STRONG><a name="[1a3]"></a>foc_platform_stm32g4_stop_peripherals</STRONG> (Thumb, 82 bytes, Stack size 8 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_stop_peripherals))
+<P><STRONG><a name="[1b3]"></a>foc_platform_stm32g4_stop_peripherals</STRONG> (Thumb, 82 bytes, Stack size 8 bytes, foc_platform_stm32g4.o(i.foc_platform_stm32g4_stop_peripherals))
 <BR><BR>[Stack]<UL><LI>Max Depth = 64<LI>Call Chain = foc_platform_stm32g4_stop_peripherals &rArr; HAL_ADCEx_InjectedStop_IT &rArr; ADC_ConversionStop
 </UL>
-<BR>[Calls]<UL><LI><a href="#[5c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_disable_outputs
-<LI><a href="#[116]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIM_PWM_Stop
-<LI><a href="#[1a4]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIM_Base_Stop
+<BR>[Calls]<UL><LI><a href="#[116]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIM_PWM_Stop
+<LI><a href="#[1b4]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIM_Base_Stop
 <LI><a href="#[f3]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_TIMEx_HallSensor_Stop_IT
-<LI><a href="#[1a6]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_OPAMP_Stop
+<LI><a href="#[1b6]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_OPAMP_Stop
 <LI><a href="#[c6]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_DAC_Stop
-<LI><a href="#[1a5]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_COMP_Stop
+<LI><a href="#[1b5]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_COMP_Stop
 <LI><a href="#[9f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADCEx_InjectedStop_IT
 <LI><a href="#[9e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADCEx_InjectedStop
+<LI><a href="#[5c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_pwm_disable_outputs
 </UL>
-<BR>[Called By]<UL><LI><a href="#[19e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
+<BR>[Called By]<UL><LI><a href="#[1ae]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;foc_platform_stm32g4_start
 </UL>
 
 <P><STRONG><a name="[84]"></a>LL_ADC_Enable</STRONG> (Thumb, 12 bytes, Stack size 0 bytes, stm32g4xx_hal_adc.o(i.LL_ADC_Enable))
@@ -2972,9 +3134,9 @@ Local Symbols
 </UL>
 
 <P><STRONG><a name="[a7]"></a>LL_ADC_GetMultimode</STRONG> (Thumb, 10 bytes, Stack size 0 bytes, stm32g4xx_hal_adc.o(i.LL_ADC_GetMultimode))
-<BR><BR>[Called By]<UL><LI><a href="#[7b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_IRQHandler
-<LI><a href="#[b8]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_Start
+<BR><BR>[Called By]<UL><LI><a href="#[b8]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_Start
 <LI><a href="#[b7]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_PollForConversion
+<LI><a href="#[7b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_IRQHandler
 </UL>
 
 <P><STRONG><a name="[a4]"></a>LL_ADC_GetOffsetChannel</STRONG> (Thumb, 18 bytes, Stack size 0 bytes, stm32g4xx_hal_adc.o(i.LL_ADC_GetOffsetChannel))
@@ -2984,8 +3146,8 @@ Local Symbols
 <P><STRONG><a name="[7e]"></a>LL_ADC_INJ_IsConversionOngoing</STRONG> (Thumb, 10 bytes, Stack size 0 bytes, stm32g4xx_hal_adc.o(i.LL_ADC_INJ_IsConversionOngoing))
 <BR><BR>[Called By]<UL><LI><a href="#[b0]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_Init
 <LI><a href="#[a1]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_ConfigChannel
-<LI><a href="#[7b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_IRQHandler
 <LI><a href="#[7c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;ADC_ConversionStop
+<LI><a href="#[7b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_IRQHandler
 </UL>
 
 <P><STRONG><a name="[7f]"></a>LL_ADC_IsDisableOngoing</STRONG> (Thumb, 10 bytes, Stack size 0 bytes, stm32g4xx_hal_adc.o(i.LL_ADC_IsDisableOngoing))
@@ -3007,14 +3169,14 @@ Local Symbols
 <P><STRONG><a name="[7d]"></a>LL_ADC_REG_IsConversionOngoing</STRONG> (Thumb, 10 bytes, Stack size 0 bytes, stm32g4xx_hal_adc.o(i.LL_ADC_REG_IsConversionOngoing))
 <BR><BR>[Called By]<UL><LI><a href="#[b0]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_Init
 <LI><a href="#[a1]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_ConfigChannel
-<LI><a href="#[7b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_IRQHandler
 <LI><a href="#[7c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;ADC_ConversionStop
 <LI><a href="#[b8]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_Start
+<LI><a href="#[7b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_IRQHandler
 </UL>
 
 <P><STRONG><a name="[a9]"></a>LL_ADC_REG_IsTriggerSourceSWStart</STRONG> (Thumb, 18 bytes, Stack size 0 bytes, stm32g4xx_hal_adc.o(i.LL_ADC_REG_IsTriggerSourceSWStart))
-<BR><BR>[Called By]<UL><LI><a href="#[7b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_IRQHandler
-<LI><a href="#[b7]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_PollForConversion
+<BR><BR>[Called By]<UL><LI><a href="#[b7]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_PollForConversion
+<LI><a href="#[7b]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;HAL_ADC_IRQHandler
 </UL>
 
 <P><STRONG><a name="[b9]"></a>LL_ADC_REG_StartConversion</STRONG> (Thumb, 12 bytes, Stack size 0 bytes, stm32g4xx_hal_adc.o(i.LL_ADC_REG_StartConversion))

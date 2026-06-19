@@ -15,8 +15,10 @@ extern "C" {
 #include "foc_angle.h"
 #include "foc_control.h"
 #include "foc_current_sense.h"
+#include "foc_identification.h"
 #include "foc_observer.h"
 #include "foc_port.h"
+#include "foc_types.h"
 
 typedef enum
 {
@@ -28,28 +30,28 @@ typedef enum
 
 typedef struct
 {
-    float BusVoltageV;                    /**< DC bus voltage used by this frame [V]. */
+    float BusVoltageV;
 
-    foc_abc_t CurrentABCA;                /**< Phase current [A]. */
-    foc_alpha_beta_t CurrentAlphaBetaA;   /**< Alpha-beta current [A]. */
+    foc_abc_t CurrentABCA;
+    foc_alpha_beta_t CurrentAlphaBetaA;
     foc_control_angle_t ControlElectricalAngle;
     foc_control_angle_t HallElectricalAngle;
     foc_control_angle_t ObserverElectricalAngle;
 
-    foc_dq_t CurrentDQMeasA;              /**< Measured dq current [A]. */
-    foc_dq_t CurrentDQRefA;               /**< dq current reference [A]. */
+    foc_dq_t CurrentDQMeasA;
+    foc_dq_t CurrentDQRefA;
 
-    float VdDecouple;                     /**< d-axis feed-forward voltage [V]. */
-    float VqDecouple;                     /**< q-axis feed-forward voltage [V]. */
+    float VdDecouple;
+    float VqDecouple;
 
-    foc_dq_t VoltageDQOutV;               /**< dq voltage command [V]. */
-    foc_alpha_beta_t VoltageABOutV;       /**< alpha-beta voltage command [V]. */
+    foc_dq_t VoltageDQOutV;
+    foc_alpha_beta_t VoltageABOutV;
 
-    float TauCmd_Nm;                      /**< Commanded torque for MIT mode [N*m]. */
-    float SpeedMeas_rad_s;                /**< Mechanical speed used by MIT mode [rad/s]. */
-    float PositionMeas_rad;               /**< Mechanical position used by MIT mode [rad]. */
+    float TauCmd_Nm;
+    float SpeedMeas_rad_s;
+    float PositionMeas_rad;
 
-    foc_phase_duty_t Duty;                /**< PWM duty command. */
+    foc_phase_duty_t Duty;
 } foc_current_loop_frame_t;
 
 typedef struct
@@ -67,14 +69,13 @@ typedef struct
 
 typedef struct
 {
-    foc_mit_mode_t Mode;              /**< 当前 MIT 模式。 */
-    float TauRef_Nm;          /**< Feed-forward torque command [N*m]. */
-    float SpeedRef_rad_s;     /**< Mechanical speed command [rad/s]. */
-    float PositionRef_rad;    /**< Mechanical position command [rad]. */
-    float Kp_Nm_per_rad;      /**< Position stiffness [N*m/rad]. */
-    float Kd_Nm_per_rad_s;    /**< Velocity damping [N*m/(rad/s)]. */
+    foc_mit_mode_t Mode;
+    float TauRef_Nm;
+    float SpeedRef_rad_s;
+    float PositionRef_rad;
+    float Kp_Nm_per_rad;
+    float Kd_Nm_per_rad_s;
 } foc_motor_mit_controller_t;
-
 
 typedef struct
 {
@@ -88,6 +89,9 @@ typedef struct
     foc_limits_t limits;
 
     foc_motor_mit_controller_t MitController;
+    foc_rotor_alignment_t RotorAlignment;
+    foc_phase_resistance_measurement_t PhaseResistance;
+    foc_identification_t Identification;
     foc_current_controller_t current_ctrl;
     foc_current_loop_frame_t CurrentLoopFrame;
     foc_angle_state_t AngleState;

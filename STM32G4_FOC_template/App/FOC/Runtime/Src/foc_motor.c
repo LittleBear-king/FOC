@@ -147,6 +147,9 @@ void foc_motor_init(foc_motor_t *pMotor, const foc_port_t *pPort)
 
     pMotor->MotorParams = config.motor;
     pMotor->limits = config.limits;
+    foc_rotor_alignment_init(&pMotor->RotorAlignment);
+    foc_phase_resistance_measurement_init(&pMotor->PhaseResistance);
+    foc_identification_init(&pMotor->Identification, sample_period_s);
     pMotor->AngleState.FeedbackSource = config.feedback_source;
     pMotor->AngleState.OpenLoopAngle.valid = true;
     pMotor->AngleState.OpenLoopAngle.source = FOC_PHASE_SOURCE_OPEN_LOOP;
@@ -255,6 +258,12 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
 {
     foc_current_loop_frame_t *Frame = 0;
     bool ObserverControlReady = false;
+    bool RotorAlignActive = false;
+    bool PhaseResistanceActive = false;
+    foc_rotor_alignment_step_input_t RotorAlignInput;
+    foc_rotor_alignment_step_output_t RotorAlignOutput;
+    foc_phase_resistance_step_input_t PhaseResistanceInput;
+    foc_phase_resistance_step_output_t PhaseResistanceOutput;
     float PiVoltageLimitV = 0.0f;
 
     if ((pMotor == 0) || (pSample == 0))
@@ -382,10 +391,40 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
         FOC_ONE_BY_SQRT3_F *
         (Frame->CurrentABCA.a + (2.0f * Frame->CurrentABCA.b));
 
-    foc_motor_step_open_loop_angle(&pMotor->AngleState.OpenLoopAngle,
-                                   pMotor->current_ctrl.sample_period_s);
+    RotorAlignActive = pMotor->RotorAlignment.Enable;
+    PhaseResistanceActive = pMotor->PhaseResistance.Enable;
+    if (PhaseResistanceActive)
+    {
+        foc_rotor_alignment_reset_run(&pMotor->RotorAlignment);
+        pMotor->AngleState.OpenLoopAngle.valid = true;
+        pMotor->AngleState.OpenLoopAngle.source = FOC_PHASE_SOURCE_OPEN_LOOP;
+        pMotor->AngleState.OpenLoopAngle.electrical_angle_rad =
+            foc_math_wrap_0_2pi(pMotor->PhaseResistance.AngleRad);
+        pMotor->AngleState.OpenLoopAngle.electrical_speed_rad_s = 0.0f;
+    }
+    else if (RotorAlignActive)
+    {
+        RotorAlignInput.sample_period_s = pMotor->current_ctrl.sample_period_s;
+        RotorAlignInput.current_limit_a =
+            common_math_maxf(pMotor->limits.max_iq_current_a, 0.0f);
+        foc_rotor_alignment_step(&pMotor->RotorAlignment,
+                                 &RotorAlignInput,
+                                 &RotorAlignOutput);
 
-    (void)foc_motor_update_sensor_control_angle(&pMotor->port,
+        pMotor->AngleState.OpenLoopAngle.valid = true;
+        pMotor->AngleState.OpenLoopAngle.source = FOC_PHASE_SOURCE_OPEN_LOOP;
+        pMotor->AngleState.OpenLoopAngle.electrical_angle_rad =
+            RotorAlignOutput.electrical_angle_rad;
+        pMotor->AngleState.OpenLoopAngle.electrical_speed_rad_s = 0.0f;
+    }
+    else
+    {
+        foc_rotor_alignment_reset_run(&pMotor->RotorAlignment);
+        foc_motor_step_open_loop_angle(&pMotor->AngleState.OpenLoopAngle,
+                                       pMotor->current_ctrl.sample_period_s);
+    }
+
+    foc_motor_update_sensor_control_angle(&pMotor->port,
                                                 FOC_FEEDBACK_SOURCE_HALL,
                                                 &Frame->HallElectricalAngle);
 
@@ -399,7 +438,11 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
             &Frame->ObserverElectricalAngle);
     pMotor->AngleState.ObserverAngle = Frame->ObserverElectricalAngle;
 
-    if (pMotor->AngleState.FeedbackSource == FOC_FEEDBACK_SOURCE_OPEN_LOOP)
+    if (RotorAlignActive || PhaseResistanceActive)
+    {
+        pMotor->AngleState.ControlAngle = pMotor->AngleState.OpenLoopAngle;
+    }
+    else if (pMotor->AngleState.FeedbackSource == FOC_FEEDBACK_SOURCE_OPEN_LOOP)
     {
         pMotor->AngleState.ControlAngle = pMotor->AngleState.OpenLoopAngle;
     }
@@ -476,32 +519,46 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
                   Frame->ControlElectricalAngle.electrical_angle_rad,
                   &Frame->CurrentDQMeasA);
 
-    if ((pMotor->MotorParams.torque_constant_nm_per_a <= 0.0f) ||
-        (pMotor->MotorParams.pole_pairs <= 0.0f))
+    if (pMotor->MotorParams.pole_pairs > 0.0f)
+    {
+        Frame->SpeedMeas_rad_s =
+            Frame->ControlElectricalAngle.electrical_speed_rad_s /
+            pMotor->MotorParams.pole_pairs;
+        Frame->PositionMeas_rad =
+            Frame->ControlElectricalAngle.electrical_angle_rad /
+            pMotor->MotorParams.pole_pairs;
+    }
+
+    if ((!RotorAlignActive) &&
+        (!PhaseResistanceActive) &&
+        ((pMotor->MotorParams.torque_constant_nm_per_a <= 0.0f) ||
+         (pMotor->MotorParams.pole_pairs <= 0.0f)))
     {
         foc_motor_disable_power_stage(pMotor);
         return;
     }
 
-    Frame->SpeedMeas_rad_s =
-        Frame->ControlElectricalAngle.electrical_speed_rad_s /
-        pMotor->MotorParams.pole_pairs;
-    Frame->PositionMeas_rad =
-        Frame->ControlElectricalAngle.electrical_angle_rad /
-        pMotor->MotorParams.pole_pairs;
+    Frame->CurrentDQRefA.d = 0.0f;
+    Frame->CurrentDQRefA.q = 0.0f;
 
-    if (pMotor->MitController.Mode == FOC_MIT_MODE_TORQUE)
+    if ((!RotorAlignActive) &&
+        (!PhaseResistanceActive) &&
+        (pMotor->MitController.Mode == FOC_MIT_MODE_TORQUE))
     {
         Frame->TauCmd_Nm = pMotor->MitController.TauRef_Nm;
     }
-    else if (pMotor->MitController.Mode == FOC_MIT_MODE_SPEED)
+    else if ((!RotorAlignActive) &&
+             (!PhaseResistanceActive) &&
+             (pMotor->MitController.Mode == FOC_MIT_MODE_SPEED))
     {
         Frame->TauCmd_Nm =
             pMotor->MitController.TauRef_Nm +
             (pMotor->MitController.Kd_Nm_per_rad_s *
              (pMotor->MitController.SpeedRef_rad_s - Frame->SpeedMeas_rad_s));
     }
-    else if (pMotor->MitController.Mode == FOC_MIT_MODE_POSITION)
+    else if ((!RotorAlignActive) &&
+             (!PhaseResistanceActive) &&
+             (pMotor->MitController.Mode == FOC_MIT_MODE_POSITION))
     {
         Frame->TauCmd_Nm =
             pMotor->MitController.TauRef_Nm +
@@ -511,11 +568,14 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
              (pMotor->MitController.SpeedRef_rad_s - Frame->SpeedMeas_rad_s));
     }
 
-    Frame->CurrentDQRefA.d = 0.0f;
-    Frame->CurrentDQRefA.q =
-        foc_math_clampf(Frame->TauCmd_Nm / pMotor->MotorParams.torque_constant_nm_per_a,
-                        -pMotor->limits.max_iq_current_a,
-                        pMotor->limits.max_iq_current_a);
+    if ((!RotorAlignActive) && (!PhaseResistanceActive))
+    {
+        Frame->CurrentDQRefA.q =
+            foc_math_clampf(Frame->TauCmd_Nm /
+                            pMotor->MotorParams.torque_constant_nm_per_a,
+                            -pMotor->limits.max_iq_current_a,
+                            pMotor->limits.max_iq_current_a);
+    }
 
     Frame->VdDecouple =
         -Frame->ControlElectricalAngle.electrical_speed_rad_s *
@@ -528,8 +588,22 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
 
     Frame->VdDecouple = 0.0f;
     Frame->VqDecouple = 0.0f;
-    Frame->CurrentDQRefA.d = 0.0f;
-    Frame->CurrentDQRefA.q = CurrentDQRefA_q;
+
+    if (RotorAlignActive)
+    {
+        Frame->CurrentDQRefA.d = RotorAlignOutput.id_ref_a;
+        Frame->CurrentDQRefA.q = 0.0f;
+    }
+    else if (PhaseResistanceActive)
+    {
+        Frame->CurrentDQRefA.d = 0.0f;
+        Frame->CurrentDQRefA.q = 0.0f;
+    }
+    else
+    {
+        Frame->CurrentDQRefA.d = 0.0f;
+        Frame->CurrentDQRefA.q = CurrentDQRefA_q;
+    }
 
     PiVoltageLimitV =
         Frame->BusVoltageV *
@@ -549,16 +623,48 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
                          PiVoltageLimitV,
                          PiVoltageLimitV);
 
-    Frame->VoltageDQOutV.d =
-        common_pi_run(&pMotor->current_ctrl.DAxis,
-                      Frame->CurrentDQRefA.d - Frame->CurrentDQMeasA.d,
-                      pMotor->current_ctrl.sample_period_s) +
-        Frame->VdDecouple;
-    Frame->VoltageDQOutV.q =
-        common_pi_run(&pMotor->current_ctrl.QAxis,
-                      Frame->CurrentDQRefA.q - Frame->CurrentDQMeasA.q,
-                      pMotor->current_ctrl.sample_period_s) +
-        Frame->VqDecouple;
+    if (PhaseResistanceActive)
+    {
+        if (!pMotor->PhaseResistance.Active)
+        {
+            foc_current_controller_reset(&pMotor->current_ctrl);
+        }
+
+        PhaseResistanceInput.sample_period_s =
+            pMotor->current_ctrl.sample_period_s;
+        PhaseResistanceInput.voltage_limit_v = PiVoltageLimitV;
+        PhaseResistanceInput.id_meas_a = Frame->CurrentDQMeasA.d;
+        PhaseResistanceInput.iq_meas_a = Frame->CurrentDQMeasA.q;
+        foc_phase_resistance_measurement_step(&pMotor->PhaseResistance,
+                                              &pMotor->Identification,
+                                              &PhaseResistanceInput,
+                                              &PhaseResistanceOutput);
+
+        if (pMotor->PhaseResistance.Fault)
+        {
+            foc_motor_disable_power_stage(pMotor);
+            return;
+        }
+
+        Frame->VoltageDQOutV.d = PhaseResistanceOutput.vd_ref_v;
+        Frame->VoltageDQOutV.q = PhaseResistanceOutput.vq_ref_v;
+    }
+    else
+    {
+        pMotor->PhaseResistance.Active = false;
+        pMotor->PhaseResistance.VoltageRefV = 0.0f;
+
+        Frame->VoltageDQOutV.d =
+            common_pi_run(&pMotor->current_ctrl.DAxis,
+                          Frame->CurrentDQRefA.d - Frame->CurrentDQMeasA.d,
+                          pMotor->current_ctrl.sample_period_s) +
+            Frame->VdDecouple;
+        Frame->VoltageDQOutV.q =
+            common_pi_run(&pMotor->current_ctrl.QAxis,
+                          Frame->CurrentDQRefA.q - Frame->CurrentDQMeasA.q,
+                          pMotor->current_ctrl.sample_period_s) +
+            Frame->VqDecouple;
+    }
 
     // Frame->VoltageDQOutV.d = 0.0f;
     // Frame->VoltageDQOutV.q = test;   // 先 1V 或 2V

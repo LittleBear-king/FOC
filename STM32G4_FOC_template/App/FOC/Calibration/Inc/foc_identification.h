@@ -58,6 +58,71 @@ typedef struct
     bool valid;                  /**< Rs/Ld/Lq/磁链是否全部有效。 */
 } foc_identification_result_t;
 
+typedef struct
+{
+    volatile bool Enable;
+    volatile float AngleRad;
+    volatile float CurrentA;
+    volatile float RampTimeS;
+    volatile float ElapsedS;
+    volatile float CurrentRefA;
+} foc_rotor_alignment_t;
+
+typedef struct
+{
+    volatile bool Enable;
+    volatile bool Active;
+    volatile bool Done;
+    volatile bool Fault;
+    volatile float AngleRad;
+    volatile float VoltageV;
+    volatile float VoltageStartV;
+    volatile float RampTimeS;
+    volatile float SampleTimeS;
+    volatile float MaxCurrentA;
+    volatile float MinCurrentA;
+    volatile float ElapsedS;
+    volatile float PointElapsedS;
+    volatile float VoltageRefV;
+    volatile float CurrentAvgA;
+    volatile float VoltageOffsetV;
+    volatile uint32_t PointIndex;
+    volatile uint32_t SweepPointCount;
+    volatile uint32_t FitPointCount;
+    volatile float FitVoltageSumV;
+    volatile float FitCurrentSumA;
+    volatile float FitCurrentVoltageSumVA;
+    volatile float FitCurrentSquaredSumA2;
+} foc_phase_resistance_measurement_t;
+
+typedef struct
+{
+    float sample_period_s;
+    float current_limit_a;
+} foc_rotor_alignment_step_input_t;
+
+typedef struct
+{
+    float electrical_angle_rad;
+    float id_ref_a;
+} foc_rotor_alignment_step_output_t;
+
+typedef struct
+{
+    float sample_period_s;
+    float voltage_limit_v;
+    float id_meas_a;
+    float iq_meas_a;
+} foc_phase_resistance_step_input_t;
+
+typedef struct
+{
+    bool voltage_override;
+    float electrical_angle_rad;
+    float vd_ref_v;
+    float vq_ref_v;
+} foc_phase_resistance_step_output_t;
+
 /**
  * @brief 参数辨识累积对象。
  *
@@ -87,6 +152,28 @@ void foc_identification_init(foc_identification_t *id, float sample_period_s);
  * @brief 清空辨识状态和结果。
  */
 void foc_identification_reset(foc_identification_t *id);
+
+void foc_rotor_alignment_init(foc_rotor_alignment_t *alignment);
+
+void foc_rotor_alignment_reset_run(foc_rotor_alignment_t *alignment);
+
+void foc_rotor_alignment_step(
+    foc_rotor_alignment_t *alignment,
+    const foc_rotor_alignment_step_input_t *input,
+    foc_rotor_alignment_step_output_t *output);
+
+void foc_phase_resistance_measurement_init(
+    foc_phase_resistance_measurement_t *measurement);
+
+void foc_phase_resistance_measurement_reset_run(
+    foc_phase_resistance_measurement_t *measurement,
+    foc_identification_t *id);
+
+void foc_phase_resistance_measurement_step(
+    foc_phase_resistance_measurement_t *measurement,
+    foc_identification_t *id,
+    const foc_phase_resistance_step_input_t *input,
+    foc_phase_resistance_step_output_t *output);
 
 /**
  * @brief 累积直流注入阶段的电压和电流，估算相电阻。

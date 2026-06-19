@@ -1,5 +1,7 @@
 # STM32G4 FOC Template
 
+参数辨识调试说明见 [docs/PHASE_RESISTANCE_MEASUREMENT.md](docs/PHASE_RESISTANCE_MEASUREMENT.md)。
+
 本工程是基于 STM32G431 的 FOC 电机控制模板，当前已按“算法层、运行编排层、平台适配层、CubeMX 外设层”拆分，目标是作为工业级固件的可验证基础工程。
 
 ## 快速入口
