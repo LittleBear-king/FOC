@@ -19,6 +19,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "cmsis_os.h"
 #include "adc.h"
 #include "comp.h"
 #include "dac.h"
@@ -78,6 +79,7 @@ volatile float g_jscope_duty_c;
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
+void MX_FREERTOS_Init(void);
 /* USER CODE BEGIN PFP */
 void FDCAN_Config(void);
 /* USER CODE END PFP */
@@ -129,7 +131,7 @@ int main(void)
   MX_DAC3_Init();
   MX_FDCAN1_Init();
   MX_TIM4_Init();
-/* USER CODE BEGIN 2 */
+  /* USER CODE BEGIN 2 */
   foc_platform_stm32g4_init_port(&g_foc_port);
   foc_motor_init(&g_foc_motor, &g_foc_port);
   if (!foc_platform_stm32g4_start())
@@ -158,6 +160,13 @@ int main(void)
 
   /* USER CODE END 2 */
 
+  /* Init scheduler */
+  osKernelInitialize();  /* Call init function for freertos objects (in freertos.c) */
+  MX_FREERTOS_Init();
+  /* Start scheduler */
+  osKernelStart();
+
+  /* We should never get here as control is now taken by the scheduler */
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
@@ -361,6 +370,27 @@ void FDCAN_Config(void)
   HAL_FDCAN_Start(&hfdcan1);
 }
 /* USER CODE END 4 */
+
+/**
+  * @brief  Period elapsed callback in non blocking mode
+  * @note   This function is called  when TIM17 interrupt took place, inside
+  * HAL_TIM_IRQHandler(). It makes a direct call to HAL_IncTick() to increment
+  * a global variable "uwTick" used as application time base.
+  * @param  htim : TIM handle
+  * @retval None
+  */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  /* USER CODE BEGIN Callback 0 */
+
+  /* USER CODE END Callback 0 */
+  if (htim->Instance == TIM17) {
+    HAL_IncTick();
+  }
+  /* USER CODE BEGIN Callback 1 */
+
+  /* USER CODE END Callback 1 */
+}
 
 /**
   * @brief  This function is executed in case of error occurrence.

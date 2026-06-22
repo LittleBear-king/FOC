@@ -85,14 +85,14 @@ static bool foc_motor_update_sensor_control_angle(
         return false;
     }
 
-    pSensorAngle->valid = true;
+    pSensorAngle->valid  = true;
     pSensorAngle->source = foc_motor_sensor_phase_source(feedback_source);
-    pSensorAngle->electrical_angle_rad = feedback.electrical_angle_rad;
+    pSensorAngle->electrical_angle_rad   = feedback.electrical_angle_rad;
     pSensorAngle->electrical_speed_rad_s = feedback.electrical_speed_rad_s;
-    pSensorAngle->sensor_state = feedback.sensor_state;
+    pSensorAngle->sensor_state  = feedback.sensor_state;
     pSensorAngle->sensor_sector = feedback.sensor_sector;
-    pSensorAngle->transition_direction = feedback.transition_direction;
-    pSensorAngle->valid_transition_count = feedback.valid_transition_count;
+    pSensorAngle->transition_direction     = feedback.transition_direction;
+    pSensorAngle->valid_transition_count   = feedback.valid_transition_count;
     pSensorAngle->invalid_transition_count = feedback.invalid_transition_count;
     pSensorAngle->transition_valid = feedback.transition_valid;
     return true;
@@ -839,7 +839,6 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
 
     // 更新最后的电压值供下次观测器使用
     pMotor->LastVoltageABV = Frame->VoltageABOutV;
-
     pMotor->TelemetrySnapshot.BusVoltageV = Frame->BusVoltageV;
 
     pMotor->TelemetrySnapshot.CurrentABCA.a = Frame->CurrentABCA.a;
