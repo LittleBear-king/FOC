@@ -30,6 +30,21 @@ typedef enum
 
 typedef struct
 {
+    float CarrierSin;
+    float CarrierCos;
+    float InjectionVoltageV;
+    float IqLpfA;
+    float IqHfA;
+    float DemodRawA;
+    float DemodLpfA;
+    float DemodCosRawA;
+    float DemodCosLpfA;
+    float DemodAmpA;
+    float DemodPhaseRad;
+} foc_hfi_debug_t;
+
+typedef struct
+{
     float BusVoltageV;
 
     foc_abc_t CurrentABCA;
@@ -46,6 +61,8 @@ typedef struct
 
     foc_dq_t VoltageDQOutV;
     foc_alpha_beta_t VoltageABOutV;
+    foc_alpha_beta_t ObserverInjectionABV;
+    foc_hfi_debug_t HfiDebug;
 
     float TauCmd_Nm;
     float SpeedMeas_rad_s;
@@ -91,12 +108,14 @@ typedef struct
     foc_motor_mit_controller_t MitController;
     foc_rotor_alignment_t RotorAlignment;
     foc_phase_resistance_measurement_t PhaseResistance;
+    foc_phase_inductance_measurement_t PhaseInductance;
     foc_identification_t Identification;
     foc_current_controller_t current_ctrl;
     foc_current_loop_frame_t CurrentLoopFrame;
     foc_angle_state_t AngleState;
     foc_observer_t Observer;
     foc_alpha_beta_t LastVoltageABV;
+    foc_hfi_debug_t HfiDebug;
     foc_current_loop_frame_t TelemetrySnapshot;
 } foc_motor_t;
 

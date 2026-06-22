@@ -528,6 +528,478 @@ void foc_phase_resistance_measurement_step(
     }
 }
 
+void foc_phase_inductance_measurement_init(
+    foc_phase_inductance_measurement_t *measurement)
+{
+    if (measurement == 0)
+    {
+        return;
+    }
+
+    memset(measurement, 0, sizeof(*measurement));
+    measurement->DAxis = true;
+    measurement->VoltageV = 0.5f;
+    measurement->VoltageStartV = 0.0f;
+    measurement->MaxCurrentA = 1.0f;
+    measurement->MinCurrentDeltaA = 0.05f;
+    measurement->SweepPointCount = 5U;
+    measurement->SamplesPerPoint = 128U;
+    measurement->DiscardSamples = 1U;
+    measurement->PulseSign = 1;
+}
+
+static void foc_identification_clear_inductance_result(
+    foc_identification_t *id,
+    bool d_axis)
+{
+    if (d_axis)
+    {
+        id->result.ld_h = 0.0f;
+        id->result.valid_mask &= ~FOC_ID_RESULT_LD;
+    }
+    else
+    {
+        id->result.lq_h = 0.0f;
+        id->result.valid_mask &= ~FOC_ID_RESULT_LQ;
+    }
+
+    id->result.valid = false;
+}
+
+static uint32_t foc_phase_inductance_sweep_point_count(
+    const foc_phase_inductance_measurement_t *measurement)
+{
+    uint32_t count = measurement->SweepPointCount;
+
+    if (count < 2U)
+    {
+        count = 5U;
+    }
+    else if (count > 16U)
+    {
+        count = 16U;
+    }
+
+    return count;
+}
+
+static uint32_t foc_phase_inductance_samples_per_point(
+    const foc_phase_inductance_measurement_t *measurement)
+{
+    uint32_t count = measurement->SamplesPerPoint;
+
+    if (count == 0U)
+    {
+        count = 16U;
+    }
+    else if (count > 512U)
+    {
+        count = 512U;
+    }
+
+    return count;
+}
+
+static float foc_phase_inductance_sweep_end_voltage(
+    const foc_phase_inductance_measurement_t *measurement,
+    float voltage_limit_v)
+{
+    float voltage_v = measurement->VoltageV;
+
+    if (!common_math_isfinite(voltage_v))
+    {
+        voltage_v = 0.0f;
+    }
+
+    return common_math_clampf(common_math_absf(voltage_v),
+                              0.0f,
+                              voltage_limit_v);
+}
+
+static float foc_phase_inductance_sweep_start_voltage(
+    const foc_phase_inductance_measurement_t *measurement,
+    float voltage_end_v)
+{
+    float voltage_start_v = measurement->VoltageStartV;
+
+    if ((!common_math_isfinite(voltage_start_v)) ||
+        (voltage_start_v <= 0.0f) ||
+        (voltage_start_v >= voltage_end_v))
+    {
+        voltage_start_v = 0.5f * voltage_end_v;
+    }
+
+    return common_math_clampf(voltage_start_v, 0.0f, voltage_end_v);
+}
+
+static float foc_phase_inductance_point_voltage(
+    const foc_phase_inductance_measurement_t *measurement,
+    float voltage_limit_v,
+    uint32_t point_index)
+{
+    uint32_t point_count =
+        foc_phase_inductance_sweep_point_count(measurement);
+    float voltage_end_v =
+        foc_phase_inductance_sweep_end_voltage(measurement, voltage_limit_v);
+    float voltage_start_v =
+        foc_phase_inductance_sweep_start_voltage(measurement, voltage_end_v);
+    float ratio = 0.0f;
+
+    if (point_count <= 1U)
+    {
+        return voltage_end_v;
+    }
+
+    if (point_index >= point_count)
+    {
+        point_index = point_count - 1U;
+    }
+
+    ratio = (float)point_index / (float)(point_count - 1U);
+    return voltage_start_v + ((voltage_end_v - voltage_start_v) * ratio);
+}
+
+static void foc_phase_inductance_reset_point_accumulators(
+    foc_phase_inductance_measurement_t *measurement)
+{
+    measurement->PointSampleCount = 0U;
+    measurement->PointValidSampleCount = 0U;
+    measurement->PointDiscardCount = 0U;
+    measurement->PointVoltageSumV = 0.0f;
+    measurement->PointSlopeSumAperS = 0.0f;
+}
+
+static void foc_phase_inductance_add_fit_point(
+    foc_phase_inductance_measurement_t *measurement,
+    float voltage_avg_v,
+    float slope_avg_a_per_s)
+{
+    measurement->FitPointCount++;
+    measurement->FitVoltageSumV += voltage_avg_v;
+    measurement->FitSlopeSumAperS += slope_avg_a_per_s;
+    measurement->FitSlopeVoltageSumVAperS +=
+        voltage_avg_v * slope_avg_a_per_s;
+    measurement->FitSlopeSquaredSumA2perS2 +=
+        slope_avg_a_per_s * slope_avg_a_per_s;
+}
+
+static bool foc_phase_inductance_finish_fit(
+    foc_phase_inductance_measurement_t *measurement,
+    foc_identification_t *id)
+{
+    float point_count = (float)measurement->FitPointCount;
+    float denominator = 0.0f;
+    float inductance_h = 0.0f;
+    float voltage_offset_v = 0.0f;
+
+    if (measurement->FitPointCount < 2U)
+    {
+        foc_identification_clear_inductance_result(id, measurement->DAxis);
+        return false;
+    }
+
+    denominator =
+        (point_count * measurement->FitSlopeSquaredSumA2perS2) -
+        (measurement->FitSlopeSumAperS * measurement->FitSlopeSumAperS);
+    if (common_math_absf(denominator) <= 1.0e-9f)
+    {
+        foc_identification_clear_inductance_result(id, measurement->DAxis);
+        return false;
+    }
+
+    inductance_h =
+        ((point_count * measurement->FitSlopeVoltageSumVAperS) -
+         (measurement->FitSlopeSumAperS * measurement->FitVoltageSumV)) /
+        denominator;
+    voltage_offset_v =
+        (measurement->FitVoltageSumV -
+         (inductance_h * measurement->FitSlopeSumAperS)) /
+        point_count;
+    measurement->VoltageOffsetV = voltage_offset_v;
+
+    if ((!common_math_isfinite(inductance_h)) ||
+        (inductance_h <= 1.0e-9f))
+    {
+        foc_identification_clear_inductance_result(id, measurement->DAxis);
+        return false;
+    }
+
+    if ((!common_math_isfinite(voltage_offset_v)) ||
+        (voltage_offset_v < -1.0e-6f))
+    {
+        foc_identification_clear_inductance_result(id, measurement->DAxis);
+        return false;
+    }
+
+    measurement->InductanceH = inductance_h;
+    if (measurement->DAxis)
+    {
+        id->result.ld_h = inductance_h;
+        id->result.valid_mask |= FOC_ID_RESULT_LD;
+    }
+    else
+    {
+        id->result.lq_h = inductance_h;
+        id->result.valid_mask |= FOC_ID_RESULT_LQ;
+    }
+
+    foc_identification_update_valid(id);
+    return true;
+}
+
+void foc_phase_inductance_measurement_reset_run(
+    foc_phase_inductance_measurement_t *measurement,
+    foc_identification_t *id)
+{
+    if (measurement == 0)
+    {
+        return;
+    }
+
+    measurement->Active = true;
+    measurement->Done = false;
+    measurement->Fault = false;
+    measurement->HasLastCurrent = false;
+    measurement->ElapsedS = 0.0f;
+    measurement->VoltageRefV = 0.0f;
+    measurement->CurrentNowA = 0.0f;
+    measurement->LastCurrentA = 0.0f;
+    measurement->CurrentDeltaA = 0.0f;
+    measurement->CurrentSlopeAperS = 0.0f;
+    measurement->CurrentSlopeAvgAperS = 0.0f;
+    measurement->InductanceH = 0.0f;
+    measurement->VoltageOffsetV = 0.0f;
+    measurement->PointIndex = 0U;
+    measurement->FitPointCount = 0U;
+    measurement->PulseSign = 1;
+    measurement->FitVoltageSumV = 0.0f;
+    measurement->FitSlopeSumAperS = 0.0f;
+    measurement->FitSlopeVoltageSumVAperS = 0.0f;
+    measurement->FitSlopeSquaredSumA2perS2 = 0.0f;
+    foc_phase_inductance_reset_point_accumulators(measurement);
+
+    if (id != 0)
+    {
+        id->state = FOC_ID_STATE_INDUCTANCE;
+        id->state_time_s = 0.0f;
+        foc_identification_clear_inductance_result(id, measurement->DAxis);
+    }
+}
+
+void foc_phase_inductance_measurement_step(
+    foc_phase_inductance_measurement_t *measurement,
+    foc_identification_t *id,
+    const foc_phase_inductance_step_input_t *input,
+    foc_phase_inductance_step_output_t *output)
+{
+    float sample_period_s = 0.0f;
+    float voltage_limit_v = 0.0f;
+    float voltage_end_v = 0.0f;
+    float voltage_target_v = 0.0f;
+    float previous_voltage_v = 0.0f;
+    float current_axis_a = 0.0f;
+    float voltage_avg_v = 0.0f;
+    float slope_avg_a_per_s = 0.0f;
+    float slope_demod_a_per_s = 0.0f;
+    float max_current_a = 0.0f;
+    float min_delta_a = 0.0f;
+    uint32_t point_count = 0U;
+    uint32_t samples_per_point = 0U;
+    bool advance_pulse = false;
+
+    if (output != 0)
+    {
+        memset(output, 0, sizeof(*output));
+    }
+
+    if ((measurement == 0) || (id == 0) || (input == 0) || (output == 0))
+    {
+        return;
+    }
+
+    if (!measurement->Enable)
+    {
+        measurement->Active = false;
+        measurement->VoltageRefV = 0.0f;
+        measurement->HasLastCurrent = false;
+        return;
+    }
+
+    if (!measurement->Active)
+    {
+        foc_phase_inductance_measurement_reset_run(measurement, id);
+    }
+
+    output->voltage_override = true;
+    output->electrical_angle_rad =
+        common_math_wrap_0_2pi(measurement->AngleRad);
+
+    if (measurement->Done || measurement->Fault)
+    {
+        measurement->VoltageRefV = 0.0f;
+        return;
+    }
+
+    sample_period_s = input->sample_period_s;
+    voltage_limit_v = input->voltage_limit_v;
+    current_axis_a = measurement->DAxis ? input->id_meas_a : input->iq_meas_a;
+    if ((!common_math_isfinite(sample_period_s)) ||
+        (sample_period_s <= 0.0f) ||
+        (!common_math_isfinite(voltage_limit_v)) ||
+        (voltage_limit_v <= 0.0f) ||
+        (!common_math_isfinite(input->id_meas_a)) ||
+        (!common_math_isfinite(input->iq_meas_a)))
+    {
+        measurement->Fault = true;
+        measurement->Done = true;
+        measurement->VoltageRefV = 0.0f;
+        foc_identification_clear_inductance_result(id, measurement->DAxis);
+        return;
+    }
+
+    voltage_end_v =
+        foc_phase_inductance_sweep_end_voltage(measurement, voltage_limit_v);
+    if (voltage_end_v <= 0.0f)
+    {
+        measurement->Fault = true;
+        measurement->Done = true;
+        measurement->VoltageRefV = 0.0f;
+        foc_identification_clear_inductance_result(id, measurement->DAxis);
+        return;
+    }
+
+    max_current_a = measurement->MaxCurrentA;
+    if ((!common_math_isfinite(max_current_a)) || (max_current_a <= 0.0f))
+    {
+        max_current_a = 1.0f;
+    }
+
+    if ((common_math_absf(input->id_meas_a) > max_current_a) ||
+        (common_math_absf(input->iq_meas_a) > max_current_a))
+    {
+        measurement->Fault = true;
+        measurement->Done = true;
+        measurement->VoltageRefV = 0.0f;
+        foc_identification_clear_inductance_result(id, measurement->DAxis);
+        return;
+    }
+
+    min_delta_a = measurement->MinCurrentDeltaA;
+    if ((!common_math_isfinite(min_delta_a)) || (min_delta_a < 0.0f))
+    {
+        min_delta_a = 0.0f;
+    }
+
+    point_count = foc_phase_inductance_sweep_point_count(measurement);
+    samples_per_point = foc_phase_inductance_samples_per_point(measurement);
+    previous_voltage_v = measurement->VoltageRefV;
+    measurement->CurrentNowA = current_axis_a;
+    measurement->ElapsedS += sample_period_s;
+    id->state_time_s = measurement->ElapsedS;
+
+    if (measurement->HasLastCurrent &&
+        (common_math_absf(previous_voltage_v) > 0.0f))
+    {
+        measurement->CurrentDeltaA =
+            current_axis_a - measurement->LastCurrentA;
+        measurement->CurrentSlopeAperS =
+            measurement->CurrentDeltaA / sample_period_s;
+
+        if (measurement->PointDiscardCount < measurement->DiscardSamples)
+        {
+            measurement->PointDiscardCount++;
+        }
+        else
+        {
+            advance_pulse = true;
+            measurement->PointSampleCount++;
+            if (common_math_absf(measurement->CurrentDeltaA) >= min_delta_a)
+            {
+                slope_demod_a_per_s =
+                    (previous_voltage_v >= 0.0f ? 1.0f : -1.0f) *
+                    measurement->CurrentSlopeAperS;
+                measurement->PointValidSampleCount++;
+                measurement->PointVoltageSumV +=
+                    common_math_absf(previous_voltage_v);
+                measurement->PointSlopeSumAperS += slope_demod_a_per_s;
+            }
+
+            if (measurement->PointSampleCount >= samples_per_point)
+            {
+                if (measurement->PointValidSampleCount > 0U)
+                {
+                    voltage_avg_v =
+                        measurement->PointVoltageSumV /
+                        (float)measurement->PointValidSampleCount;
+                    slope_avg_a_per_s =
+                        common_math_absf(measurement->PointSlopeSumAperS /
+                                         (float)measurement->PointValidSampleCount);
+                    measurement->CurrentSlopeAvgAperS = slope_avg_a_per_s;
+
+                    if (slope_avg_a_per_s > 0.0f)
+                    {
+                        foc_phase_inductance_add_fit_point(
+                            measurement,
+                            voltage_avg_v,
+                            slope_avg_a_per_s);
+                    }
+                }
+
+                measurement->PointIndex++;
+                foc_phase_inductance_reset_point_accumulators(measurement);
+                measurement->PulseSign = 1;
+                if (measurement->PointIndex >= point_count)
+                {
+                    if (!foc_phase_inductance_finish_fit(measurement, id))
+                    {
+                        measurement->Fault = true;
+                    }
+
+                    measurement->Done = true;
+                    measurement->VoltageRefV = 0.0f;
+                    output->vd_ref_v = 0.0f;
+                    output->vq_ref_v = 0.0f;
+                    measurement->LastCurrentA = current_axis_a;
+                    measurement->HasLastCurrent = true;
+                    return;
+                }
+            }
+        }
+    }
+    else
+    {
+        advance_pulse = true;
+    }
+
+    if (advance_pulse)
+    {
+        voltage_target_v =
+            foc_phase_inductance_point_voltage(measurement,
+                                               voltage_limit_v,
+                                               measurement->PointIndex);
+        measurement->VoltageRefV =
+            voltage_target_v *
+            (measurement->PulseSign >= 0 ? 1.0f : -1.0f);
+        measurement->PulseSign =
+            (measurement->PulseSign >= 0) ? (int8_t)-1 : (int8_t)1;
+        measurement->PointDiscardCount = 0U;
+    }
+
+    if (measurement->DAxis)
+    {
+        output->vd_ref_v = measurement->VoltageRefV;
+        output->vq_ref_v = 0.0f;
+    }
+    else
+    {
+        output->vd_ref_v = 0.0f;
+        output->vq_ref_v = measurement->VoltageRefV;
+    }
+
+    measurement->LastCurrentA = current_axis_a;
+    measurement->HasLastCurrent = true;
+}
+
 void foc_identification_accumulate_resistance(foc_identification_t *id,
                                               float voltage_v,
                                               float current_a)

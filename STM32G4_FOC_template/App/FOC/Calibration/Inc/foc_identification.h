@@ -123,6 +123,61 @@ typedef struct
     float vq_ref_v;
 } foc_phase_resistance_step_output_t;
 
+typedef struct
+{
+    volatile bool Enable;
+    volatile bool Active;
+    volatile bool Done;
+    volatile bool Fault;
+    volatile bool DAxis;
+    volatile bool HasLastCurrent;
+    volatile float AngleRad;
+    volatile float VoltageV;
+    volatile float VoltageStartV;
+    volatile float MaxCurrentA;
+    volatile float MinCurrentDeltaA;
+    volatile float ElapsedS;
+    volatile float VoltageRefV;
+    volatile float CurrentNowA;
+    volatile float LastCurrentA;
+    volatile float CurrentDeltaA;
+    volatile float CurrentSlopeAperS;
+    volatile float CurrentSlopeAvgAperS;
+    volatile float InductanceH;
+    volatile float VoltageOffsetV;
+    volatile uint32_t PointIndex;
+    volatile uint32_t SweepPointCount;
+    volatile uint32_t SamplesPerPoint;
+    volatile uint32_t DiscardSamples;
+    volatile uint32_t PointSampleCount;
+    volatile uint32_t PointValidSampleCount;
+    volatile uint32_t PointDiscardCount;
+    volatile uint32_t FitPointCount;
+    volatile int8_t PulseSign;
+    volatile float PointVoltageSumV;
+    volatile float PointSlopeSumAperS;
+    volatile float FitVoltageSumV;
+    volatile float FitSlopeSumAperS;
+    volatile float FitSlopeVoltageSumVAperS;
+    volatile float FitSlopeSquaredSumA2perS2;
+} foc_phase_inductance_measurement_t;
+
+typedef struct
+{
+    float sample_period_s;
+    float voltage_limit_v;
+    float id_meas_a;
+    float iq_meas_a;
+} foc_phase_inductance_step_input_t;
+
+typedef struct
+{
+    bool voltage_override;
+    float electrical_angle_rad;
+    float vd_ref_v;
+    float vq_ref_v;
+} foc_phase_inductance_step_output_t;
+
 /**
  * @brief 参数辨识累积对象。
  *
@@ -174,6 +229,19 @@ void foc_phase_resistance_measurement_step(
     foc_identification_t *id,
     const foc_phase_resistance_step_input_t *input,
     foc_phase_resistance_step_output_t *output);
+
+void foc_phase_inductance_measurement_init(
+    foc_phase_inductance_measurement_t *measurement);
+
+void foc_phase_inductance_measurement_reset_run(
+    foc_phase_inductance_measurement_t *measurement,
+    foc_identification_t *id);
+
+void foc_phase_inductance_measurement_step(
+    foc_phase_inductance_measurement_t *measurement,
+    foc_identification_t *id,
+    const foc_phase_inductance_step_input_t *input,
+    foc_phase_inductance_step_output_t *output);
 
 /**
  * @brief 累积直流注入阶段的电压和电流，估算相电阻。

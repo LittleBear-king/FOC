@@ -17,6 +17,9 @@ float volatile CurrentDQRefA_q = 0.2f;
 float volatile ObserverMinusHall_rad = 0.0f;
 float volatile ObserverMinusOpenLoop_rad = 0.0f;
 
+#define FOC_HFI_DEBUG_IQ_LPF_ALPHA      (0.02f)
+#define FOC_HFI_DEBUG_DEMOD_LPF_ALPHA   (0.03f)
+
 static void foc_motor_disable_power_stage(foc_motor_t *pMotor)
 {
     pMotor->LastVoltageABV.alpha = 0.0f;
@@ -124,6 +127,62 @@ static bool foc_motor_update_observer_angle(
     return pObserver->output.valid && pObserver->output.locked;
 }
 
+static void foc_motor_reset_hfi_debug(foc_motor_t *pMotor)
+{
+    memset(&pMotor->HfiDebug, 0, sizeof(pMotor->HfiDebug));
+}
+
+static void foc_motor_update_hfi_debug(foc_motor_t *pMotor,
+                                       foc_current_loop_frame_t *pFrame)
+{
+    foc_hfi_debug_t *pDebug = &pMotor->HfiDebug;
+    float sin_hfi = 0.0f;
+    float cos_hfi = 1.0f;
+    float iq_meas_a = pFrame->CurrentDQMeasA.q;
+    float demod_sin_raw_a = 0.0f;
+    float demod_cos_raw_a = 0.0f;
+
+    if (!common_math_isfinite(iq_meas_a))
+    {
+        foc_motor_reset_hfi_debug(pMotor);
+        pFrame->HfiDebug = pMotor->HfiDebug;
+        return;
+    }
+
+    foc_math_sin_cos(pMotor->Observer.hfi_phase_rad,
+                     &sin_hfi,
+                     &cos_hfi);
+
+    pDebug->CarrierSin = sin_hfi;
+    pDebug->CarrierCos = cos_hfi;
+    pDebug->InjectionVoltageV =
+        pMotor->Observer.config.hfi_voltage_v * sin_hfi;
+
+    pDebug->IqLpfA +=
+        FOC_HFI_DEBUG_IQ_LPF_ALPHA * (iq_meas_a - pDebug->IqLpfA);
+    pDebug->IqHfA = iq_meas_a - pDebug->IqLpfA;
+
+    demod_sin_raw_a = 2.0f * pDebug->IqHfA * sin_hfi;
+    demod_cos_raw_a = 2.0f * pDebug->IqHfA * cos_hfi;
+
+    pDebug->DemodRawA = demod_sin_raw_a;
+    pDebug->DemodCosRawA = demod_cos_raw_a;
+    pDebug->DemodLpfA +=
+        FOC_HFI_DEBUG_DEMOD_LPF_ALPHA *
+        (pDebug->DemodRawA - pDebug->DemodLpfA);
+    pDebug->DemodCosLpfA +=
+        FOC_HFI_DEBUG_DEMOD_LPF_ALPHA *
+        (pDebug->DemodCosRawA - pDebug->DemodCosLpfA);
+    pDebug->DemodAmpA =
+        common_math_sqrtf((pDebug->DemodLpfA * pDebug->DemodLpfA) +
+                          (pDebug->DemodCosLpfA * pDebug->DemodCosLpfA));
+    pDebug->DemodPhaseRad =
+        common_math_atan2f(pDebug->DemodCosLpfA,
+                           pDebug->DemodLpfA);
+
+    pFrame->HfiDebug = *pDebug;
+}
+
 void foc_motor_init(foc_motor_t *pMotor, const foc_port_t *pPort)
 {
     foc_motor_config_t config;
@@ -149,6 +208,7 @@ void foc_motor_init(foc_motor_t *pMotor, const foc_port_t *pPort)
     pMotor->limits = config.limits;
     foc_rotor_alignment_init(&pMotor->RotorAlignment);
     foc_phase_resistance_measurement_init(&pMotor->PhaseResistance);
+    foc_phase_inductance_measurement_init(&pMotor->PhaseInductance);
     foc_identification_init(&pMotor->Identification, sample_period_s);
     pMotor->AngleState.FeedbackSource = config.feedback_source;
     pMotor->AngleState.OpenLoopAngle.valid = true;
@@ -260,10 +320,14 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
     bool ObserverControlReady = false;
     bool RotorAlignActive = false;
     bool PhaseResistanceActive = false;
+    bool PhaseInductanceActive = false;
+    bool HfiActive = false;
     foc_rotor_alignment_step_input_t RotorAlignInput;
     foc_rotor_alignment_step_output_t RotorAlignOutput;
     foc_phase_resistance_step_input_t PhaseResistanceInput;
     foc_phase_resistance_step_output_t PhaseResistanceOutput;
+    foc_phase_inductance_step_input_t PhaseInductanceInput;
+    foc_phase_inductance_step_output_t PhaseInductanceOutput;
     float PiVoltageLimitV = 0.0f;
 
     if ((pMotor == 0) || (pSample == 0))
@@ -277,7 +341,7 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
     Frame->Duty.duty_b = 0.5f;
     Frame->Duty.duty_c = 0.5f;
 
-    // 1. 校准电流传感器偏置，确保后续电流测量的准确性。校准期间不更新其他状态，不允许使能。......
+    // 1. 校准电流传感器偏置，确保后续电流测量的准确性。校准期间不更新其他状态，不允许使能......
     //
     if (!pMotor->CurrentSense.offset_ready)
     {
@@ -349,7 +413,7 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
         return;
     }
 
-    // 2. 将原始 ADC 采样转换为物理电流值，并进行必要的坐标变换。电流测量的准确性直接影响控制性能和系统稳定性。......
+    // 2. 将原始 ADC 采样转换为物理电流值，并进行必要的坐标变换。电流测量的准确性直接影响控制性能和系统稳定性......
     //
    Frame->BusVoltageV =
        (float)pSample->vbus_raw *
@@ -384,22 +448,46 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
         return;
     }
 
-    // 3. 更新电机状态，包括电角度、速度、位置等。状态更新的准确性和及时性对于实现高性能 FOC 控制至关重要。......
+    // 3. 更新电机状态，包括电角度、速度、位置等。状态更新的准确性和及时性对于实现高性能 FOC 控制至关重要......
     //
     Frame->CurrentAlphaBetaA.alpha = Frame->CurrentABCA.a;
     Frame->CurrentAlphaBetaA.beta =
         FOC_ONE_BY_SQRT3_F *
         (Frame->CurrentABCA.a + (2.0f * Frame->CurrentABCA.b));
 
-    RotorAlignActive = pMotor->RotorAlignment.Enable;
     PhaseResistanceActive = pMotor->PhaseResistance.Enable;
+    PhaseInductanceActive =
+        (!PhaseResistanceActive) && pMotor->PhaseInductance.Enable;
+    RotorAlignActive =
+        pMotor->RotorAlignment.Enable &&
+        (!PhaseResistanceActive) &&
+        (!PhaseInductanceActive);
+    HfiActive =
+        (pMotor->Observer.config.type == FOC_OBSERVER_TYPE_HFI) &&
+        (!RotorAlignActive) &&
+        (!PhaseResistanceActive) &&
+        (!PhaseInductanceActive);
     if (PhaseResistanceActive)
     {
         foc_rotor_alignment_reset_run(&pMotor->RotorAlignment);
+        pMotor->PhaseInductance.Active = false;
+        pMotor->PhaseInductance.VoltageRefV = 0.0f;
+        pMotor->PhaseInductance.HasLastCurrent = false;
         pMotor->AngleState.OpenLoopAngle.valid = true;
         pMotor->AngleState.OpenLoopAngle.source = FOC_PHASE_SOURCE_OPEN_LOOP;
         pMotor->AngleState.OpenLoopAngle.electrical_angle_rad =
             foc_math_wrap_0_2pi(pMotor->PhaseResistance.AngleRad);
+        pMotor->AngleState.OpenLoopAngle.electrical_speed_rad_s = 0.0f;
+    }
+    else if (PhaseInductanceActive)
+    {
+        foc_rotor_alignment_reset_run(&pMotor->RotorAlignment);
+        pMotor->PhaseResistance.Active = false;
+        pMotor->PhaseResistance.VoltageRefV = 0.0f;
+        pMotor->AngleState.OpenLoopAngle.valid = true;
+        pMotor->AngleState.OpenLoopAngle.source = FOC_PHASE_SOURCE_OPEN_LOOP;
+        pMotor->AngleState.OpenLoopAngle.electrical_angle_rad =
+            foc_math_wrap_0_2pi(pMotor->PhaseInductance.AngleRad);
         pMotor->AngleState.OpenLoopAngle.electrical_speed_rad_s = 0.0f;
     }
     else if (RotorAlignActive)
@@ -438,7 +526,7 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
             &Frame->ObserverElectricalAngle);
     pMotor->AngleState.ObserverAngle = Frame->ObserverElectricalAngle;
 
-    if (RotorAlignActive || PhaseResistanceActive)
+    if (RotorAlignActive || PhaseResistanceActive || PhaseInductanceActive)
     {
         pMotor->AngleState.ControlAngle = pMotor->AngleState.OpenLoopAngle;
     }
@@ -513,11 +601,21 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
                             pMotor->AngleState.OpenLoopAngle.electrical_angle_rad);
 
 
-    // 4. 执行 FOC 电流环控制算法，计算 PWM 占空比并更新输出。电流环控制的性能直接影响电机的响应速度、效率和稳定性。......
+    // 4. 执行 FOC 电流环控制算法，计算 PWM 占空比并更新输出。电流环控制的性能直接影响电机的响应速度、效率和稳定性......
     //
     foc_math_park(&Frame->CurrentAlphaBetaA,
                   Frame->ControlElectricalAngle.electrical_angle_rad,
                   &Frame->CurrentDQMeasA);
+
+    if (HfiActive)
+    {
+        foc_motor_update_hfi_debug(pMotor, Frame);
+    }
+    else
+    {
+        foc_motor_reset_hfi_debug(pMotor);
+        Frame->HfiDebug = pMotor->HfiDebug;
+    }
 
     if (pMotor->MotorParams.pole_pairs > 0.0f)
     {
@@ -531,6 +629,7 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
 
     if ((!RotorAlignActive) &&
         (!PhaseResistanceActive) &&
+        (!PhaseInductanceActive) &&
         ((pMotor->MotorParams.torque_constant_nm_per_a <= 0.0f) ||
          (pMotor->MotorParams.pole_pairs <= 0.0f)))
     {
@@ -543,12 +642,14 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
 
     if ((!RotorAlignActive) &&
         (!PhaseResistanceActive) &&
+        (!PhaseInductanceActive) &&
         (pMotor->MitController.Mode == FOC_MIT_MODE_TORQUE))
     {
         Frame->TauCmd_Nm = pMotor->MitController.TauRef_Nm;
     }
     else if ((!RotorAlignActive) &&
              (!PhaseResistanceActive) &&
+             (!PhaseInductanceActive) &&
              (pMotor->MitController.Mode == FOC_MIT_MODE_SPEED))
     {
         Frame->TauCmd_Nm =
@@ -558,6 +659,7 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
     }
     else if ((!RotorAlignActive) &&
              (!PhaseResistanceActive) &&
+             (!PhaseInductanceActive) &&
              (pMotor->MitController.Mode == FOC_MIT_MODE_POSITION))
     {
         Frame->TauCmd_Nm =
@@ -568,7 +670,9 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
              (pMotor->MitController.SpeedRef_rad_s - Frame->SpeedMeas_rad_s));
     }
 
-    if ((!RotorAlignActive) && (!PhaseResistanceActive))
+    if ((!RotorAlignActive) &&
+        (!PhaseResistanceActive) &&
+        (!PhaseInductanceActive))
     {
         Frame->CurrentDQRefA.q =
             foc_math_clampf(Frame->TauCmd_Nm /
@@ -595,6 +699,11 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
         Frame->CurrentDQRefA.q = 0.0f;
     }
     else if (PhaseResistanceActive)
+    {
+        Frame->CurrentDQRefA.d = 0.0f;
+        Frame->CurrentDQRefA.q = 0.0f;
+    }
+    else if (PhaseInductanceActive)
     {
         Frame->CurrentDQRefA.d = 0.0f;
         Frame->CurrentDQRefA.q = 0.0f;
@@ -649,10 +758,39 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
         Frame->VoltageDQOutV.d = PhaseResistanceOutput.vd_ref_v;
         Frame->VoltageDQOutV.q = PhaseResistanceOutput.vq_ref_v;
     }
+    else if (PhaseInductanceActive)
+    {
+        if (!pMotor->PhaseInductance.Active)
+        {
+            foc_current_controller_reset(&pMotor->current_ctrl);
+        }
+
+        PhaseInductanceInput.sample_period_s =
+            pMotor->current_ctrl.sample_period_s;
+        PhaseInductanceInput.voltage_limit_v = PiVoltageLimitV;
+        PhaseInductanceInput.id_meas_a = Frame->CurrentDQMeasA.d;
+        PhaseInductanceInput.iq_meas_a = Frame->CurrentDQMeasA.q;
+        foc_phase_inductance_measurement_step(&pMotor->PhaseInductance,
+                                              &pMotor->Identification,
+                                              &PhaseInductanceInput,
+                                              &PhaseInductanceOutput);
+
+        if (pMotor->PhaseInductance.Fault)
+        {
+            foc_motor_disable_power_stage(pMotor);
+            return;
+        }
+
+        Frame->VoltageDQOutV.d = PhaseInductanceOutput.vd_ref_v;
+        Frame->VoltageDQOutV.q = PhaseInductanceOutput.vq_ref_v;
+    }
     else
     {
         pMotor->PhaseResistance.Active = false;
         pMotor->PhaseResistance.VoltageRefV = 0.0f;
+        pMotor->PhaseInductance.Active = false;
+        pMotor->PhaseInductance.VoltageRefV = 0.0f;
+        pMotor->PhaseInductance.HasLastCurrent = false;
 
         Frame->VoltageDQOutV.d =
             common_pi_run(&pMotor->current_ctrl.DAxis,
@@ -672,6 +810,26 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
     foc_math_inverse_park(&Frame->VoltageDQOutV,
                           Frame->ControlElectricalAngle.electrical_angle_rad,
                           &Frame->VoltageABOutV);
+
+    if (HfiActive)
+    {
+        float sin_theta = 0.0f;
+        float cos_theta = 1.0f;
+        float sin_hfi = 0.0f;
+        float injection_v = 0.0f;
+
+        foc_math_sin_cos(Frame->ControlElectricalAngle.electrical_angle_rad,
+                         &sin_theta,
+                         &cos_theta);
+        foc_math_sin_cos(pMotor->Observer.hfi_phase_rad, &sin_hfi, 0);
+        injection_v = pMotor->Observer.config.hfi_voltage_v * sin_hfi;
+
+        Frame->ObserverInjectionABV.alpha = injection_v * cos_theta;
+        Frame->ObserverInjectionABV.beta = injection_v * sin_theta;
+        pMotor->Observer.output.injection_v_ab = Frame->ObserverInjectionABV;
+        Frame->VoltageABOutV.alpha += Frame->ObserverInjectionABV.alpha;
+        Frame->VoltageABOutV.beta += Frame->ObserverInjectionABV.beta;
+    }
 
     foc_math_svpwm(&Frame->VoltageABOutV,
                    Frame->BusVoltageV,
@@ -742,6 +900,11 @@ void foc_motor_on_current_sample(foc_motor_t *pMotor,
     pMotor->TelemetrySnapshot.VoltageDQOutV.q = Frame->VoltageDQOutV.q;
     pMotor->TelemetrySnapshot.VoltageABOutV.alpha = Frame->VoltageABOutV.alpha;
     pMotor->TelemetrySnapshot.VoltageABOutV.beta = Frame->VoltageABOutV.beta;
+    pMotor->TelemetrySnapshot.ObserverInjectionABV.alpha =
+        Frame->ObserverInjectionABV.alpha;
+    pMotor->TelemetrySnapshot.ObserverInjectionABV.beta =
+        Frame->ObserverInjectionABV.beta;
+    pMotor->TelemetrySnapshot.HfiDebug = Frame->HfiDebug;
 
     pMotor->TelemetrySnapshot.TauCmd_Nm = Frame->TauCmd_Nm;
     pMotor->TelemetrySnapshot.SpeedMeas_rad_s = Frame->SpeedMeas_rad_s;

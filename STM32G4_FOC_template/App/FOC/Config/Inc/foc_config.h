@@ -40,7 +40,7 @@
  *
  * 即使闭环先使用霍尔，也保持磁链观测器在线运行，便于后续切换无感或对比调试。
  */
-#define FOC_CFG_OBSERVER_TYPE                      FOC_OBSERVER_TYPE_FLUX_PLL
+#define FOC_CFG_OBSERVER_TYPE                      FOC_OBSERVER_TYPE_HFI
 
 /**
  * @brief 默认电流采样拓扑。
@@ -137,7 +137,7 @@
 /**
  * @brief HFI 注入电压。
  */
-#define FOC_CFG_HFI_VOLTAGE_V                      (0.8f)
+#define FOC_CFG_HFI_VOLTAGE_V                      (0.3f)
 
 /**
  * @brief HFI 注入频率。

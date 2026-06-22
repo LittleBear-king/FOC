@@ -21,7 +21,7 @@ void common_lpf_init_alpha(common_lpf_t *filter, float alpha)
      *
      * alpha=1 表示不过滤；alpha 越小，噪声抑制越强，但相位延迟越大。
      */
-    (void)memset(filter, 0, sizeof(*filter));
+    memset(filter, 0, sizeof(*filter));
     filter->alpha = common_math_clampf(alpha, 0.0f, 1.0f);
 }
 
