@@ -20,19 +20,21 @@ void foc_parameters_load_defaults(foc_motor_config_t *config)
     config->feedback_source = FOC_CFG_FEEDBACK_SOURCE;
     config->sample_period_s = FOC_CFG_SAMPLE_PERIOD_S;
 
-    config->motor.phase_resistance_ohm = 0.40f;
-    config->motor.ld_h = 0.00025f;
-    config->motor.lq_h = 0.00025f;
-    config->motor.pm_flux_linkage_wb = 0.015f;
-    config->motor.pole_pairs = 7.0f;
+    config->motor.phase_resistance_ohm = FOC_CFG_MOTOR_PHASE_RESISTANCE_OHM;
+    config->motor.ld_h = FOC_CFG_MOTOR_LD_H;
+    config->motor.lq_h = FOC_CFG_MOTOR_LQ_H;
+    config->motor.pm_flux_linkage_wb = FOC_CFG_MOTOR_PM_FLUX_LINKAGE_WB;
+    config->motor.pole_pairs = FOC_CFG_MOTOR_POLE_PAIRS;
     config->motor.torque_constant_nm_per_a =
         1.5f *
         config->motor.pole_pairs *
         config->motor.pm_flux_linkage_wb;
-    config->motor.current_loop_bandwidth_rad_s = 1200.0f;
-    config->motor.speed_loop_bandwidth_rad_s = 60.0f;
-    config->motor.inertia = 0.0f;
-    config->motor.damping = 0.0f;
+    config->motor.current_loop_bandwidth_rad_s =
+        FOC_CFG_MOTOR_CURRENT_LOOP_BANDWIDTH_RAD_S;
+    config->motor.speed_loop_bandwidth_rad_s =
+        FOC_CFG_MOTOR_SPEED_LOOP_BANDWIDTH_RAD_S;
+    config->motor.inertia = FOC_CFG_MOTOR_INERTIA;
+    config->motor.damping = FOC_CFG_MOTOR_DAMPING;
 
     config->limits.bus_voltage_min_v = 12.0f;
     config->limits.bus_voltage_max_v = 60.0f;

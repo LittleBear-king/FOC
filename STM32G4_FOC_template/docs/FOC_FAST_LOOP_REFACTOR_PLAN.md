@@ -287,7 +287,7 @@ typedef struct
 
 ```text
 ADC/TIM ISR
-  -> foc_motor_fast_step()
+  -> foc_motor_on_current_sample()
      - 电流采样
      - observer
      - 电流环
@@ -389,7 +389,7 @@ Calibration Task
 
 ### 7.1 建议文件拆分
 
-第一阶段可以只在 `foc_motor.c` 内部增加 `static` helper。行为稳定后再拆文件。
+第一阶段优先保持 `foc_motor_on_current_sample()` 的顺序化主流程，不为了“看起来分层”而机械拆函数。只有当一段代码有独立业务含义、会复用、或明显遮挡主线时，才抽成 `static` helper。行为稳定后再考虑拆文件。
 
 最终建议结构:
 
@@ -420,44 +420,100 @@ App/FOC/Motor/Src/
 
 ### 7.2 快环目标形态
 
-目标不是追求函数数量少，而是让主流程可读:
+目标不是把主流程切成一串 `fast_step_xxx()`。这种名字太抽象，读代码时还要跳进去才知道具体做了什么。参考提交 `23fedb2 实现了电流闭环` 的风格，快环主函数应该保留清晰的控制顺序，让读者能直接沿着 ADC sample 到 PWM duty 的路径读下来。
+
+推荐原则:
+
+- 主流程可以按阶段展开，不必每个阶段都封装函数。
+- helper 名字必须说明真实动作，例如 `foc_motor_disable_power_stage()`、`foc_motor_step_open_loop_angle()`、`foc_motor_update_observer_angle()`。
+- 避免 `begin`、`process`、`compute_output` 这类需要靠上下文猜含义的泛名；如果使用 `update`，名字必须说明更新对象，例如 `foc_motor_update_observer_angle()`。
+- 一次性、短小、只在本函数使用的赋值逻辑可以直接留在主函数中。
+- 只有重复使用、需要隔离硬件/模式细节、或会显著打断阅读的代码才抽函数。
+
+目标形态应接近下面这种“顺序化快环”，而不是抽象流水线:
 
 ```c
 void foc_motor_on_current_sample(foc_motor_t *motor,
                                  const foc_adc_raw_sample_t *sample)
 {
     foc_current_loop_frame_t *frame;
-    foc_motor_mode_t mode;
+    foc_motor_mode_t motor_mode;
+    bool observer_ready;
+    float pi_voltage_limit_v;
 
-    if (!fast_step_begin(motor, sample, &frame, &mode))
+    if ((motor == 0) || (sample == 0))
     {
         return;
     }
 
-    if (!fast_step_update_currents(motor, sample, frame))
+    frame = &motor->CurrentLoopFrame;
+    memset(frame, 0, sizeof(*frame));
+    frame->Duty.duty_a = 0.5f;
+    frame->Duty.duty_b = 0.5f;
+    frame->Duty.duty_c = 0.5f;
+
+    if (!motor->CurrentSense.offset_ready)
     {
-        fast_step_disable(motor);
+        /* Offset calibration stays visible because it is an early-exit state. */
+        ...
         return;
     }
 
-    if (!fast_step_update_angle(motor, mode, frame))
+    /* Convert this ADC sample to phase current and alpha-beta current. */
+    frame->BusVoltageV = ...;
+    frame->CurrentABCA.a = ...;
+    frame->CurrentABCA.b = ...;
+    frame->CurrentABCA.c = ...;
+    frame->CurrentAlphaBetaA.alpha = frame->CurrentABCA.a;
+    frame->CurrentAlphaBetaA.beta = ...;
+
+    if ((!motor->run_request) || (motor->fault_flags != FOC_FAULT_NONE))
     {
-        fast_step_disable(motor);
+        foc_motor_disable_power_stage(motor);
         return;
     }
 
-    fast_step_measure_dq(motor, frame);
+    motor_mode = motor->MotorMode;
 
-    if (!fast_step_compute_output(motor, mode, frame))
+    /* Angle path: open-loop advance, sensor read, observer update, then select control angle. */
+    foc_motor_step_open_loop_angle(&motor->AngleState.OpenLoopAngle,
+                                   motor->current_ctrl.sample_period_s);
+    observer_ready = foc_motor_update_observer_angle(...);
+    if (!foc_motor_choose_control_angle_from_feedback_source(
+            motor,
+            motor_mode,
+            observer_ready,
+            frame))
     {
-        fast_step_disable(motor);
+        foc_motor_disable_power_stage(motor);
         return;
     }
 
-    fast_step_modulate_and_write(motor, frame);
-    fast_step_publish_snapshot(motor, frame);
+    foc_math_park(&frame->CurrentAlphaBetaA,
+                  frame->ControlElectricalAngle.electrical_angle_rad,
+                  &frame->CurrentDQMeasA);
+
+    /* Reference and PI output stay together so it is clear what drives CurrentDQRefA. */
+    frame->CurrentDQRefA = ...;
+    pi_voltage_limit_v = ...;
+    common_pi_set_limits(...);
+    frame->VoltageDQOutV.d = common_pi_run(...);
+    frame->VoltageDQOutV.q = common_pi_run(...);
+
+    foc_math_inverse_park(...);
+    foc_math_svpwm(...);
+
+    motor->LastVoltageABV = frame->VoltageABOutV;
+    motor->TelemetrySnapshot = *frame;
+
+    if (motor->port.pwm_write != 0)
+    {
+        motor->port.pwm_write(motor->port.user_data, &frame->Duty);
+    }
 }
 ```
+
+上面的 `foc_motor_choose_control_angle_from_feedback_source()` 只是示例: 它有明确业务含义，可以抽。像 `frame->CurrentAlphaBetaA.alpha = ...`、`foc_math_park()`、`common_pi_run()` 这类本身已经足够清楚的语句，不需要再包一层名字更虚的函数。`motor->MotorMode` 应由慢速服务根据请求、故障和流程完成状态更新，快环只读取并执行当前模式；快环仍然可以在发现电流、母线电压、角度等快速故障时立即关断功率级。
 
 ### 7.3 motor service 目标形态
 
@@ -468,14 +524,126 @@ void foc_motor_service(foc_motor_t *motor)
 
     while (foc_motor_pop_command(motor, &command))
     {
-        motor_mode_apply_command(motor, &command);
+        foc_motor_apply_command_to_requested_state(motor, &command);
     }
 
-    motor_mode_update(motor);
-    motor_reference_update(motor);
-    motor_jobs_handle_completed(motor);
+    foc_motor_choose_mode_from_requests_and_faults(motor);
+    foc_motor_update_current_or_torque_reference(motor);
+    foc_motor_store_finished_identification_result(motor);
 }
 ```
+
+### 7.4 模式接入方式
+
+新增模式或功能时，不要直接在快环中加一个全局 `Enable`，也不要让多个模块同时争夺 `CurrentDQRefA` 或 `VoltageDQOutV`。每个模式先写清楚四件事:
+
+| 问题 | 归属 | 说明 |
+|---|---|---|
+| 什么时候允许进入 | `foc_motor_service()` / mode task | 检查 run request、fault、offset ready、bus voltage、当前模式 |
+| 进入时重置什么 | `foc_motor_service()` / mode task | 重置 PI、observer、计数器、辨识累加器等 |
+| 每个 PWM 周期做什么 | `foc_motor_on_current_sample()` | 只放必须跟 ADC/PWM 同步的动作 |
+| 什么时候退出 | `foc_motor_service()` / mode task | 根据 Done/Fault/timeout/用户命令切回 idle 或下一个模式 |
+
+快环里适合保留一个直接的 `switch (motor_mode)`，但这个 `switch` 不应该包住整条快环。更合理的是在几个真正分叉的位置使用:
+
+```c
+/* Angle source for this mode. */
+switch (motor_mode)
+{
+case FOC_MOTOR_MODE_ROTOR_ALIGN:
+case FOC_MOTOR_MODE_PHASE_RESISTANCE:
+case FOC_MOTOR_MODE_PHASE_INDUCTANCE:
+    frame->ControlElectricalAngle = motor->AngleState.OpenLoopAngle;
+    break;
+
+case FOC_MOTOR_MODE_OPEN_LOOP:
+case FOC_MOTOR_MODE_CLOSED_LOOP:
+    if (!foc_motor_choose_control_angle_from_feedback_source(...))
+    {
+        foc_motor_disable_power_stage(motor);
+        return;
+    }
+    break;
+
+default:
+    foc_motor_disable_power_stage(motor);
+    return;
+}
+
+/* Output path for this mode. */
+switch (motor_mode)
+{
+case FOC_MOTOR_MODE_ROTOR_ALIGN:
+    frame->CurrentDQRefA.d = motor->RotorAlignment.CurrentRefA;
+    frame->CurrentDQRefA.q = 0.0f;
+    /* Then use the normal current PI path. */
+    break;
+
+case FOC_MOTOR_MODE_PHASE_RESISTANCE:
+    foc_phase_resistance_measurement_step(...);
+    frame->VoltageDQOutV.d = resistance_output.vd_ref_v;
+    frame->VoltageDQOutV.q = resistance_output.vq_ref_v;
+    /* This mode bypasses current PI because it is measuring V/I. */
+    break;
+
+case FOC_MOTOR_MODE_PHASE_INDUCTANCE:
+    foc_phase_inductance_measurement_step(...);
+    frame->VoltageDQOutV.d = inductance_output.vd_ref_v;
+    frame->VoltageDQOutV.q = inductance_output.vq_ref_v;
+    /* This mode also bypasses current PI. */
+    break;
+
+case FOC_MOTOR_MODE_OPEN_LOOP:
+case FOC_MOTOR_MODE_CLOSED_LOOP:
+    frame->CurrentDQRefA = motor->FastReference.current_dq_a;
+    frame->VoltageDQOutV.d = common_pi_run(...);
+    frame->VoltageDQOutV.q = common_pi_run(...);
+    break;
+}
+```
+
+这个写法的重点是: 模式分支只出现在“角度来源”和“输出来源”这两个真正不同的地方。ADC 转电流、Park、inverse Park、SVPWM、PWM write 这些共同主线不要因为模式不同而复制多份。
+
+### 7.5 校准和辨识怎么接
+
+offset 校准、相电阻、相电感这三类流程看起来都叫 calibration，但放置位置不同:
+
+| 流程 | 是否是 motor mode | 快环职责 | 慢速服务职责 |
+|---|---|---|---|
+| 电流 offset 校准 | 是，或作为上电早期固定阶段 | 累加 ADC raw，完成前保持功率级关闭 | 决定何时重新校准，完成后切到 idle |
+| 转子对齐 | 是 | 固定电角度，输出 d 轴电流参考 | 设置对齐电流/时间，结束后切到 open-loop 或 closed-loop |
+| 相电阻测量 | 是 | 固定角度，按测量模块输出 `Vd/Vq`，采样电流 | 发起流程，处理 Done/Fault，保存 Rs |
+| 相电感测量 | 是 | 固定角度，按测量模块输出脉冲电压，采样电流斜率 | 发起流程，处理 Done/Fault，保存 Ld/Lq |
+
+因此，校准/辨识流程不要在快环里判断“我要不要开始”。快环只回答: 当前已经处于这个模式，本拍要输出什么、采什么、是否发现快速故障。
+
+### 7.6 HFI 怎么接
+
+HFI 不建议一开始就做成独立 motor mode。它更像 sensorless observer 的一种实现方式或增强功能，因为它通常和 closed-loop / startup / low-speed sensorless 叠在一起使用。
+
+建议拆成三层:
+
+1. `foc_observer_run()` 内部决定 HFI 角度估计逻辑。
+2. 快环在电压输出后叠加本拍 HFI 注入电压。
+3. telemetry task 降频计算和发送 HFI debug 量。
+
+快环中的 HFI 代码应该只保留实时必要部分:
+
+```c
+if (motor->Observer.config.type == FOC_OBSERVER_TYPE_HFI)
+{
+    foc_observer_get_hfi_injection_voltage(&motor->Observer,
+                                           frame->ControlElectricalAngle.electrical_angle_rad,
+                                           &frame->ObserverInjectionABV);
+
+    frame->VoltageABOutV.alpha += frame->ObserverInjectionABV.alpha;
+    frame->VoltageABOutV.beta += frame->ObserverInjectionABV.beta;
+}
+```
+
+HFI debug 解调、幅值统计、observer-hall 差值这类内容不要散在主控制路径里。如果它们不影响本拍 PWM，就放到 snapshot 之后由 telemetry task 处理；如果确实影响 HFI 角度估计，就放进 observer 模块内部，并通过 observer output 暴露结果。
+
+只有当 HFI 需要一个独立的启动阶段，例如“低速注入定位，完成后切 closed-loop”，才增加类似 `FOC_MOTOR_MODE_HFI_STARTUP` 的模式。否则不要为了 HFI 增加一个大模式分支。
 
 ---
 
@@ -499,26 +667,31 @@ void foc_motor_service(foc_motor_t *motor)
 
 ### Phase 1: 快环内部整理，不改变行为
 
-目标: 保持行为不变，只把大函数切成小 helper。
+目标: 保持行为不变，先把快环主线整理清楚，不机械切成小 helper。
 
 任务:
 
-- 提取 frame 初始化。
-- 提取 offset calibration。
-- 提取 ADC raw 到 current。
-- 提取 mode flags 推导。
-- 提取 angle update。
-- 提取 DQ current measurement。
-- 提取 current reference 生成。
-- 提取 voltage output 计算。
-- 提取 SVPWM/PWM write。
-- 提取 telemetry publish。
+- 保留 `foc_motor_on_current_sample()` 中 ADC -> current -> angle -> dq -> PI -> SVPWM -> PWM write 的顺序。
+- 删除或合并会覆盖前面结果的临时代码，例如重复写 `CurrentDQRefA`。
+- 将长段遥测复制改成 `TelemetrySnapshot = *Frame` 或明确的 snapshot 发布函数。
+- 只抽有清楚业务含义的 helper，例如:
+  - `foc_motor_disable_power_stage()`
+  - `foc_motor_step_open_loop_angle()`
+  - `foc_motor_update_observer_angle()`
+  - `foc_motor_choose_control_angle_from_feedback_source()`
+  - `foc_motor_publish_current_loop_snapshot()`
+- 不抽只会复述代码的 helper，例如:
+  - `fast_step_begin()`
+  - `fast_step_update_currents()`
+  - `fast_step_compute_output()`
+  - `fast_step_modulate_and_write()`
 
 约束:
 
 - 不改变任何控制参数。
 - 不改变判断顺序。
 - 不改变 PWM 输出路径。
+- 不用抽象函数名掩盖真实控制动作。
 
 验收:
 
@@ -558,7 +731,7 @@ void foc_motor_service(foc_motor_t *motor)
 - 定义 `foc_fast_reference_t`。
 - 将调试 `CurrentDQRefA_q` 替换为显式 current reference command。
 - 将 MIT torque/speed/position 输出转换为 `torque_ref` 或 `current_dq_ref`。
-- 每拍只允许一个函数最终写 `Frame->CurrentDQRefA`。
+- 每拍只允许一个明确代码位置最终写 `Frame->CurrentDQRefA`。
 
 建议规则:
 
@@ -759,7 +932,7 @@ BOOT
 ### 11.2 回退策略
 
 - 每个 Phase 单独提交。
-- Phase 1 只做函数提取，不改行为。
+- Phase 1 只整理主线和明显冗余，不改行为。
 - Phase 2 之后保留原有 mode 推导对照一段时间。
 - 所有会改变 PWM 输出的改动必须能通过 compile-time flag 临时回退。
 - 上板测试先限流、低母线电压、小 `Iq`。
@@ -770,7 +943,7 @@ BOOT
 
 如果只做最必要的一轮，推荐顺序:
 
-1. 把 `foc_motor_on_current_sample()` 切成 helper，但不改行为。
+1. 整理 `foc_motor_on_current_sample()` 主线，保留顺序化控制流程。
 2. 用 `TelemetrySnapshot = *Frame` 缩短尾部。
 3. 引入 `foc_motor_mode_t`。
 4. 清掉 `CurrentDQRefA_q` 对正式路径的覆盖。

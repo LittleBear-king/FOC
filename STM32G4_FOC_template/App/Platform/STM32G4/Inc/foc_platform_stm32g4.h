@@ -25,6 +25,12 @@ typedef struct
     uint32_t max_period_cycles;         /**< 上电以来最大快环入口间隔周期数。 */
     uint32_t execution_budget_cycles;   /**< 快环执行时间预算。 */
     uint32_t period_limit_cycles;       /**< 相邻快环入口最大允许间隔。 */
+    float last_execution_us;            /**< Last fast-loop execution time [us]. */
+    float max_execution_us;             /**< Maximum fast-loop execution time [us]. */
+    float last_period_us;               /**< Last fast-loop entry period [us]. */
+    float max_period_us;                /**< Maximum fast-loop entry period [us]. */
+    float execution_budget_us;          /**< Fast-loop execution budget [us]. */
+    float period_limit_us;              /**< Fast-loop period limit [us]. */
 } foc_platform_control_timing_t;
 
 /**

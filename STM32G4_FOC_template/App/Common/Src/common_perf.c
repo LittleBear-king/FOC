@@ -1,127 +1,127 @@
 /**
  * @file    common_perf.c
- * @brief   Generic execution-time measurement helpers.
+ * @brief   DWT cycle-counter helpers for short execution-time measurement.
  */
 #include "common_perf.h"
 
-#define COMMON_PERF_US_PER_SECOND (1000000.0f)
+#include "stm32g4xx.h"
 
-bool common_perf_clock_is_valid(const common_perf_clock_t *clock)
+static void common_perf_loop_reset(common_perf_loop_t *loop)
 {
-    return (clock != 0) &&
-           (clock->read_counter != 0) &&
-           (clock->ticks_per_second != 0U);
+    loop->start_tick = 0U;
+    loop->previous_start_tick = 0U;
+    loop->last_execution_ticks = 0U;
+    loop->max_execution_ticks = 0U;
+    loop->last_period_ticks = 0U;
+    loop->max_period_ticks = 0U;
+    loop->execution_limit_ticks = 0U;
+    loop->period_limit_ticks = 0U;
+    loop->running = false;
+    loop->period_valid = false;
+    loop->execution_limit_exceeded = false;
+    loop->period_limit_exceeded = false;
 }
 
-float common_perf_ticks_to_us(const common_perf_clock_t *clock, uint32_t ticks)
+static bool common_perf_loop_timing_ok(const common_perf_loop_t *loop)
 {
-    if (!common_perf_clock_is_valid(clock))
-    {
-        return 0.0f;
-    }
-
-    return ((float)ticks * COMMON_PERF_US_PER_SECOND) /
-           (float)clock->ticks_per_second;
+    return (loop != 0) &&
+           !loop->period_limit_exceeded &&
+           !loop->execution_limit_exceeded;
 }
 
-void common_perf_timer_init(common_perf_timer_t *timer,
-                            const common_perf_clock_t *clock)
+void common_perf_init(void)
 {
-    if (timer == 0)
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CYCCNT = 0U;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+}
+
+uint32_t common_perf_now(void)
+{
+    return DWT->CYCCNT;
+}
+
+uint32_t common_perf_elapsed_since(uint32_t start_tick)
+{
+    return common_perf_now() - start_tick;
+}
+
+void common_perf_loop_init(common_perf_loop_t *loop,
+                           uint32_t execution_limit_ticks,
+                           uint32_t period_limit_ticks)
+{
+    if (loop == 0)
     {
         return;
     }
 
-    timer->clock.read_counter = 0;
-    timer->clock.user_data = 0;
-    timer->clock.ticks_per_second = 0U;
-    timer->start_tick = 0U;
-    timer->elapsed_ticks = 0U;
-    timer->running = false;
-    timer->valid = false;
-
-    if (common_perf_clock_is_valid(clock))
-    {
-        timer->clock = *clock;
-        timer->valid = true;
-    }
+    common_perf_loop_reset(loop);
+    loop->execution_limit_ticks = execution_limit_ticks;
+    loop->period_limit_ticks = period_limit_ticks;
 }
 
-void common_perf_timer_reset(common_perf_timer_t *timer)
+bool common_perf_loop_begin(common_perf_loop_t *loop)
 {
-    if (timer == 0)
-    {
-        return;
-    }
+    uint32_t now_tick;
 
-    timer->start_tick = 0U;
-    timer->elapsed_ticks = 0U;
-    timer->running = false;
-}
-
-bool common_perf_timer_is_valid(const common_perf_timer_t *timer)
-{
-    return (timer != 0) &&
-           timer->valid &&
-           common_perf_clock_is_valid(&timer->clock);
-}
-
-bool common_perf_timer_is_running(const common_perf_timer_t *timer)
-{
-    return (timer != 0) && timer->running;
-}
-
-bool common_perf_timer_start(common_perf_timer_t *timer)
-{
-    if (!common_perf_timer_is_valid(timer))
+    if (loop == 0)
     {
         return false;
     }
 
-    timer->start_tick = timer->clock.read_counter(timer->clock.user_data);
-    timer->elapsed_ticks = 0U;
-    timer->running = true;
+    now_tick = common_perf_now();
+    loop->execution_limit_exceeded = false;
+    loop->period_limit_exceeded = false;
 
-    return true;
+    if (loop->period_valid)
+    {
+        uint32_t period_ticks = now_tick - loop->previous_start_tick;
+
+        loop->last_period_ticks = period_ticks;
+        if (period_ticks > loop->max_period_ticks)
+        {
+            loop->max_period_ticks = period_ticks;
+        }
+
+        if ((loop->period_limit_ticks != 0U) &&
+            (period_ticks > loop->period_limit_ticks))
+        {
+            loop->period_limit_exceeded = true;
+        }
+    }
+
+    loop->previous_start_tick = now_tick;
+    loop->period_valid = true;
+    loop->start_tick = now_tick;
+    loop->last_execution_ticks = 0U;
+    loop->running = true;
+
+    return !loop->period_limit_exceeded;
 }
 
-bool common_perf_timer_stop(common_perf_timer_t *timer)
+bool common_perf_loop_end(common_perf_loop_t *loop)
 {
-    uint32_t end_tick;
+    uint32_t execution_ticks;
 
-    if (!common_perf_timer_is_valid(timer) || !timer->running)
+    if ((loop == 0) || !loop->running)
     {
         return false;
     }
 
-    end_tick = timer->clock.read_counter(timer->clock.user_data);
-
-    /*
-     * Unsigned subtraction is wrap-safe for intervals shorter than one full
-     * 32-bit counter period, which is the intended use for ISR timing.
-     */
-    timer->elapsed_ticks = end_tick - timer->start_tick;
-    timer->running = false;
-
-    return true;
-}
-
-uint32_t common_perf_timer_elapsed_ticks(const common_perf_timer_t *timer)
-{
-    if (timer == 0)
+    execution_ticks = common_perf_elapsed_since(loop->start_tick);
+    loop->last_execution_ticks = execution_ticks;
+    if (execution_ticks > loop->max_execution_ticks)
     {
-        return 0U;
+        loop->max_execution_ticks = execution_ticks;
     }
 
-    return timer->elapsed_ticks;
-}
-
-float common_perf_timer_elapsed_us(const common_perf_timer_t *timer)
-{
-    if (!common_perf_timer_is_valid(timer))
+    if ((loop->execution_limit_ticks != 0U) &&
+        (execution_ticks > loop->execution_limit_ticks))
     {
-        return 0.0f;
+        loop->execution_limit_exceeded = true;
     }
 
-    return common_perf_ticks_to_us(&timer->clock, timer->elapsed_ticks);
+    loop->running = false;
+
+    return common_perf_loop_timing_ok(loop);
 }

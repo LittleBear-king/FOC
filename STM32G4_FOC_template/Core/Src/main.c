@@ -32,10 +32,10 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include <stdbool.h>
 #include <stdio.h>
-#include <math.h>
 #include "foc.h"
-#include "foc_math.h"
+#include "foc_config.h"
 #include "foc_platform_stm32g4.h"
 /* USER CODE END Includes */
 
@@ -65,14 +65,25 @@ static foc_port_t g_foc_port;
 static foc_motor_t g_foc_motor;
 static foc_adc_raw_sample_t g_adc_sample;
 static uint8_t g_uart_rx_byte = 0U;
-/* 马鞍波测试
-volatile float g_jscope_angle_rad;
-volatile float g_jscope_alpha_v;
-volatile float g_jscope_beta_v;
-volatile float g_jscope_duty_a;
-volatile float g_jscope_duty_b;
-volatile float g_jscope_duty_c;
-*/
+static volatile bool g_foc_start_request = false;
+static volatile bool g_foc_stop_request = false;
+static volatile bool g_foc_toggle_run_request = false;
+static volatile bool g_foc_clear_fault_request = false;
+static volatile bool g_foc_measure_resistance_request = false;
+static volatile bool g_foc_measure_ld_request = false;
+static volatile bool g_foc_measure_lq_request = false;
+volatile bool g_foc_phase_resistance_start_ok = false;
+volatile bool g_foc_phase_resistance_done = false;
+volatile bool g_foc_phase_resistance_fault = false;
+volatile float g_foc_phase_resistance_ohm = 0.0f;
+volatile bool g_foc_phase_inductance_start_ok = false;
+volatile bool g_foc_phase_inductance_done = false;
+volatile bool g_foc_phase_inductance_fault = false;
+volatile float g_foc_phase_ld_h = 0.0f;
+volatile float g_foc_phase_lq_h = 0.0f;
+volatile float g_foc_phase_inductance_h = 0.0f;
+volatile float g_foc_deadtime_comp_voltage_v = FOC_CFG_DEADTIME_COMP_VOLTAGE_V;
+volatile uint32_t g_foc_identification_valid_mask = 0U;
 
 
 /* USER CODE END PV */
@@ -82,6 +93,7 @@ void SystemClock_Config(void);
 void MX_FREERTOS_Init(void);
 /* USER CODE BEGIN PFP */
 void FDCAN_Config(void);
+static void FOC_ProcessCommandRequests1ms(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -96,7 +108,6 @@ void FDCAN_Config(void);
 int main(void)
 {
   /* USER CODE BEGIN 1 */
-  uint32_t background_last_tick = 0U;
 
   /* USER CODE END 1 */
 
@@ -140,8 +151,7 @@ int main(void)
     Error_Handler();
   }
   foc_platform_stm32g4_poll_regular_channels();
-  foc_motor_background(&g_foc_motor, foc_platform_stm32g4_get_command_unit());
-  background_last_tick = HAL_GetTick();
+  foc_motor_background(&g_foc_motor);
   if (HAL_UART_Receive_IT(&huart3, &g_uart_rx_byte, 1U) != HAL_OK)
   {
     foc_motor_latch_fault(&g_foc_motor, FOC_FAULT_INTERNAL);
@@ -150,13 +160,6 @@ int main(void)
 //  FDCAN_Config();
 
 
-/* 马鞍波测试
-	
-  test_config.type = FOC_MODULATION_TYPE_SVPWM;
-  test_config.max_duty = 0.95;
-  test_config.min_duty = 0.05;
-	
-*/
 
   /* USER CODE END 2 */
 
@@ -171,34 +174,12 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    uint32_t now_tick = HAL_GetTick();
-
-  /* 马鞍波测试
-      g_jscope_angle_rad += 0.01f;
-      if (g_jscope_angle_rad >= FOC_TWO_PI_F) {
-          g_jscope_angle_rad -= FOC_TWO_PI_F;
-      }
-      v_ab.alpha = 2.4f * cosf(g_jscope_angle_rad);
-      v_ab.beta  = 2.4f * sinf(g_jscope_angle_rad);
-      foc_modulation_run(&test_config, &v_ab, 24.0f, &duty);
-      g_jscope_alpha_v = v_ab.alpha;
-      g_jscope_beta_v = v_ab.beta;
-      g_jscope_duty_a = 10 * duty.duty_a - 5;
-      g_jscope_duty_b = 10 * duty.duty_b- 5;
-      g_jscope_duty_c = 10 * duty.duty_c- 5;
-  */
 
     /*
-     * 后台任务按 1 ms 节奏运行，但不阻塞主循环。
-     * 真正的 FOC 快环仍由 ADC 注入组中断驱动，这里只负责慢速命令和状态刷新。
+     * 后台任务�?1 ms 节奏运行，但不阻塞主循环�?
+     * 真正�?FOC 快环仍由 ADC 注入组中断驱动，这里只负责慢速命令和状态刷新�?
      */
 
-    if ((uint32_t)(now_tick - background_last_tick) >= 1U)
-    {
-      background_last_tick = now_tick;
-      foc_platform_stm32g4_poll_regular_channels();
-      foc_motor_background(&g_foc_motor, foc_platform_stm32g4_get_command_unit());
-    }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -215,9 +196,6 @@ void SystemClock_Config(void)
   RCC_OscInitTypeDef RCC_OscInitStruct = {0};
   RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
   RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
-
-  /** Configure the main internal regulator output voltage
-  */
   HAL_PWREx_ControlVoltageScaling(PWR_REGULATOR_VOLTAGE_SCALE1_BOOST);
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
@@ -235,8 +213,6 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
-  /** Initializes the CPU, AHB and APB buses clocks
-  */
   RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
                               |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
   RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
@@ -248,8 +224,6 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
-  /** Initializes the peripherals clocks
-  */
   PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_USART3|RCC_PERIPHCLK_ADC12
                               |RCC_PERIPHCLK_FDCAN;
   PeriphClkInit.Usart3ClockSelection = RCC_USART3CLKSOURCE_PCLK1;
@@ -263,13 +237,85 @@ void SystemClock_Config(void)
 
 /* USER CODE BEGIN 4 */
 
+void FOC_Background1ms(void)
+{
+  const foc_identification_result_t *id_result;
+
+  g_foc_motor.limits.deadtime_comp_voltage_v = g_foc_deadtime_comp_voltage_v;
+  FOC_ProcessCommandRequests1ms();
+  foc_platform_stm32g4_poll_regular_channels();
+  foc_motor_background(&g_foc_motor);
+
+  id_result = foc_motor_get_identification_result(&g_foc_motor);
+  if (id_result != NULL)
+  {
+    g_foc_phase_resistance_ohm = id_result->phase_resistance_ohm;
+    g_foc_phase_ld_h = id_result->ld_h;
+    g_foc_phase_lq_h = id_result->lq_h;
+    g_foc_identification_valid_mask = id_result->valid_mask;
+  }
+  g_foc_phase_resistance_done = g_foc_motor.PhaseResistance.Done;
+  g_foc_phase_resistance_fault = g_foc_motor.PhaseResistance.Fault;
+  g_foc_phase_inductance_done = g_foc_motor.PhaseInductance.Done;
+  g_foc_phase_inductance_fault = g_foc_motor.PhaseInductance.Fault;
+  g_foc_phase_inductance_h = g_foc_motor.PhaseInductance.InductanceH;
+}
+
+static void FOC_ProcessCommandRequests1ms(void)
+{
+  if (g_foc_clear_fault_request)
+  {
+    g_foc_clear_fault_request = false;
+    (void)foc_motor_clear_faults(&g_foc_motor);
+  }
+
+  if (g_foc_stop_request)
+  {
+    g_foc_stop_request = false;
+    foc_motor_set_run_request(&g_foc_motor, false);
+  }
+
+  if (g_foc_toggle_run_request)
+  {
+    g_foc_toggle_run_request = false;
+    foc_motor_set_run_request(&g_foc_motor, !g_foc_motor.run_request);
+  }
+
+  if (g_foc_start_request)
+  {
+    g_foc_start_request = false;
+    foc_motor_set_run_request(&g_foc_motor, true);
+  }
+
+  if (g_foc_measure_resistance_request)
+  {
+    g_foc_measure_resistance_request = false;
+    g_foc_phase_resistance_start_ok =
+      foc_motor_start_phase_resistance_measurement(&g_foc_motor);
+  }
+
+  if (g_foc_measure_ld_request)
+  {
+    g_foc_measure_ld_request = false;
+    g_foc_phase_inductance_start_ok =
+      foc_motor_start_phase_inductance_measurement(&g_foc_motor, true);
+  }
+
+  if (g_foc_measure_lq_request)
+  {
+    g_foc_measure_lq_request = false;
+    g_foc_phase_inductance_start_ok =
+      foc_motor_start_phase_inductance_measurement(&g_foc_motor, false);
+  }
+}
+
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
   /* Prevent unused argument(s) compilation warning */
   UNUSED(GPIO_Pin);
   if (Button3_Pin == GPIO_Pin)
   {
-    foc_motor_set_run_request(&g_foc_motor, !g_foc_motor.run_request);
+    g_foc_toggle_run_request = true;
   }
   /* NOTE: This function should not be modified, when the callback is needed,
            the HAL_GPIO_EXTI_Callback could be implemented in the user file
@@ -278,20 +324,32 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
-  /* Prevent unused argument(s) compilation warning */
-  UNUSED(huart);
-
-  if ((g_uart_rx_byte == 's') || (g_uart_rx_byte == 'S'))
+  if (huart == &huart3)
   {
-    foc_motor_set_run_request(&g_foc_motor, true);
-  }
-  else if ((g_uart_rx_byte == 'p') || (g_uart_rx_byte == 'P'))
-  {
-    foc_motor_set_run_request(&g_foc_motor, false);
-  }
-  else if ((g_uart_rx_byte == 'r') || (g_uart_rx_byte == 'R'))
-  {
-    (void)foc_motor_clear_faults(&g_foc_motor);
+    if ((g_uart_rx_byte == 's') || (g_uart_rx_byte == 'S'))
+    {
+      g_foc_start_request = true;
+    }
+    else if ((g_uart_rx_byte == 'p') || (g_uart_rx_byte == 'P'))
+    {
+      g_foc_stop_request = true;
+    }
+    else if ((g_uart_rx_byte == 'r') || (g_uart_rx_byte == 'R'))
+    {
+      g_foc_clear_fault_request = true;
+    }
+    else if ((g_uart_rx_byte == 'm') || (g_uart_rx_byte == 'M'))
+    {
+      g_foc_measure_resistance_request = true;
+    }
+    else if ((g_uart_rx_byte == 'd') || (g_uart_rx_byte == 'D'))
+    {
+      g_foc_measure_ld_request = true;
+    }
+    else if ((g_uart_rx_byte == 'q') || (g_uart_rx_byte == 'Q'))
+    {
+      g_foc_measure_lq_request = true;
+    }
   }
 
   HAL_UART_Receive_IT(&huart3, &g_uart_rx_byte, 1U);
@@ -318,7 +376,9 @@ void HAL_ADCEx_InjectedConvCpltCallback(ADC_HandleTypeDef *hadc)
     foc_motor_on_current_sample(&g_foc_motor, &g_adc_sample);
 
     if (!foc_platform_stm32g4_control_timing_end() &&
-        g_foc_motor.run_request)
+        (g_foc_motor.run_request ||
+         g_foc_motor.PhaseResistance.Enable ||
+         g_foc_motor.PhaseInductance.Enable))
     {
       foc_motor_latch_fault(&g_foc_motor, FOC_FAULT_CONTROL_TIMEOUT);
     }

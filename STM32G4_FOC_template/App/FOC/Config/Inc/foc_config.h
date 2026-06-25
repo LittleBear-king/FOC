@@ -33,14 +33,14 @@
  *
  * 模板工程已配置 TIM4 霍尔接口，因此默认先走霍尔闭环，方便首板安全调通。
  */
-#define FOC_CFG_FEEDBACK_SOURCE                    FOC_FEEDBACK_SOURCE_HALL
+#define FOC_CFG_FEEDBACK_SOURCE                    FOC_FEEDBACK_SOURCE_OPEN_LOOP
 
 /**
  * @brief 默认观测器类型。
  *
  * 即使闭环先使用霍尔，也保持磁链观测器在线运行，便于后续切换无感或对比调试。
  */
-#define FOC_CFG_OBSERVER_TYPE                      FOC_OBSERVER_TYPE_HFI
+#define FOC_CFG_OBSERVER_TYPE                      FOC_OBSERVER_TYPE_FLUX_PLL
 
 /**
  * @brief 默认电流采样拓扑。
@@ -56,6 +56,23 @@
  * @brief 默认 PWM 调制方式。
  */
 #define FOC_CFG_MODULATION_TYPE                    FOC_MODULATION_TYPE_SVPWM
+
+/**
+ * @brief 电机本体参数。
+ *
+ * 当前电机按 4 极，即 2 极对配置。线线电阻 0.4 ohm、线线电感 0.8 mH
+ * 按星形接法折算为相电阻 0.2 ohm、相电感 0.4 mH。
+ * 反电势按 6.6 V/krpm line-line RMS 换算，得到约 0.0257 Wb。
+ */
+#define FOC_CFG_MOTOR_PHASE_RESISTANCE_OHM         (0.20f)
+#define FOC_CFG_MOTOR_LD_H                         (0.0004f)
+#define FOC_CFG_MOTOR_LQ_H                         (0.0004f)
+#define FOC_CFG_MOTOR_PM_FLUX_LINKAGE_WB           (0.0182f)
+#define FOC_CFG_MOTOR_POLE_PAIRS                   (2.0f)
+#define FOC_CFG_MOTOR_CURRENT_LOOP_BANDWIDTH_RAD_S (1200.0f)
+#define FOC_CFG_MOTOR_SPEED_LOOP_BANDWIDTH_RAD_S   (60.0f)
+#define FOC_CFG_MOTOR_INERTIA                      (0.0f)
+#define FOC_CFG_MOTOR_DAMPING                      (0.0f)
 
 /**
  * @brief 霍尔角度附加偏置。

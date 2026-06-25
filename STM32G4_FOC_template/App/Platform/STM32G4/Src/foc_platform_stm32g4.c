@@ -20,6 +20,7 @@
 #include "tim.h"
 #include "usart.h"
 
+#include "common_perf.h"
 #include "foc_config.h"
 #include "foc_hall.h"
 #include "foc_math.h"
@@ -31,15 +32,12 @@ typedef struct
     foc_hall_t hall;
     uint32_t hall_last_edge_cycle;
     bool pwm_outputs_enabled;
-    bool control_timing_started;
-    bool control_period_valid;
-    bool control_period_fault;
-    uint32_t control_start_cycle;
-    uint32_t previous_control_start_cycle;
+    common_perf_loop_t control_perf_loop;
     foc_platform_control_timing_t control_timing;
 } foc_platform_stm32g4_context_t;
 
-static foc_platform_stm32g4_context_t g_platform_ctx;
+//static 
+foc_platform_stm32g4_context_t g_platform_ctx;
 
 static uint32_t foc_platform_stm32g4_seconds_to_cycles(float seconds)
 {
@@ -63,21 +61,36 @@ static float foc_platform_stm32g4_cycles_to_seconds(uint32_t cycles)
     return (float)cycles / (float)SystemCoreClock;
 }
 
+static float foc_platform_stm32g4_cycles_to_us(uint32_t cycles)
+{
+    return foc_platform_stm32g4_cycles_to_seconds(cycles) * 1000000.0f;
+}
+
 static void foc_platform_stm32g4_control_timing_init(void)
 {
-    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
-    DWT->CYCCNT = 0U;
-    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
-
-    g_platform_ctx.control_timing.execution_budget_cycles =
+    uint32_t execution_budget_cycles =
         foc_platform_stm32g4_seconds_to_cycles(FOC_CFG_SAMPLE_PERIOD_S *
                                                FOC_CFG_CONTROL_EXECUTION_BUDGET_RATIO);
-    g_platform_ctx.control_timing.period_limit_cycles =
+    uint32_t period_limit_cycles =
         foc_platform_stm32g4_seconds_to_cycles(FOC_CFG_SAMPLE_PERIOD_S *
                                                FOC_CFG_CONTROL_PERIOD_LIMIT_RATIO);
-    g_platform_ctx.control_timing_started = false;
-    g_platform_ctx.control_period_valid = false;
-    g_platform_ctx.control_period_fault = false;
+
+    common_perf_init();
+    common_perf_loop_init(&g_platform_ctx.control_perf_loop,
+                          execution_budget_cycles,
+                          period_limit_cycles);
+
+    (void)memset(&g_platform_ctx.control_timing,
+                 0,
+                 sizeof(g_platform_ctx.control_timing));
+    g_platform_ctx.control_timing.execution_budget_cycles =
+        execution_budget_cycles;
+    g_platform_ctx.control_timing.period_limit_cycles =
+        period_limit_cycles;
+    g_platform_ctx.control_timing.execution_budget_us =
+        foc_platform_stm32g4_cycles_to_us(execution_budget_cycles);
+    g_platform_ctx.control_timing.period_limit_us =
+        foc_platform_stm32g4_cycles_to_us(period_limit_cycles);
 }
 
 static uint32_t foc_platform_stm32g4_pwm_period_counts(void)
@@ -381,71 +394,50 @@ startup_failed:
 void foc_platform_stm32g4_control_timing_begin(void)
 {
     /*
-     * DWT->CYCCNT 是 Cortex-M4 内核的自由运行周期计数器，每个 CPU 时钟加 1。
-     * 这里在 FOC 快环入口读取它，用于监控：
-     * 1. 相邻两次快环入口之间的实际周期，检查中断是否延迟或丢失；
-     * 2. 本次快环的开始时刻，供 control_timing_end() 计算执行耗时。
-     *
-     * uint32_t 无符号减法能够自然处理 CYCCNT 计数器回绕。
+     * DWT->CYCCNT 由 common_perf_loop_t 作为通用 tick 源使用。
+     * 本函数只负责快环测点实例的 begin，以及把周期统计同步到平台调试结构。
      */
-    uint32_t now = DWT->CYCCNT;
+    common_perf_loop_begin(&g_platform_ctx.control_perf_loop);
 
-    /* 每拍先清除周期超限标志；若本次检查超限，下面会重新置位。 */
-    g_platform_ctx.control_period_fault = false;
-
-    /*
-     * 第一次进入快环时还没有“上一次入口时间”，因此跳过周期计算。
-     * 从第二次进入开始，period_cycles 才是有效的相邻入口间隔。
-     */
-    if (g_platform_ctx.control_period_valid)
-    {
-        uint32_t period_cycles = now - g_platform_ctx.previous_control_start_cycle;
-
-        /* 保存最近一次实际快环周期，并维护上电以来观测到的最大周期。 */
-        g_platform_ctx.control_timing.last_period_cycles = period_cycles;
-        if (period_cycles > g_platform_ctx.control_timing.max_period_cycles)
-        {
-            g_platform_ctx.control_timing.max_period_cycles = period_cycles;
-        }
-
-        /*
-         * 周期超过允许上限通常意味着高优先级中断阻塞、快环中断丢失，
-         * 或系统负载过高。这里只记录故障，后续由平台反馈/安全模块决定停机。
-         */
-        if (period_cycles > g_platform_ctx.control_timing.period_limit_cycles)
-        {
-            g_platform_ctx.control_period_fault = true;
-        }
-    }
-
-    /* 为下一拍周期测量保存入口时间。 */
-    g_platform_ctx.previous_control_start_cycle = now;
-    g_platform_ctx.control_period_valid = true;
-
-    /* 为本拍执行时间测量保存起点，由 control_timing_end() 读取并计算耗时。 */
-    g_platform_ctx.control_start_cycle = now;
-    g_platform_ctx.control_timing_started = true;
+    g_platform_ctx.control_timing.last_period_cycles =
+        g_platform_ctx.control_perf_loop.last_period_ticks;
+    g_platform_ctx.control_timing.max_period_cycles =
+        g_platform_ctx.control_perf_loop.max_period_ticks;
+    g_platform_ctx.control_timing.last_period_us =
+        foc_platform_stm32g4_cycles_to_us(
+            g_platform_ctx.control_timing.last_period_cycles);
+    g_platform_ctx.control_timing.max_period_us =
+        foc_platform_stm32g4_cycles_to_us(
+            g_platform_ctx.control_timing.max_period_cycles);
 }
 
 bool foc_platform_stm32g4_control_timing_end(void)
 {
-    uint32_t execution_cycles = 0U;
+    bool timing_ok =
+        common_perf_loop_end(&g_platform_ctx.control_perf_loop);
 
-    if (!g_platform_ctx.control_timing_started)
-    {
-        return false;
-    }
+    g_platform_ctx.control_timing.last_execution_cycles =
+        g_platform_ctx.control_perf_loop.last_execution_ticks;
+    g_platform_ctx.control_timing.max_execution_cycles =
+        g_platform_ctx.control_perf_loop.max_execution_ticks;
+    g_platform_ctx.control_timing.last_period_cycles =
+        g_platform_ctx.control_perf_loop.last_period_ticks;
+    g_platform_ctx.control_timing.max_period_cycles =
+        g_platform_ctx.control_perf_loop.max_period_ticks;
+    g_platform_ctx.control_timing.last_execution_us =
+        foc_platform_stm32g4_cycles_to_us(
+            g_platform_ctx.control_timing.last_execution_cycles);
+    g_platform_ctx.control_timing.max_execution_us =
+        foc_platform_stm32g4_cycles_to_us(
+            g_platform_ctx.control_timing.max_execution_cycles);
+    g_platform_ctx.control_timing.last_period_us =
+        foc_platform_stm32g4_cycles_to_us(
+            g_platform_ctx.control_timing.last_period_cycles);
+    g_platform_ctx.control_timing.max_period_us =
+        foc_platform_stm32g4_cycles_to_us(
+            g_platform_ctx.control_timing.max_period_cycles);
 
-    execution_cycles = DWT->CYCCNT - g_platform_ctx.control_start_cycle;
-    g_platform_ctx.control_timing.last_execution_cycles = execution_cycles;
-    if (execution_cycles > g_platform_ctx.control_timing.max_execution_cycles)
-    {
-        g_platform_ctx.control_timing.max_execution_cycles = execution_cycles;
-    }
-
-    g_platform_ctx.control_timing_started = false;
-    return (!g_platform_ctx.control_period_fault) &&
-           (execution_cycles <= g_platform_ctx.control_timing.execution_budget_cycles);
+    return timing_ok;
 }
 
 void foc_platform_stm32g4_get_control_timing(foc_platform_control_timing_t *timing)

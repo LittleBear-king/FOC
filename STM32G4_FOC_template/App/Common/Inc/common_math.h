@@ -21,6 +21,14 @@ extern "C" {
 #define COMMON_ONE_BY_SQRT3_F     (0.57735026919f)
 #define COMMON_SQRT3_BY_2_F       (0.86602540378f)
 
+#define COMMON_MATH_SIN_COS_BACKEND_MATHLIB    (0U)
+#define COMMON_MATH_SIN_COS_BACKEND_CMSIS_DSP  (1U)
+#define COMMON_MATH_SIN_COS_BACKEND_CORDIC     (2U)
+
+#ifndef COMMON_MATH_SIN_COS_BACKEND
+#define COMMON_MATH_SIN_COS_BACKEND COMMON_MATH_SIN_COS_BACKEND_CMSIS_DSP
+#endif
+
 /** @brief 将浮点数限制在指定闭区间内。 */
 float common_math_clampf(float value, float min_value, float max_value);
 

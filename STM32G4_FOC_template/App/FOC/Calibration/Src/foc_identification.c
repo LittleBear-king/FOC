@@ -135,11 +135,11 @@ void foc_phase_resistance_measurement_init(
     }
 
     memset(measurement, 0, sizeof(*measurement));
-    measurement->VoltageV = 0.2f;
-    measurement->VoltageStartV = 0.0f;
+    measurement->VoltageV = 0.7f;
+    measurement->VoltageStartV = 0.4f;
     measurement->RampTimeS = 0.05f;
     measurement->SampleTimeS = 0.2f;
-    measurement->MaxCurrentA = 1.0f;
+    measurement->MaxCurrentA = 2.5f;
     measurement->MinCurrentA = 0.1f;
     measurement->SweepPointCount = 5U;
 }
@@ -538,9 +538,9 @@ void foc_phase_inductance_measurement_init(
 
     memset(measurement, 0, sizeof(*measurement));
     measurement->DAxis = true;
-    measurement->VoltageV = 0.5f;
-    measurement->VoltageStartV = 0.0f;
-    measurement->MaxCurrentA = 1.0f;
+    measurement->VoltageV = 0.8f;
+    measurement->VoltageStartV = 0.4f;
+    measurement->MaxCurrentA = 2.5f;
     measurement->MinCurrentDeltaA = 0.05f;
     measurement->SweepPointCount = 5U;
     measurement->SamplesPerPoint = 128U;

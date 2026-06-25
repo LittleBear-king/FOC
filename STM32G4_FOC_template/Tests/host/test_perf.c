@@ -1,125 +1,107 @@
-/* Unit tests: generic performance timing helpers */
+/* Unit tests: DWT performance timing helpers */
 #include "unity.h"
 #include "common_perf.h"
 
-#include <stdint.h>
+#include "stm32g4xx.h"
 
-static uint32_t fake_counter;
+DWT_Type g_test_dwt;
+CoreDebug_Type g_test_core_debug;
+uint32_t SystemCoreClock;
 
-static uint32_t fake_read_counter(void *user_data)
+static void test_perf_init_enables_and_resets_dwt(void)
 {
-    return *(uint32_t *)user_data;
+    g_test_core_debug.DEMCR = 0U;
+    g_test_dwt.CTRL = 0U;
+    g_test_dwt.CYCCNT = 123U;
+
+    common_perf_init();
+
+    TEST_ASSERT_BITS_HIGH(CoreDebug_DEMCR_TRCENA_Msk,
+                          g_test_core_debug.DEMCR);
+    TEST_ASSERT_BITS_HIGH(DWT_CTRL_CYCCNTENA_Msk, g_test_dwt.CTRL);
+    TEST_ASSERT_EQUAL_UINT(0U, g_test_dwt.CYCCNT);
 }
 
-static void test_perf_timer_measures_elapsed_ticks_and_us(void)
+static void test_perf_now_reads_dwt_cycle_counter(void)
 {
-    common_perf_clock_t clock = {
-        fake_read_counter,
-        &fake_counter,
-        1000000U
-    };
-    common_perf_timer_t timer;
+    g_test_dwt.CYCCNT = 1234U;
 
-    fake_counter = 100U;
-    common_perf_timer_init(&timer, &clock);
-
-    TEST_ASSERT_TRUE(common_perf_timer_is_valid(&timer));
-    TEST_ASSERT_TRUE(common_perf_timer_start(&timer));
-
-    fake_counter = 350U;
-    TEST_ASSERT_TRUE(common_perf_timer_stop(&timer));
-
-    TEST_ASSERT_FALSE(common_perf_timer_is_running(&timer));
-    TEST_ASSERT_EQUAL_UINT(250U, common_perf_timer_elapsed_ticks(&timer));
-    TEST_ASSERT_FLOAT_WITHIN(0.001f,
-                             250.0f,
-                             common_perf_timer_elapsed_us(&timer));
+    TEST_ASSERT_EQUAL_UINT(1234U, common_perf_now());
 }
 
-static void test_perf_timer_handles_uint32_counter_wrap(void)
+static void test_perf_elapsed_since_handles_uint32_counter_wrap(void)
 {
-    common_perf_clock_t clock = {
-        fake_read_counter,
-        &fake_counter,
-        1000000U
-    };
-    common_perf_timer_t timer;
+    g_test_dwt.CYCCNT = 0x00000010U;
 
-    fake_counter = 0xFFFFFFF0U;
-    common_perf_timer_init(&timer, &clock);
-    TEST_ASSERT_TRUE(common_perf_timer_start(&timer));
-
-    fake_counter = 0x00000010U;
-    TEST_ASSERT_TRUE(common_perf_timer_stop(&timer));
-
-    TEST_ASSERT_EQUAL_UINT(32U, common_perf_timer_elapsed_ticks(&timer));
-    TEST_ASSERT_FLOAT_WITHIN(0.001f,
-                             32.0f,
-                             common_perf_timer_elapsed_us(&timer));
+    TEST_ASSERT_EQUAL_UINT(32U,
+                           common_perf_elapsed_since(0xFFFFFFF0U));
 }
 
-static void test_perf_ticks_to_us_uses_clock_frequency(void)
+static void test_perf_loop_tracks_period_execution_and_limits(void)
 {
-    common_perf_clock_t clock = {
-        fake_read_counter,
-        &fake_counter,
-        2000000U
-    };
+    common_perf_loop_t loop;
 
-    TEST_ASSERT_FLOAT_WITHIN(0.001f,
-                             250.0f,
-                             common_perf_ticks_to_us(&clock, 500U));
+    g_test_dwt.CYCCNT = 100U;
+    common_perf_loop_init(&loop, 50U, 80U);
+
+    TEST_ASSERT_TRUE(common_perf_loop_begin(&loop));
+
+    g_test_dwt.CYCCNT = 130U;
+    TEST_ASSERT_TRUE(common_perf_loop_end(&loop));
+    TEST_ASSERT_EQUAL_UINT(30U, loop.last_execution_ticks);
+    TEST_ASSERT_EQUAL_UINT(30U, loop.max_execution_ticks);
+    TEST_ASSERT_EQUAL_UINT(0U, loop.last_period_ticks);
+    TEST_ASSERT_FALSE(loop.execution_limit_exceeded);
+    TEST_ASSERT_FALSE(loop.period_limit_exceeded);
+
+    g_test_dwt.CYCCNT = 170U;
+    TEST_ASSERT_TRUE(common_perf_loop_begin(&loop));
+    TEST_ASSERT_EQUAL_UINT(70U, loop.last_period_ticks);
+    TEST_ASSERT_EQUAL_UINT(70U, loop.max_period_ticks);
+
+    g_test_dwt.CYCCNT = 230U;
+    TEST_ASSERT_FALSE(common_perf_loop_end(&loop));
+    TEST_ASSERT_EQUAL_UINT(60U, loop.last_execution_ticks);
+    TEST_ASSERT_EQUAL_UINT(60U, loop.max_execution_ticks);
+    TEST_ASSERT_TRUE(loop.execution_limit_exceeded);
+    TEST_ASSERT_FALSE(loop.period_limit_exceeded);
+
+    g_test_dwt.CYCCNT = 300U;
+    TEST_ASSERT_FALSE(common_perf_loop_begin(&loop));
+    TEST_ASSERT_EQUAL_UINT(130U, loop.last_period_ticks);
+    TEST_ASSERT_EQUAL_UINT(130U, loop.max_period_ticks);
+    TEST_ASSERT_FALSE(loop.execution_limit_exceeded);
+    TEST_ASSERT_TRUE(loop.period_limit_exceeded);
 }
 
-static void test_perf_rejects_invalid_clock(void)
+static void test_perf_loop_instances_are_independent(void)
 {
-    common_perf_clock_t missing_reader = {
-        0,
-        &fake_counter,
-        1000000U
-    };
-    common_perf_clock_t missing_frequency = {
-        fake_read_counter,
-        &fake_counter,
-        0U
-    };
-    common_perf_timer_t timer;
+    common_perf_loop_t loop_a;
+    common_perf_loop_t loop_b;
 
-    TEST_ASSERT_FALSE(common_perf_clock_is_valid(&missing_reader));
-    TEST_ASSERT_FALSE(common_perf_clock_is_valid(&missing_frequency));
+    common_perf_loop_init(&loop_a, 0U, 0U);
+    common_perf_loop_init(&loop_b, 0U, 0U);
 
-    common_perf_timer_init(&timer, &missing_reader);
-    TEST_ASSERT_FALSE(common_perf_timer_is_valid(&timer));
-    TEST_ASSERT_FALSE(common_perf_timer_start(&timer));
-    TEST_ASSERT_FALSE(common_perf_timer_stop(&timer));
-    TEST_ASSERT_EQUAL_UINT(0U, common_perf_timer_elapsed_ticks(&timer));
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, common_perf_timer_elapsed_us(&timer));
-}
+    g_test_dwt.CYCCNT = 10U;
+    TEST_ASSERT_TRUE(common_perf_loop_begin(&loop_a));
+    g_test_dwt.CYCCNT = 25U;
+    TEST_ASSERT_TRUE(common_perf_loop_begin(&loop_b));
+    g_test_dwt.CYCCNT = 45U;
+    TEST_ASSERT_TRUE(common_perf_loop_end(&loop_b));
+    g_test_dwt.CYCCNT = 70U;
+    TEST_ASSERT_TRUE(common_perf_loop_end(&loop_a));
 
-static void test_perf_stop_without_start_fails(void)
-{
-    common_perf_clock_t clock = {
-        fake_read_counter,
-        &fake_counter,
-        1000000U
-    };
-    common_perf_timer_t timer;
-
-    fake_counter = 10U;
-    common_perf_timer_init(&timer, &clock);
-
-    TEST_ASSERT_FALSE(common_perf_timer_stop(&timer));
-    TEST_ASSERT_EQUAL_UINT(0U, common_perf_timer_elapsed_ticks(&timer));
-    TEST_ASSERT_FLOAT_WITHIN(0.001f,
-                             0.0f,
-                             common_perf_timer_elapsed_us(&timer));
+    TEST_ASSERT_EQUAL_UINT(60U, loop_a.last_execution_ticks);
+    TEST_ASSERT_EQUAL_UINT(20U, loop_b.last_execution_ticks);
+    TEST_ASSERT_EQUAL_UINT(0U, loop_a.last_period_ticks);
+    TEST_ASSERT_EQUAL_UINT(0U, loop_b.last_period_ticks);
 }
 
 void test_perf_run_all(void)
 {
-    RUN_TEST(test_perf_timer_measures_elapsed_ticks_and_us);
-    RUN_TEST(test_perf_timer_handles_uint32_counter_wrap);
-    RUN_TEST(test_perf_ticks_to_us_uses_clock_frequency);
-    RUN_TEST(test_perf_rejects_invalid_clock);
-    RUN_TEST(test_perf_stop_without_start_fails);
+    RUN_TEST(test_perf_init_enables_and_resets_dwt);
+    RUN_TEST(test_perf_now_reads_dwt_cycle_counter);
+    RUN_TEST(test_perf_elapsed_since_handles_uint32_counter_wrap);
+    RUN_TEST(test_perf_loop_tracks_period_execution_and_limits);
+    RUN_TEST(test_perf_loop_instances_are_independent);
 }

@@ -28,6 +28,18 @@ typedef enum
     FOC_MIT_MODE_POSITION
 } foc_mit_mode_t;
 
+typedef enum
+{
+    FOC_MOTOR_CONTROL_STATE_CURRENT_OFFSET_CALIBRATION = 0U,
+    FOC_MOTOR_CONTROL_STATE_STOPPED,
+    FOC_MOTOR_CONTROL_STATE_ROTOR_ALIGNMENT,
+    FOC_MOTOR_CONTROL_STATE_IDENT_RESISTANCE,
+    FOC_MOTOR_CONTROL_STATE_IDENT_INDUCTANCE,
+    FOC_MOTOR_CONTROL_STATE_OUTPUT_VOLTAGE_TEST,
+    FOC_MOTOR_CONTROL_STATE_CURRENT_CONTROL,
+    FOC_MOTOR_CONTROL_STATE_FAULT
+} foc_motor_control_state_t;
+
 typedef struct
 {
     float CarrierSin;
@@ -52,12 +64,14 @@ typedef struct
     foc_control_angle_t ControlElectricalAngle;
     foc_control_angle_t HallElectricalAngle;
     foc_control_angle_t ObserverElectricalAngle;
+    bool ObserverControlReady;
 
     foc_dq_t CurrentDQMeasA;
     foc_dq_t CurrentDQRefA;
 
     float VdDecouple;
     float VqDecouple;
+    float VoltageLimitV;
 
     foc_dq_t VoltageDQOutV;
     foc_alpha_beta_t VoltageABOutV;
@@ -96,16 +110,41 @@ typedef struct
 
 typedef struct
 {
+    volatile bool Enable;
+    volatile bool Active;
+    volatile bool Done;
+    volatile bool Fault;
+    volatile float LineResistanceOhm;
+    volatile float LineVoltageV;
+    volatile float LineVoltageStartV;
+    volatile float RampTimeS;
+    volatile float SampleTimeS;
+    volatile float MaxCurrentA;
+    volatile float ElapsedS;
+    volatile float VoltageRefV;
+    volatile float LineCurrentA;
+    volatile float CurrentAvgA;
+    volatile float EstimatedLineVoltageV;
+    volatile float EffectiveGain;
+    volatile uint32_t SampleCount;
+    volatile float CurrentSumA;
+} foc_output_voltage_test_t;
+
+typedef struct
+{
     foc_current_sense_t CurrentSense;
     foc_port_t port;
 
     bool run_request;
     uint32_t fault_flags;
+    foc_motor_control_state_t ControlState;
 
     foc_motor_params_t MotorParams;
     foc_limits_t limits;
 
+    foc_dq_t RequestedCurrentDQRefA;
     foc_motor_mit_controller_t MitController;
+    foc_output_voltage_test_t OutputVoltageTest;
     foc_rotor_alignment_t RotorAlignment;
     foc_phase_resistance_measurement_t PhaseResistance;
     foc_phase_inductance_measurement_t PhaseInductance;
@@ -125,11 +164,26 @@ void foc_motor_reset(foc_motor_t *motor);
 
 void foc_motor_set_run_request(foc_motor_t *motor, bool enable);
 
+void foc_motor_set_mit_command(foc_motor_t *motor,
+                               const foc_motor_mit_controller_t *command);
+
+void foc_motor_disable_mit(foc_motor_t *motor);
+
 bool foc_motor_clear_faults(foc_motor_t *motor);
 
 void foc_motor_latch_fault(foc_motor_t *motor, uint32_t fault_flags);
 
-void foc_motor_background(foc_motor_t *motor, float command_unit);
+bool foc_motor_start_phase_resistance_measurement(foc_motor_t *motor);
+
+bool foc_motor_start_phase_inductance_measurement(foc_motor_t *motor,
+                                                  bool d_axis);
+
+bool foc_motor_start_output_voltage_test(foc_motor_t *motor);
+
+const foc_identification_result_t *
+foc_motor_get_identification_result(const foc_motor_t *motor);
+
+void foc_motor_background(foc_motor_t *motor);
 
 void foc_motor_on_current_sample(foc_motor_t *motor,
                                  const foc_adc_raw_sample_t *sample);
