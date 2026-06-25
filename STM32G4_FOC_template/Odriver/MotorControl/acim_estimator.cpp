@@ -1,6 +1,7 @@
 
 #include "acim_estimator.hpp"
 #include <board.h>
+#include "utils.hpp"
 
 void AcimEstimator::update(uint32_t timestamp)  {
     std::optional<float> rotor_phase = rotor_phase_src_.present();

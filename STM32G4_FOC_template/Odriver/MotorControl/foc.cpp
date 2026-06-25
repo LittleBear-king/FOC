@@ -1,8 +1,11 @@
 
 #include "foc.hpp"
 #include <board.h>
+#include "utils.hpp"
 
-Motor::Error AlphaBetaFrameController::on_measurement(
+using Motor = ODriveIntf::MotorIntf;
+
+ODriveIntf::MotorIntf::Error AlphaBetaFrameController::on_measurement(
             std::optional<float> vbus_voltage,
             std::optional<std::array<float, 3>> currents,
             uint32_t input_timestamp) {
@@ -11,7 +14,7 @@ Motor::Error AlphaBetaFrameController::on_measurement(
     
     if (currents.has_value()) {
         // Clarke transform
-        Ialpha_beta = {
+        Ialpha_beta = float2D{
             (*currents)[0],
             one_by_sqrt3 * ((*currents)[1] - (*currents)[2])
         };
@@ -20,11 +23,11 @@ Motor::Error AlphaBetaFrameController::on_measurement(
     return on_measurement(vbus_voltage, Ialpha_beta, input_timestamp);
 }
 
-Motor::Error AlphaBetaFrameController::get_output(
+ODriveIntf::MotorIntf::Error AlphaBetaFrameController::get_output(
             uint32_t output_timestamp, float (&pwm_timings)[3],
             std::optional<float>* ibus) {
     std::optional<float2D> mod_alpha_beta;
-    Motor::Error status = get_alpha_beta_output(output_timestamp, &mod_alpha_beta, ibus);
+    ODriveIntf::MotorIntf::Error status = get_alpha_beta_output(output_timestamp, &mod_alpha_beta, ibus);
     
     if (status != Motor::ERROR_NONE) {
         return status;
@@ -52,7 +55,7 @@ void FieldOrientedController::reset() {
     power_ = 0.0f;
 }
 
-Motor::Error FieldOrientedController::on_measurement(
+ODriveIntf::MotorIntf::Error FieldOrientedController::on_measurement(
         std::optional<float> vbus_voltage, std::optional<float2D> Ialpha_beta,
         uint32_t input_timestamp) {
     // Store the measurements for later processing.
@@ -170,7 +173,7 @@ ODriveIntf::MotorIntf::Error FieldOrientedController::get_alpha_beta_output(
     final_v_alpha_ = mod_to_V * mod_alpha;
     final_v_beta_ = mod_to_V * mod_beta;
 
-    *mod_alpha_beta = {mod_alpha, mod_beta};
+    *mod_alpha_beta = float2D{mod_alpha, mod_beta};
 
     if (Idq.has_value()) {
         auto [Id, Iq] = *Idq;

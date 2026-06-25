@@ -176,8 +176,8 @@ int main(void)
   {
 
     /*
-     * 后台任务�?1 ms 节奏运行，但不阻塞主循环�?
-     * 真正�?FOC 快环仍由 ADC 注入组中断驱动，这里只负责慢速命令和状态刷新�?
+     * 后台任务�?1 ms 节奏运行，但不阻塞主循环�?
+     * 真正�?FOC 快环仍由 ADC 注入组中断驱动，这里只负责慢速命令和状态刷新�?
      */
 
     /* USER CODE END WHILE */
@@ -196,6 +196,9 @@ void SystemClock_Config(void)
   RCC_OscInitTypeDef RCC_OscInitStruct = {0};
   RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
   RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
+
+  /** Configure the main internal regulator output voltage
+  */
   HAL_PWREx_ControlVoltageScaling(PWR_REGULATOR_VOLTAGE_SCALE1_BOOST);
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
@@ -213,6 +216,8 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
+  /** Initializes the CPU, AHB and APB buses clocks
+  */
   RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
                               |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
   RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
@@ -224,6 +229,8 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
+  /** Initializes the peripherals clocks
+  */
   PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_USART3|RCC_PERIPHCLK_ADC12
                               |RCC_PERIPHCLK_FDCAN;
   PeriphClkInit.Usart3ClockSelection = RCC_USART3CLKSOURCE_PCLK1;

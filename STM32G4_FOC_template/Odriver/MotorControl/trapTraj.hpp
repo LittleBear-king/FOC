@@ -1,6 +1,8 @@
 #ifndef _TRAP_TRAJ_H
 #define _TRAP_TRAJ_H
 
+class Axis;
+
 class TrapezoidalTrajectory {
 public:
     struct Config_t {

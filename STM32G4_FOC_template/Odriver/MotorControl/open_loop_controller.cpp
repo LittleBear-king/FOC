@@ -1,6 +1,7 @@
 
 #include "open_loop_controller.hpp"
 #include <board.h>
+#include "utils.hpp"
 
 void OpenLoopController::update(uint32_t timestamp) {
     auto [prev_Id, prev_Iq] = Idq_setpoint_.previous().value_or(float2D{0.0f, 0.0f});
@@ -13,11 +14,11 @@ void OpenLoopController::update(uint32_t timestamp) {
 
     float dt = (float)(timestamp - timestamp_) / (float)TIM_1_8_CLOCK_HZ;
     
-    Idq_setpoint_ = {
+    Idq_setpoint_ = float2D{
         std::clamp(target_current_, prev_Id - max_current_ramp_ * dt, prev_Id + max_current_ramp_ * dt),
         0.0f
     };
-    Vdq_setpoint_ = {
+    Vdq_setpoint_ = float2D{
         std::clamp(target_voltage_, prev_Vd - max_voltage_ramp_ * dt, prev_Vd + max_voltage_ramp_ * dt),
         0.0f
     };
