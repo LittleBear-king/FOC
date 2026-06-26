@@ -1,0 +1,26 @@
+
+
+OpenDocument="debug.jdebug", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Tools/ozone/debug.jdebug", Line=0
+OpenDocument="main.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Core/Src/main.c", Line=100
+OpenDocument="startup_stm32g431xx.s", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/startup_stm32g431xx.s", Line=54
+OpenDocument="foc_platform_stm32g4.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/App/Platform/STM32G4/Src/foc_platform_stm32g4.c", Line=88
+OpenDocument="foc_motor.h", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/App/FOC/Inc/foc_motor.h", Line=128
+OpenDocument="tasks.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Middlewares/Third_Party/FreeRTOS/Source/tasks.c", Line=3414
+OpenDocument="stm32g4xx_hal.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal.c", Line=129
+OpenDocument="stm32g4xx_hal_tim_ex.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_tim_ex.c", Line=1198
+OpenToolbar="Debug", Floating=0, x=0, y=0
+OpenWindow="Registers 1", DockArea=LEFT, x=0, y=1, w=300, h=222, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0, FilteredItems=[], RefreshRate=1
+OpenWindow="Source Files", DockArea=LEFT, x=0, y=0, w=300, h=205, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Disassembly", DockArea=LEFT, x=0, y=2, w=300, h=198, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Memory 1", DockArea=BOTTOM, x=1, y=0, w=963, h=319, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0, EditorAddress=0x0
+OpenWindow="Watched Data 1", DockArea=RIGHT, x=0, y=0, w=653, h=496, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Functions", DockArea=RIGHT, x=0, y=1, w=653, h=130, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Console", DockArea=BOTTOM, x=0, y=0, w=956, h=319, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+SmartViewPlugin="", Page="", Toolbar="Hidden", Window="SmartView 1"
+TableHeader="Functions", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Address";"Size";"#Insts";"Source"], ColWidths=[1266;100;100;100;494]
+TableHeader="Source Files", SortCol="File", SortOrder="ASCENDING", VisibleCols=["File";"Status";"Size";"#Insts";"Path"], ColWidths=[27;27;27;27;680]
+TableHeader="Power Sampling", SortCol="None", SortOrder="ASCENDING", VisibleCols=["Index";"Time";"Ch 0"], ColWidths=[100;100;100]
+TableHeader="Registers 1", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Value";"Description"], ColWidths=[100;105;152]
+TableHeader="Watched Data 1", SortCol="Expression", SortOrder="ASCENDING", VisibleCols=["Expression";"Value";"Location";"Refresh"], ColWidths=[190;230;82;151]
+TableHeader="RegisterSelectionDialog", SortCol="None", SortOrder="ASCENDING", VisibleCols=[], ColWidths=[]
+WatchedExpression="g_foc_motor", Window=Watched Data 1

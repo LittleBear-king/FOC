@@ -88,9 +88,10 @@ void Axis::clear_config() {
     config_.can.node_id = axis_num_;
 }
 
-static void run_state_machine_loop_wrapper(void* ctx) {
-    reinterpret_cast<Axis*>(ctx)->run_state_machine_loop();
-    reinterpret_cast<Axis*>(ctx)->thread_id_valid_ = false;
+static void run_state_machine_loop_wrapper(const void* ctx) {
+    Axis* axis = const_cast<Axis*>(reinterpret_cast<const Axis*>(ctx));
+    axis->run_state_machine_loop();
+    axis->thread_id_valid_ = false;
 }
 
 // @brief Starts run_state_machine_loop in a new thread

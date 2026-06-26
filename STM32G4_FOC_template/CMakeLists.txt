@@ -40,36 +40,6 @@ add_executable(${CMAKE_PROJECT_NAME})
 # Add STM32CubeMX generated sources
 add_subdirectory(cmake/stm32cubemx)
 
-set(ODRIVE_FIRMWARE_DIR ${CMAKE_SOURCE_DIR}/../ODrive-master/Firmware)
-
-add_library(odrive_motorcontrol OBJECT
-    Odriver/MotorControl/arm_sin_f32.c
-    Odriver/MotorControl/arm_cos_f32.c
-    Odriver/MotorControl/utils.cpp
-    Odriver/MotorControl/trapTraj.cpp
-    Odriver/MotorControl/acim_estimator.cpp
-    Odriver/MotorControl/open_loop_controller.cpp
-    Odriver/MotorControl/foc.cpp
-)
-
-target_include_directories(odrive_motorcontrol PRIVATE
-    Odriver/Port
-    Odriver/MotorControl
-    Drivers/CMSIS/DSP/Include
-    ${ODRIVE_FIRMWARE_DIR}
-    ${ODRIVE_FIRMWARE_DIR}/fibre-cpp/include
-)
-
-target_compile_definitions(odrive_motorcontrol PRIVATE
-    ARM_MATH_CM4
-    __FPU_PRESENT=1
-    __TARGET_FPU_VFP
-)
-
-target_link_libraries(odrive_motorcontrol PRIVATE
-    stm32cubemx
-)
-
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined library search paths
@@ -77,37 +47,34 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
-    App/Common/Src/common_math.c
-    App/Common/Src/common_pi.c
-    App/Common/Src/common_filter.c
-    App/Common/Src/common_ramp.c
-    App/Common/Src/common_crc.c
-    App/Common/Src/common_perf.c
-    App/FOC/Runtime/Src/foc_motor.c
-    App/FOC/Angle/Src/foc_angle.c
-    App/FOC/Math/Src/foc_math.c
-    App/FOC/Config/Src/foc_parameters.c
-    App/FOC/Control/Src/foc_control.c
-    App/FOC/Control/Src/foc_modulation.c
-    App/FOC/Control/Src/foc_deadtime.c
-    App/FOC/Control/Src/foc_torque.c
-    App/FOC/Control/Src/foc_position.c
-    App/FOC/Control/Src/foc_trajectory.c
-    App/FOC/Observer/Src/foc_observer.c
-    App/FOC/Observer/Src/foc_observer_flux_pll.c
-    App/FOC/Observer/Src/foc_observer_smo.c
-    App/FOC/Observer/Src/foc_observer_hfi.c
-    App/FOC/Startup/Src/foc_startup.c
-    App/FOC/CurrentSense/Src/foc_current_sense.c
-    App/FOC/Sensor/Src/foc_hall.c
-    App/FOC/Sensor/Src/foc_encoder.c
-    App/FOC/Safety/Src/foc_safety.c
-    App/FOC/Calibration/Src/foc_identification.c
-    App/FOC/Calibration/Src/foc_pid_autotune.c
-    App/FOC/MultiAxis/Src/foc_sync.c
-    App/FOC/NVM/Src/foc_nvm.c
-    App/Protocol/CANopen/Src/co_core.c
-    App/Platform/STM32G4/Src/foc_platform_stm32g4.c
+    Odriver/Drivers/STM32/stm32_gpio.cpp
+    Odriver/Drivers/STM32/stm32_spi_arbiter.cpp
+    Odriver/Drivers/STM32/stm32_system.cpp
+    Odriver/Port/nvm_g4_stub.c
+    Odriver/communication/communication.cpp
+    Odriver/Port/i2c_stub.cpp
+    Odriver/communication/interface_uart.cpp
+    Odriver/communication/interface_usb.cpp
+    Odriver/Port/can_stub.cpp
+    Odriver/autogen/version.c
+    Odriver/MotorControl/acim_estimator.cpp
+    Odriver/MotorControl/axis.cpp
+    Odriver/MotorControl/controller.cpp
+    Odriver/MotorControl/encoder.cpp
+    Odriver/MotorControl/endstop.cpp
+    Odriver/MotorControl/foc.cpp
+    Odriver/MotorControl/low_level.cpp
+    Odriver/MotorControl/mechanical_brake.cpp
+    Odriver/MotorControl/motor.cpp
+    Odriver/MotorControl/open_loop_controller.cpp
+    Odriver/MotorControl/oscilloscope.cpp
+    Odriver/MotorControl/pwm_input.cpp
+    Odriver/MotorControl/sensorless_estimator.cpp
+    Odriver/MotorControl/thermistor.cpp
+    Odriver/MotorControl/trapTraj.cpp
+    Odriver/MotorControl/utils.cpp
+    Odriver/MotorControl/main.cpp
+    Odriver/Port/board.cpp
 )
 
 # Add include paths
@@ -128,6 +95,11 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     App/FOC/NVM/Inc
     App/Platform/STM32G4/Inc
     App/Protocol/CANopen/Inc
+    Odriver
+    Odriver/Port
+    Odriver/MotorControl
+    Odriver/communication
+    Odriver/fibre-cpp/include
 )
 
 # Add project symbols (macros)
@@ -135,6 +107,10 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     ARM_MATH_CM4
     __FPU_PRESENT=1
     __TARGET_FPU_VFP
+)
+
+target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE
+    $<$<COMPILE_LANGUAGE:CXX>:-frtti>
 )
 
 # Remove wrong libob.a library dependency when using cpp files

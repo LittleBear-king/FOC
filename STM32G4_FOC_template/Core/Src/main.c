@@ -22,21 +22,21 @@
 #include "cmsis_os.h"
 #include "adc.h"
 #include "comp.h"
+#include "cordic.h"
+#include "crc.h"
 #include "dac.h"
 #include "dma.h"
-#include "fdcan.h"
+#include "fmac.h"
 #include "opamp.h"
+#include "spi.h"
 #include "tim.h"
 #include "usart.h"
+#include "usb_device.h"
 #include "gpio.h"
+#include "usb_device.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include <stdbool.h>
-#include <stdio.h>
-#include "foc.h"
-#include "foc_config.h"
-#include "foc_platform_stm32g4.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -56,6 +56,7 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
+#if 0
 FDCAN_RxHeaderTypeDef RxHeader;
 FDCAN_TxHeaderTypeDef TxHeader;
 uint8_t RxData[8] = {0};
@@ -63,7 +64,9 @@ uint8_t TxData[8] = {0};
 
 static foc_port_t g_foc_port;
 static foc_motor_t g_foc_motor;
+#if 0
 static foc_adc_raw_sample_t g_adc_sample;
+#endif
 static uint8_t g_uart_rx_byte = 0U;
 static volatile bool g_foc_start_request = false;
 static volatile bool g_foc_stop_request = false;
@@ -84,6 +87,7 @@ volatile float g_foc_phase_lq_h = 0.0f;
 volatile float g_foc_phase_inductance_h = 0.0f;
 volatile float g_foc_deadtime_comp_voltage_v = FOC_CFG_DEADTIME_COMP_VOLTAGE_V;
 volatile uint32_t g_foc_identification_valid_mask = 0U;
+#endif
 
 
 /* USER CODE END PV */
@@ -93,7 +97,6 @@ void SystemClock_Config(void);
 void MX_FREERTOS_Init(void);
 /* USER CODE BEGIN PFP */
 void FDCAN_Config(void);
-static void FOC_ProcessCommandRequests1ms(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -105,6 +108,7 @@ static void FOC_ProcessCommandRequests1ms(void);
   * @brief  The application entry point.
   * @retval int
   */
+#if 0
 int main(void)
 {
   /* USER CODE BEGIN 1 */
@@ -140,11 +144,16 @@ int main(void)
   MX_COMP1_Init();
   MX_DAC1_Init();
   MX_DAC3_Init();
-  MX_FDCAN1_Init();
   MX_TIM4_Init();
+  MX_SPI3_Init();
+  MX_CORDIC_Init();
+  MX_CRC_Init();
+  MX_FMAC_Init();
+  MX_USB_Device_Init();
   /* USER CODE BEGIN 2 */
   foc_platform_stm32g4_init_port(&g_foc_port);
   foc_motor_init(&g_foc_motor, &g_foc_port);
+  odrive_board_low_level_init();
   if (!foc_platform_stm32g4_start())
   {
     foc_motor_latch_fault(&g_foc_motor, FOC_FAULT_INTERNAL);
@@ -163,8 +172,7 @@ int main(void)
 
   /* USER CODE END 2 */
 
-  /* Init scheduler */
-  osKernelInitialize();  /* Call init function for freertos objects (in freertos.c) */
+  /* Call init function for freertos objects (in freertos.c) */
   MX_FREERTOS_Init();
   /* Start scheduler */
   osKernelStart();
@@ -186,6 +194,7 @@ int main(void)
   }
   /* USER CODE END 3 */
 }
+#endif
 
 /**
   * @brief System Clock Configuration
@@ -203,14 +212,16 @@ void SystemClock_Config(void)
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
-  RCC_OscInitStruct.HSEState = RCC_HSE_ON;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_HSI48;
+  RCC_OscInitStruct.HSIState = RCC_HSI_ON;
+  RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+  RCC_OscInitStruct.HSI48State = RCC_HSI48_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
-  RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
-  RCC_OscInitStruct.PLL.PLLM = RCC_PLLM_DIV3;
-  RCC_OscInitStruct.PLL.PLLN = 40;
+  RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
+  RCC_OscInitStruct.PLL.PLLM = RCC_PLLM_DIV4;
+  RCC_OscInitStruct.PLL.PLLN = 85;
   RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV2;
-  RCC_OscInitStruct.PLL.PLLQ = RCC_PLLQ_DIV2;
+  RCC_OscInitStruct.PLL.PLLQ = RCC_PLLQ_DIV6;
   RCC_OscInitStruct.PLL.PLLR = RCC_PLLR_DIV2;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
   {
@@ -231,10 +242,10 @@ void SystemClock_Config(void)
   }
   /** Initializes the peripherals clocks
   */
-  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_USART3|RCC_PERIPHCLK_ADC12
-                              |RCC_PERIPHCLK_FDCAN;
+  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_USART3|RCC_PERIPHCLK_USB
+                              |RCC_PERIPHCLK_ADC12;
   PeriphClkInit.Usart3ClockSelection = RCC_USART3CLKSOURCE_PCLK1;
-  PeriphClkInit.FdcanClockSelection = RCC_FDCANCLKSOURCE_PCLK1;
+  PeriphClkInit.UsbClockSelection = RCC_USBCLKSOURCE_HSI48;
   PeriphClkInit.Adc12ClockSelection = RCC_ADC12CLKSOURCE_SYSCLK;
   if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
   {
@@ -243,6 +254,7 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
+#if 0
 
 void FOC_Background1ms(void)
 {
@@ -372,6 +384,7 @@ int fputc(int ch, FILE *f)
  return ch;
 }
 
+#if 0
 void HAL_ADCEx_InjectedConvCpltCallback(ADC_HandleTypeDef *hadc)
 {
   /* Prevent unused argument(s) compilation warning */
@@ -395,6 +408,15 @@ void HAL_ADCEx_InjectedConvCpltCallback(ADC_HandleTypeDef *hadc)
             function HAL_ADCEx_InjectedConvCpltCallback must be implemented in the user file.
   */
 }
+#endif
+
+#if 0
+void HAL_ADCEx_InjectedConvCpltCallback(ADC_HandleTypeDef *hadc)
+{
+  /* Moved to Odriver/Port/board.cpp while the fast-loop path is rebuilt. */
+  UNUSED(hadc);
+}
+#endif
 
 void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim)
 {
@@ -436,6 +458,7 @@ void FDCAN_Config(void)
 
   HAL_FDCAN_Start(&hfdcan1);
 }
+#endif
 /* USER CODE END 4 */
 
 /**

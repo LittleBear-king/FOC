@@ -1,4 +1,44 @@
 
+#ifndef ODRIVE_USE_FULL_MAIN
+#define ODRIVE_USE_FULL_MAIN 1
+#endif
+
+#if !ODRIVE_USE_FULL_MAIN
+
+#include "board.h"
+#include "cmsis_os.h"
+#include "usart.h"
+
+extern "C" void MX_FREERTOS_Init(void);
+
+extern "C" int main(void) {
+    system_init();
+
+    if (!board_init()) {
+        for (;;) {
+        }
+    }
+
+    start_timers();
+
+    osKernelInitialize();
+    MX_FREERTOS_Init();
+    osKernelStart();
+
+    for (;;) {
+    }
+}
+
+#else
+
+/*
+ * ODrive original main flow.
+ *
+ * Keep this branch in the file as the migration target. It is not enabled yet
+ * because it needs the full ODrive object graph, config manager, communication
+ * stack, RTOS task definitions, and board support symbols to be ported first.
+ */
+
 #define __MAIN_CPP__
 #include "odrive_main.h"
 #include "nvm_config.hpp"
@@ -264,13 +304,13 @@ void vApplicationIdleHook(void) {
         odrv.system_stats_.min_heap_space = xPortGetMinimumEverFreeHeapSize();
 
         uint32_t min_stack_space[AXIS_COUNT];
-        std::transform(axes.begin(), axes.end(), std::begin(min_stack_space), [](auto& axis) { return uxTaskGetStackHighWaterMark(axis.thread_id_) * sizeof(StackType_t); });
+        std::transform(axes.begin(), axes.end(), std::begin(min_stack_space), [](auto& axis) { return uxTaskGetStackHighWaterMark((TaskHandle_t)axis.thread_id_) * sizeof(StackType_t); });
         odrv.system_stats_.max_stack_usage_axis = axes[0].stack_size_ - *std::min_element(std::begin(min_stack_space), std::end(min_stack_space));
-        odrv.system_stats_.max_stack_usage_usb = stack_size_usb_thread - uxTaskGetStackHighWaterMark(usb_thread) * sizeof(StackType_t);
-        odrv.system_stats_.max_stack_usage_uart = stack_size_uart_thread - uxTaskGetStackHighWaterMark(uart_thread) * sizeof(StackType_t);
-        odrv.system_stats_.max_stack_usage_startup = stack_size_default_task - uxTaskGetStackHighWaterMark(defaultTaskHandle) * sizeof(StackType_t);
-        odrv.system_stats_.max_stack_usage_can = odrv.can_.stack_size_ - uxTaskGetStackHighWaterMark(odrv.can_.thread_id_) * sizeof(StackType_t);
-        odrv.system_stats_.max_stack_usage_analog =  stack_size_analog_thread - uxTaskGetStackHighWaterMark(analog_thread) * sizeof(StackType_t);
+        odrv.system_stats_.max_stack_usage_usb = stack_size_usb_thread - uxTaskGetStackHighWaterMark((TaskHandle_t)usb_thread) * sizeof(StackType_t);
+        odrv.system_stats_.max_stack_usage_uart = stack_size_uart_thread - uxTaskGetStackHighWaterMark((TaskHandle_t)uart_thread) * sizeof(StackType_t);
+        odrv.system_stats_.max_stack_usage_startup = stack_size_default_task - uxTaskGetStackHighWaterMark((TaskHandle_t)defaultTaskHandle) * sizeof(StackType_t);
+        odrv.system_stats_.max_stack_usage_can = odrv.can_.stack_size_ - uxTaskGetStackHighWaterMark((TaskHandle_t)odrv.can_.thread_id_) * sizeof(StackType_t);
+        odrv.system_stats_.max_stack_usage_analog =  stack_size_analog_thread - uxTaskGetStackHighWaterMark((TaskHandle_t)analog_thread) * sizeof(StackType_t);
 
         odrv.system_stats_.stack_size_axis = axes[0].stack_size_;
         odrv.system_stats_.stack_size_usb = stack_size_usb_thread;
@@ -485,6 +525,7 @@ uint32_t ODrive::get_interrupt_status(int32_t irqn) {
 
 /** @brief For diagnostics only */
 uint32_t ODrive::get_dma_status(uint8_t stream_num) {
+#if defined(DMA1_Stream0) && defined(DMA_SxCR_CHSEL_Msk)
     DMA_Stream_TypeDef* streams[] = {
         DMA1_Stream0, DMA1_Stream1, DMA1_Stream2, DMA1_Stream3, DMA1_Stream4, DMA1_Stream5, DMA1_Stream6, DMA1_Stream7,
         DMA2_Stream0, DMA2_Stream1, DMA2_Stream2, DMA2_Stream3, DMA2_Stream4, DMA2_Stream5, DMA2_Stream6, DMA2_Stream7
@@ -502,6 +543,10 @@ uint32_t ODrive::get_dma_status(uint8_t stream_num) {
     uint8_t channel = ((stream->CR & DMA_SxCR_CHSEL_Msk) >> DMA_SxCR_CHSEL_Pos);
     uint8_t priority = ((stream->CR & DMA_SxCR_PL_Msk) >> DMA_SxCR_PL_Pos);
     return (is_reset ? 0 : 0x80000000) | ((channel & 0x7) << 2) | (priority & 0x3);
+#else
+    (void)stream_num;
+    return 0;
+#endif
 }
 
 uint32_t ODrive::get_gpio_states() {
@@ -516,7 +561,7 @@ uint32_t ODrive::get_gpio_states() {
 /**
  * @brief Main thread started from main().
  */
-static void rtos_main(void*) {
+static void rtos_main(void const*) {
     // Init USB device
     MX_USB_DEVICE_Init();
 
@@ -586,7 +631,7 @@ static void rtos_main(void*) {
     odrv.system_stats_.fully_booted = true;
 
     // Main thread finished starting everything and can delete itself now (yes this is legal).
-    vTaskDelete(defaultTaskHandle);
+    vTaskDelete((TaskHandle_t)defaultTaskHandle);
 }
 
 /**
@@ -844,3 +889,5 @@ extern "C" int main(void) {
     
     for (;;);
 }
+
+#endif

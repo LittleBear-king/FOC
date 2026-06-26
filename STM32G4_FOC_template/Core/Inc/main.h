@@ -54,7 +54,7 @@ extern "C" {
 void Error_Handler(void);
 
 /* USER CODE BEGIN EFP */
-void FOC_Background1ms(void);
+void odrive_background_task_1ms(void);
 
 /* USER CODE END EFP */
 

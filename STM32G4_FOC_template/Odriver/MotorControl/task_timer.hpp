@@ -9,9 +9,9 @@
 #define MEASURE_LENGTH
 #define MEASURE_MAX_LENGTH
 
-inline uint16_t sample_TIM13() {
+inline uint16_t sample_task_timer() {
     constexpr uint16_t clocks_per_cnt = (uint16_t)((float)TIM_1_8_CLOCK_HZ / (float)TIM_APB1_CLOCK_HZ);
-    return clocks_per_cnt * TIM13->CNT;  // TODO: Use a hw_config
+    return clocks_per_cnt * TIM_TIME_BASE->CNT;
 }
 
 struct TaskTimer {
@@ -23,11 +23,11 @@ struct TaskTimer {
     static bool enabled;
 
     uint32_t start() {
-        return sample_TIM13();
+        return sample_task_timer();
     }
 
     void stop(uint32_t start_time) {
-        uint32_t end_time = sample_TIM13();
+        uint32_t end_time = sample_task_timer();
         uint32_t length = end_time - start_time;
 
         if (enabled) {

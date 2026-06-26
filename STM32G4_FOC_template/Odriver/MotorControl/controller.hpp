@@ -3,9 +3,11 @@
 
 class Controller : public ODriveIntf::ControllerIntf {
 public:
+    static constexpr uint32_t anticogging_map_size = 1;
+
     struct Anticogging_t {
         uint32_t index = 0;
-        float cogging_map[3600];
+        float cogging_map[anticogging_map_size];
         bool pre_calibrated = false;
         bool calib_anticogging = false;
         float calib_pos_threshold = 1.0f;
@@ -85,7 +87,7 @@ public:
     bool anticogging_calibration(float pos_estimate, float vel_estimate);
     
     float get_anticogging_value(uint32_t index) {
-        return (index < 3600) ? config_.anticogging.cogging_map[index] : 0.0f;
+        return (index < anticogging_map_size) ? config_.anticogging.cogging_map[index] : 0.0f;
     }
 
     void update_filter_gains();

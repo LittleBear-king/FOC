@@ -42,13 +42,17 @@
             "servertype": "jlink",
             "cwd": "${workspaceFolder}",
             "executable": "${workspaceFolder}/Build/Debug/STM32G4_GPIO.elf",
-            "device": "STM32G431CB",
+            "device": "STM32G431CBUx",
             "interface": "swd",
+            "serverArgs": [
+                "-speed",
+                "100"
+            ],
             "runToEntryPoint": "main",
             "preLaunchTask": "CMake: build Debug",
             "serverpath": "C:/Program Files/SEGGER/JLink_V952/JLinkGDBServerCL.exe",
             "svdFile": "D:/ST/STM32CubeIDE_2.1.1/STM32CubeIDE/plugins/com.st.stm32cube.ide.mcu.productdb.debug_2.2.400.202601091600/resources/cmsis/STMicroelectronics_CMSIS_SVD/STM32G431.svd",
-            "showDevDebugOutput": "none"
+            "showDevDebugOutput": "raw"
         }
     ]
 }

@@ -365,7 +365,7 @@ bool foc_platform_stm32g4_start(void)
      * 电流通道使用 PWM 硬件触发的注入组。ADC1 开中断作为一拍 FOC 的统一入口，
      * ADC2 同步启动但不重复触发控制 ISR。
      */
-    if ((HAL_ADCEx_InjectedStart_IT(&hadc1) != HAL_OK) ||
+    if ((HAL_ADCEx_InjectedStart(&hadc1) != HAL_OK) ||
         (HAL_ADCEx_InjectedStart(&hadc2) != HAL_OK))
     {
         goto startup_failed;
@@ -378,7 +378,7 @@ bool foc_platform_stm32g4_start(void)
     TIM1->CCR4 = foc_platform_stm32g4_pwm_period_counts() - 1U;
     __HAL_TIM_CLEAR_FLAG(&htim1, TIM_FLAG_BREAK);
 
-    if ((HAL_TIM_Base_Start(&htim1) != HAL_OK) ||
+    if ((HAL_TIM_Base_Start_IT(&htim1) != HAL_OK) ||
         (HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_4) != HAL_OK))
     {
         goto startup_failed;
