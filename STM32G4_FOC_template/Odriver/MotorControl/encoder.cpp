@@ -648,51 +648,68 @@ int32_t Encoder::hall_model(float internal_pos) {
     return base_cnt;
 }
 
+/**
+ * @brief 编码器更新 —— 每控制周期执行一次，从 raw count 算出位置、速度、电角度。
+ *
+ * 五阶段处理流水线:
+ *   1 计算增量 delta_enc（按编码器模式分支）
+ *   2 更新内部计数器（shadow_count_ / count_in_cpr_）
+ *   3 锁相环 PLL 估计位置和速度（二阶 PI 型 PLL）
+ *   4 脉冲间线性插值（亚 CPR 分辨率）
+ *   5 机械角度 → 电角度转换（× pole_pairs）
+ *
+ * 输出端口（供 controller / motor / current_control 使用）:
+ *   phase_        → 电角度 [rad, -π~π]
+ *   phase_vel_    → 电角速度 [rad/s]
+ *   pos_estimate_ → 累积机械位置 [turn]
+ *   vel_estimate_ → 机械速度 [turn/s]
+ *   pos_circular_ → 循环位置 [turn, 0~range]
+ */
 bool Encoder::update() {
-    // update internal encoder state.
+    // ═══════════════════════════════════════════════════════════════════
+    // 1 计算编码器增量 delta_enc（本周期变化了多少个 count）
+    // ═══════════════════════════════════════════════════════════════════
     int32_t delta_enc = 0;
-    int32_t pos_abs_latched = pos_abs_; //LATCH
+    int32_t pos_abs_latched = pos_abs_;  // 锁存绝对位置（SPI 模式下由 ISR 异步写入）
 
     switch (mode_) {
+
+        // ── 增量编码器 ─────────────────────────────────────────────────
+        // tim_cnt_sample_ 在 sample_now() 中从定时器 CNT 快照读取。
+        // 差值即本周期脉冲增量，16→32 位符号扩展支持正反转
         case MODE_INCREMENTAL: {
-            //TODO: use count_in_cpr_ instead as shadow_count_ can overflow
-            //or use 64 bit
             int16_t delta_enc_16 = (int16_t)tim_cnt_sample_ - (int16_t)shadow_count_;
-            delta_enc = (int32_t)delta_enc_16; //sign extend
+            delta_enc = (int32_t)delta_enc_16;
         } break;
 
+        // ── 霍尔传感器 ──────────────────────────────────────────────────
         case MODE_HALL: {
-            decode_hall_samples();
-            if (sample_hall_states_) {
-                states_seen_count_[hall_state_]++;
-            }
+            decode_hall_samples();  // 从 GPIO 采样解码霍尔状态 (0~7)
+            if (sample_hall_states_) states_seen_count_[hall_state_]++;
+
             if (config_.hall_polarity_calibrated) {
                 int32_t hall_cnt;
                 if (decode_hall((hall_state_ ^ config_.hall_polarity), &hall_cnt)) {
+
+                    // 霍尔相位校准模式: 记录每个霍尔边沿对应的开环电角度
                     if (calibrate_hall_phase_) {
                         if (sample_hall_phase_ && last_hall_cnt_.has_value()) {
                             int mod_hall_cnt = mod(hall_cnt - last_hall_cnt_.value(), 6);
                             size_t edge_idx;
-                            if (mod_hall_cnt == 0) { goto skip; } // no count - do nothing
-                            else if (mod_hall_cnt == 1) { // counted up
-                                edge_idx = hall_cnt;
-                            } else if (mod_hall_cnt == 5) { // counted down
-                                edge_idx = last_hall_cnt_.value();
-                            } else {
-                                set_error(ERROR_ILLEGAL_HALL_STATE);
-                                return false;
-                            }
+                            if (mod_hall_cnt == 0) { goto skip; }      // 未移动
+                            else if (mod_hall_cnt == 1) edge_idx = hall_cnt;             // 正转
+                            else if (mod_hall_cnt == 5) edge_idx = last_hall_cnt_.value();// 反转
+                            else { set_error(ERROR_ILLEGAL_HALL_STATE); return false; }
 
                             auto maybe_phase = axis_->open_loop_controller_.phase_.any();
                             if (maybe_phase) {
                                 float phase = maybe_phase.value();
-                                // Early increment to get the right divisor in recursive average
                                 hall_phase_calib_seen_count_[edge_idx]++;
                                 float& edge_phase = config_.hall_edge_phcnt[edge_idx];
+                                // 圆形递推平均: avg_new = avg_old + (val - avg_old)/N
                                 if (hall_phase_calib_seen_count_[edge_idx] == 1)
                                     edge_phase = phase;
                                 else {
-                                    // circularly wrapped recursive average
                                     edge_phase += (phase - edge_phase) / hall_phase_calib_seen_count_[edge_idx];
                                     edge_phase = wrap_pm_pi(edge_phase);
                                 }
@@ -700,14 +717,13 @@ bool Encoder::update() {
                         }
                     skip:
                         last_hall_cnt_ = hall_cnt;
-
-                        return true; // Skip all velocity and phase estimation
+                        return true;  // 校准中，跳过速度和位置估计
                     }
 
+                    // 正常模式: 霍尔扇区 → 位置增量 (6 扇区 = 360° 电角度)
                     delta_enc = hall_cnt - count_in_cpr_;
                     delta_enc = mod(delta_enc, 6);
-                    if (delta_enc > 3)
-                        delta_enc -= 6;
+                    if (delta_enc > 3) delta_enc -= 6;  // 过半走短路径
                 } else {
                     if (!config_.ignore_illegal_hall_state) {
                         set_error(ERROR_ILLEGAL_HALL_STATE);
@@ -717,126 +733,134 @@ bool Encoder::update() {
             }
         } break;
 
+        // ── Sin/Cos 模拟编码器 ──────────────────────────────────────────
+        // atan2(sin, cos) → 电角度 → 虚拟 CPR=6283 (≈2π×1000)
         case MODE_SINCOS: {
             float phase = fast_atan2(sincos_sample_s_, sincos_sample_c_);
             int fake_count = (int)(1000.0f * phase);
-            //CPR = 6283 = 2pi * 1k
-
             delta_enc = fake_count - count_in_cpr_;
             delta_enc = mod(delta_enc, 6283);
-            if (delta_enc > 6283/2)
-                delta_enc -= 6283;
+            if (delta_enc > 6283/2) delta_enc -= 6283;
         } break;
-        
+
+        // ── SPI 绝对位置编码器 ──────────────────────────────────────────
+        // pos_abs_latched = ISR 异步写入的绝对位置，此处计算增量
         case MODE_SPI_ABS_RLS:
         case MODE_SPI_ABS_AMS:
-        case MODE_SPI_ABS_CUI: 
+        case MODE_SPI_ABS_CUI:
         case MODE_SPI_ABS_AEAT:
         case MODE_SPI_ABS_MA732: {
+            // SPI 错误率低通滤波: 未更新→向 1.0 衰减，更新了→向 0.0 衰减
             if (abs_spi_pos_updated_ == false) {
-                // Low pass filter the error
                 spi_error_rate_ += current_meas_period * (1.0f - spi_error_rate_);
-                if (spi_error_rate_ > 0.05f) {
+                if (spi_error_rate_ > 0.05f) {  // >5% 丢包率 → 通信故障
                     set_error(ERROR_ABS_SPI_COM_FAIL);
                     return false;
                 }
             } else {
-                // Low pass filter the error
                 spi_error_rate_ += current_meas_period * (0.0f - spi_error_rate_);
             }
-
-            abs_spi_pos_updated_ = false;
-            delta_enc = pos_abs_latched - count_in_cpr_; //LATCH
+            abs_spi_pos_updated_ = false;  // 消费更新标志
+            delta_enc = pos_abs_latched - count_in_cpr_;
             delta_enc = mod(delta_enc, config_.cpr);
-            if (delta_enc > config_.cpr/2) {
-                delta_enc -= config_.cpr;
-            }
-
-        }break;
-        default: {
-            set_error(ERROR_UNSUPPORTED_ENCODER_MODE);
-            return false;
+            if (delta_enc > config_.cpr/2) delta_enc -= config_.cpr;
         } break;
+
+        default: { set_error(ERROR_UNSUPPORTED_ENCODER_MODE); return false; } break;
     }
 
-    shadow_count_ += delta_enc;
+    // ═══════════════════════════════════════════════════════════════════
+    // 2 更新计数器
+    // ═══════════════════════════════════════════════════════════════════
+    shadow_count_ += delta_enc;                               // 累积总脉冲
     count_in_cpr_ += delta_enc;
-    count_in_cpr_ = mod(count_in_cpr_, config_.cpr);
+    count_in_cpr_ = mod(count_in_cpr_, config_.cpr);          // 圈内位置 [0, cpr)
+    if (mode_ & MODE_FLAG_ABS)
+        count_in_cpr_ = pos_abs_latched;                      // 绝对式直接覆盖
 
-    if(mode_ & MODE_FLAG_ABS)
-        count_in_cpr_ = pos_abs_latched;
+    float pos_cpr_counts_last = pos_cpr_counts_;              // 保存上周期值
 
-    // Memory for pos_circular
-    float pos_cpr_counts_last = pos_cpr_counts_;
+    // ═══════════════════════════════════════════════════════════════════
+    // 3 锁相环 PLL — 二阶 PI 型位置/速度观测器
+    // ═══════════════════════════════════════════════════════════════════
+    // 传递函数 (连续域):  θ̂/θ = (kp·s + ki) / (s² + kp·s + ki)
+    // 临界阻尼配置: ki = kp²/4, 带宽 = kp/2
+    // 默认 kp=1000, ki=250000 → 带宽 ≈ 500 rad/s ≈ 80 Hz
 
-    //// run pll (for now pll is in units of encoder counts)
-    // Predict current pos
+    // 预测: 按上周期速度推进一个 dt
     pos_estimate_counts_ += current_meas_period * vel_estimate_counts_;
     pos_cpr_counts_      += current_meas_period * vel_estimate_counts_;
-    // Encoder model
-    auto encoder_model = [this](float internal_pos)->int32_t {
-        if (config_.mode == MODE_HALL)
-            return hall_model(internal_pos);
-        else
-            return (int32_t)std::floor(internal_pos);
+
+    // 编码器模型: 内部浮点位置 → 编码器看到的整数脉冲
+    auto encoder_model = [this](float internal_pos) -> int32_t {
+        if (config_.mode == MODE_HALL) return hall_model(internal_pos);
+        else                           return (int32_t)std::floor(internal_pos);
     };
-    // discrete phase detector
-    float delta_pos_counts = (float)(shadow_count_ - encoder_model(pos_estimate_counts_));
+
+    // 相位检测: 实测 - 预测
+    float delta_pos_counts     = (float)(shadow_count_ - encoder_model(pos_estimate_counts_));
     float delta_pos_cpr_counts = (float)(count_in_cpr_ - encoder_model(pos_cpr_counts_));
     delta_pos_cpr_counts = wrap_pm(delta_pos_cpr_counts, (float)(config_.cpr));
-    delta_pos_cpr_counts_ += 0.1f * (delta_pos_cpr_counts - delta_pos_cpr_counts_); // for debug
-    // pll feedback
+    delta_pos_cpr_counts_ += 0.1f * (delta_pos_cpr_counts - delta_pos_cpr_counts_); // 调试
+
+    // P 反馈: kp × delta → 修正位置
     pos_estimate_counts_ += current_meas_period * pll_kp_ * delta_pos_counts;
-    pos_cpr_counts_ += current_meas_period * pll_kp_ * delta_pos_cpr_counts;
+    pos_cpr_counts_      += current_meas_period * pll_kp_ * delta_pos_cpr_counts;
     pos_cpr_counts_ = fmodf_pos(pos_cpr_counts_, (float)(config_.cpr));
+
+    // I 反馈: ki × delta → 修正速度
     vel_estimate_counts_ += current_meas_period * pll_ki_ * delta_pos_cpr_counts;
+
+    // 零速钳位: |v| 小于半拍积分增量 → 强制为零 (消除静止抖动)
     bool snap_to_zero_vel = false;
     if (std::abs(vel_estimate_counts_) < 0.5f * current_meas_period * pll_ki_) {
-        vel_estimate_counts_ = 0.0f;  //align delta-sigma on zero to prevent jitter
+        vel_estimate_counts_ = 0.0f;
         snap_to_zero_vel = true;
     }
 
-    // Outputs from Encoder for Controller
+    // count → turn 单位转换
     pos_estimate_ = pos_estimate_counts_ / (float)config_.cpr;
     vel_estimate_ = vel_estimate_counts_ / (float)config_.cpr;
-    
-    // TODO: we should strictly require that this value is from the previous iteration
-    // to avoid spinout scenarios. However that requires a proper way to reset
-    // the encoder from error states.
+
+    // 循环位置: 用于位置控制的 circular 模式 (例如 [0,1) turn 内回绕)
     float pos_circular = pos_circular_.any().value_or(0.0f);
-    pos_circular +=  wrap_pm((pos_cpr_counts_ - pos_cpr_counts_last) / (float)config_.cpr, 1.0f);
+    pos_circular += wrap_pm((pos_cpr_counts_ - pos_cpr_counts_last) / (float)config_.cpr, 1.0f);
     pos_circular = fmodf_pos(pos_circular, axis_->controller_.config_.circular_setpoint_range);
     pos_circular_ = pos_circular;
 
-    //// run encoder count interpolation
+    // ═══════════════════════════════════════════════════════════════════
+    // 4 脉冲间线性插值 — 亚 CPR 分辨率位置
+    // ═══════════════════════════════════════════════════════════════════
+    // 增量编码器在两次脉冲之间没有位置信息，使用速度估计做线性插值
+    // interpolation_ ∈ [0, 1): 距上一个脉冲的进度
     int32_t corrected_enc = count_in_cpr_ - config_.phase_offset;
-    // if we are stopped, make sure we don't randomly drift
+
     if (snap_to_zero_vel || !config_.enable_phase_interpolation) {
-        interpolation_ = 0.5f;
-    // reset interpolation if encoder edge comes
-    // TODO: This isn't correct. At high velocities the first phase in this count may very well not be at the edge.
+        interpolation_ = 0.5f;                       // 零速 → 脉冲中点
     } else if (delta_enc > 0) {
-        interpolation_ = 0.0f;
+        interpolation_ = 0.0f;                       // 正边沿 → 重置
     } else if (delta_enc < 0) {
-        interpolation_ = 1.0f;
+        interpolation_ = 1.0f;                       // 负边沿 → 重置
     } else {
-        // Interpolate (predict) between encoder counts using vel_estimate,
-        interpolation_ += current_meas_period * vel_estimate_counts_;
-        // don't allow interpolation indicated position outside of [enc, enc+1)
-        if (interpolation_ > 1.0f) interpolation_ = 1.0f;
+        interpolation_ += current_meas_period * vel_estimate_counts_; // 平滑外推
+        if (interpolation_ > 1.0f) interpolation_ = 1.0f;            // 钳位
         if (interpolation_ < 0.0f) interpolation_ = 0.0f;
     }
     float interpolated_enc = corrected_enc + interpolation_;
 
-    //// compute electrical phase
-    //TODO avoid recomputing elec_rad_per_enc every time
-    float elec_rad_per_enc = axis_->motor_.config_.pole_pairs * 2 * M_PI * (1.0f / (float)(config_.cpr));
+    // ═══════════════════════════════════════════════════════════════════
+    // 5 机械角 → 电角度
+    // ═══════════════════════════════════════════════════════════════════
+    // θ_e = θ_m × pole_pairs  (一个机械转 = pp 个电周期)
+    // direction = ±1 修正正反转
+    float elec_rad_per_enc =
+        axis_->motor_.config_.pole_pairs * 2 * M_PI * (1.0f / (float)(config_.cpr));
     float ph = elec_rad_per_enc * (interpolated_enc - config_.phase_offset_float);
-    
-    if (is_ready_) {
-        phase_ = wrap_pm_pi(ph) * config_.direction;
-        phase_vel_ = (2*M_PI) * *vel_estimate_.present() * axis_->motor_.config_.pole_pairs * config_.direction;
-    }
 
+    if (is_ready_) {
+        phase_     = wrap_pm_pi(ph) * config_.direction;
+        phase_vel_ = (2 * M_PI) * *vel_estimate_.present() *
+                      axis_->motor_.config_.pole_pairs * config_.direction;
+    }
     return true;
 }

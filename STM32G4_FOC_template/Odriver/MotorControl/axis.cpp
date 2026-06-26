@@ -146,21 +146,60 @@ void Axis::set_step_dir_active(bool active) {
     }
 }
 
-// @brief Do axis level checks and call subcomponent do_checks
-// Returns true if everything is ok.
+/**
+ * @brief 轴级安全检查 —— 每个控制周期调用一次，聚合所有安全检测结果。
+ *
+ * ## 检查链（按调用顺序）
+ *
+ *   1. effective_current_lim() —— 计算本周期有效电流限幅
+ *       考虑: 配置值(config_.current_lim) + FET温度降额 + 电机温度降额
+ *       结果写入 effective_current_lim_，后续电流环用于 Iq 限幅和过流检测
+ *
+ *   2. motor_.do_checks() —— 电机级检查
+ *       包含: 栅极驱动检查(DRV故障) + 热敏电阻硬关断检查(temp > upper+5°C)
+ *       任一项失败 → 电机内部 set_error + disarm
+ *
+ *   3. 限位开关检查 —— 检测上升沿触发（rose = 本次高且上次低）
+ *       例外: 如果当前正在 HOMING 状态，限位开关触发是正常的 ——
+ *             homing 就是靠撞限位开关来定位原点的，此时不视为错误
+ *
+ *   4. check_for_errors() —— 汇总 error_ 标志位
+ *       返回 true = 无任何错误，false = 有任何错误位被置位
+ *
+ * ## 执行上下文
+ *
+ *   在 control_loop_cb 的阶段 2 (control_loop_checks) 中调用。
+ *   优先级: NVIC 6。每个控制周期执行一次 (~3.3 kHz)。
+ *
+ *   如果本函数返回 false → control_loop_cb 立即调用 motor_.disarm()
+ *
+ * @return true  所有检查通过，可以继续运行
+ * @return false 存在错误，外部应立即 disarm
+ */
 bool Axis::do_checks(uint32_t timestamp) {
-    // Sub-components should use set_error which will propegate to this error_
+    // 1. 更新有效电流限幅 —— 必须最先执行，因为后续 overcurrent 检查依赖此值
     motor_.effective_current_lim();
+
+    // 2. 电机子组件检查 —— 栅极驱动故障 + 热敏电阻过温硬关断
+    //    内部使用 set_error() 上报故障，错误会传播到本轴 error_ 标志位
     motor_.do_checks(timestamp);
 
-    // Check for endstop presses
-    if (min_endstop_.config_.enabled && min_endstop_.rose() && !(current_state_ == AXIS_STATE_HOMING)) {
+    // 3. 限位开关上升沿检测
+    //    rose() = (当前状态==HIGH) && (上一次状态==LOW) —— 即刚好这次被触发
+    //    包括 50ms 去抖（debounce_ms=50），防止机械触点弹跳误触发
+    //
+    //    关键: 如果在 HOMING 状态，限位触发不被视为错误
+    //    —— homing 本来就是靠撞限位来确定机械原点的
+    if (min_endstop_.config_.enabled && min_endstop_.rose()
+        && !(current_state_ == AXIS_STATE_HOMING)) {
         error_ |= ERROR_MIN_ENDSTOP_PRESSED;
-    } else if (max_endstop_.config_.enabled && max_endstop_.rose() && !(current_state_ == AXIS_STATE_HOMING)) {
+    } else if (max_endstop_.config_.enabled && max_endstop_.rose()
+               && !(current_state_ == AXIS_STATE_HOMING)) {
         error_ |= ERROR_MAX_ENDSTOP_PRESSED;
     }
 
-    return check_for_errors();
+    // 4. 汇总所有错误标志 → true=健康, false=有故障
+    return check_for_errors();  // 等价于 return error_ == ERROR_NONE;
 }
 
 // @brief Feed the watchdog to prevent watchdog timeouts.
