@@ -216,8 +216,8 @@ static bool clear_hardware_fault()
 static bool fetch_and_reset_adcs(std::optional<Iph_ABC_t>* current0)
 {
     const bool all_adcs_done =
-        (__HAL_ADC_GET_FLAG(&hadc1, ADC_FLAG_JEOC) != 0U) &&
-        (__HAL_ADC_GET_FLAG(&hadc2, ADC_FLAG_JEOC) != 0U);
+        (__HAL_ADC_GET_FLAG(&hadc1, ADC_FLAG_JEOS) != 0U) &&
+        (__HAL_ADC_GET_FLAG(&hadc2, ADC_FLAG_JEOS) != 0U);
 
     if (!all_adcs_done) {
         return false;
@@ -253,8 +253,8 @@ static bool fetch_and_reset_adcs(std::optional<Iph_ABC_t>* current0)
         }
     }
 
-    ADC1->ISR = ADC_FLAG_JEOC | ADC_FLAG_EOC | ADC_FLAG_OVR;
-    ADC2->ISR = ADC_FLAG_JEOC | ADC_FLAG_EOC | ADC_FLAG_OVR;
+    ADC1->ISR = ADC_FLAG_JEOC | ADC_FLAG_JEOS | ADC_FLAG_EOC | ADC_FLAG_OVR;
+    ADC2->ISR = ADC_FLAG_JEOC | ADC_FLAG_JEOS | ADC_FLAG_EOC | ADC_FLAG_OVR;
 
     return true;
 }
@@ -350,10 +350,10 @@ void start_timers(void)
 
         TIM1->CCR4 = TIM_1_8_PERIOD_CLOCKS - 1U;
 
-        __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_JEOC);
+        __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_JEOC | ADC_FLAG_JEOS);
         __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_EOC);
         __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_OVR);
-        __HAL_ADC_CLEAR_FLAG(&hadc2, ADC_FLAG_JEOC);
+        __HAL_ADC_CLEAR_FLAG(&hadc2, ADC_FLAG_JEOC | ADC_FLAG_JEOS);
         __HAL_ADC_CLEAR_FLAG(&hadc2, ADC_FLAG_EOC);
         __HAL_ADC_CLEAR_FLAG(&hadc2, ADC_FLAG_OVR);
 
@@ -404,6 +404,9 @@ void odrive_tim1_update_irqhandler(void)
         TIM1->CCR2 =
         TIM1->CCR3 =
             TIM_1_8_PERIOD_CLOCKS / 2U;
+        odrive_board_adc_debug.pwm_ccr[0] = TIM1->CCR1;
+        odrive_board_adc_debug.pwm_ccr[1] = TIM1->CCR2;
+        odrive_board_adc_debug.pwm_ccr[2] = TIM1->CCR3;
         odrive_board_adc_debug.pwm_fallback_count++;
     }
 }
@@ -430,7 +433,7 @@ void ControlLoop_IRQHandler(void)
     odrv.control_loop_cb(timestamp);
 
     MEASURE_TIME(odrv.task_times_.dc_calib_wait) {
-        while (__HAL_ADC_GET_FLAG(&hadc2, ADC_FLAG_JEOC) == 0U) {
+        while (__HAL_ADC_GET_FLAG(&hadc2, ADC_FLAG_JEOS) == 0U) {
         }
     }
 

@@ -39,7 +39,7 @@
 #define SHUNT_RESISTANCE        (0.001f)
 #define DEFAULT_BRAKE_RESISTANCE (0.47f)
 #define DEFAULT_ERROR_PIN       0
-#define DEFAULT_MIN_DC_VOLTAGE  8.0f
+#define DEFAULT_MIN_DC_VOLTAGE  0.0f
 #define CURRENT_SENSE_MIN_VOLT  0.05f
 #define CURRENT_SENSE_MAX_VOLT  3.25f
 
@@ -80,7 +80,7 @@ struct CAN_HandleTypeDef;
 #define TIM_1_8_CLOCK_HZ        160000000UL
 #define TIM_APB1_CLOCK_HZ       160000000UL
 #define TIM_1_8_PERIOD_CLOCKS   8000UL
-#define TIM_1_8_RCR             1UL
+#define TIM_1_8_RCR             2UL
 #define TIM1_INIT_COUNT         0UL
 
 #define CONTROL_TIMER_PERIOD_TICKS \
@@ -106,10 +106,16 @@ typedef struct {
     uint32_t current_valid_count;
     uint32_t current_invalid_count;
     uint32_t pwm_update_count;
+    uint32_t pwm_applied_count;
+    uint32_t pwm_error_count;
     uint32_t pwm_fallback_count;
+    uint32_t pwm_control_law_status;
+    uint32_t pwm_ccr[3];
     uint32_t timestamp;
     uint32_t output_timestamp;
     bool counting_down;
+    bool pwm_is_armed;
+    float pwm_timings[3];
     uint16_t phase_raw[3];
     uint16_t vbus_raw;
     uint16_t command_raw;

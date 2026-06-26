@@ -22,7 +22,7 @@ Ozone Version : V3.40j
   // Dialog-generated settings
   //
   Project.SetDevice ("STM32G431CB");
-  Project.SetHostIF ("USB", "603002004");
+  Project.SetHostIF ("USB", "69407531");
   Project.SetTargetIF ("SWD");
   Project.SetTIFSpeed ("100 kHz");
   Project.AddPathSubstitute ("D:/foc/FOC/FOC/STM32G4_FOC_template/Tools/ozone", "$(ProjectDir)");

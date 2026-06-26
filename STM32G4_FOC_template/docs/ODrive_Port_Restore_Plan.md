@@ -256,24 +256,29 @@ Files involved:
 
 Current state:
 
-- `NVM_init()` and `NVM_erase()` return success-like values.
-- `NVM_read()`, `NVM_start_write()`, `NVM_write()`, and `NVM_commit()` fail.
-- User config is not persisted.
-- On boot, config load fails and defaults are applied.
+- `Odriver/Port/nvm_g4_stub.c` now contains a STM32G4-specific flash backend for
+  the ODrive `NVM_*` API.
+- The last 16KB of internal flash is reserved for configuration storage by
+  reducing `STM32G431XX_FLASH.ld` application flash length to 112KB.
+- The reserved area is split into two 8KB slots at `0x0801C000` and
+  `0x0801E000`.
+- Writes are committed by programming the slot magic last, so the old slot
+  remains readable if a store is interrupted before commit.
+- `ConfigManager` still provides the payload CRC16 validation.
 
 Why it was stubbed:
 
 - ODrive original STM32F4 NVM code uses F4 flash sector assumptions.
 - STM32G431 flash page layout is different and must not use the F4 sector code.
 
-Restore path:
+Remaining restore path:
 
-1. Choose a flash page or page pair for config storage.
-2. Verify it does not overlap application image, bootloader, vector table, or
-   calibration data.
-3. Implement page erase/write for STM32G4.
-4. Add CRC and version checks through existing `ConfigManager`.
-5. Test power-loss behavior if using two-page commit.
+1. Test `save_configuration()` on hardware, reset, and confirm the saved config
+   reloads.
+2. Test invalid CRC behavior by erasing or corrupting the NVM area and confirm
+   defaults are applied.
+3. Test interrupted store behavior with the two-slot commit scheme.
+4. Keep flash usage below 112KB or move/resize the NVM region deliberately.
 
 Acceptance checks:
 
@@ -578,4 +583,3 @@ current build:
 - Which pins should be exposed as ODrive GPIO numbers?
 - Is CAN physically populated and which FDCAN pins are used?
 - Should USB be a command channel or debug-only?
-

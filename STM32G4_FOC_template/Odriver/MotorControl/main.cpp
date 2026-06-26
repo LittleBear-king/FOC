@@ -389,119 +389,271 @@ void ODrive::sampling_cb() {
 }
 
 /**
- * @brief Runs the periodic control loop.
- * 
- * This function is executed in a low priority interrupt context and is allowed
- * to call CMSIS functions.
- * 
- * Yet it runs at a higher priority than communication workloads.
- * 
- * @param update_cnt: The true count of update events (wrapping around at 16
- *        bits). This is used for timestamp calculation in the face of
- *        potentially missed timer update interrupts. Therefore this counter
- *        must not rely on any interrupts.
+ * @brief 控制环回调 —— FOC 一拍的完整编排（在 ControlLoop_IRQ 中调用）。
+ *
+ * ## 执行上下文
+ *
+ *   本函数运行在 ControlLoop_IRQHandler (TIM8_UP, NVIC 优先级 6) 中。
+ *   - 不是 FreeRTOS 任务上下文 —— 不能调用 FreeRTOS API。
+ *   - 优先级低于 TIM1_UP ISR (5)，高于 FreeRTOS syscall 阈值 (5)。
+ *   - 每 ~282µs 执行一次（控制频率 ≈ 3.3 kHz）。
+ *
+ * ## 执行顺序（严格的流水线）
+ *
+ *   顺序至关重要！每一步的输出是下一步的输入，颠倒顺序会破坏数据流:
+ *
+ *   阶段 0: 控制环杂项 (control_loop_misc)
+ *     0a. reset 所有 OutputPort ── 标记数据"陈旧"（新鲜度门卫）
+ *     0b. uart_poll()             ── 当前为空桩
+ *     0c. oscilloscope_.update() ── 软件示波器采样（禁用中）
+ *
+ *   阶段 1: 限位开关更新 (endstop_update)
+ *     → 必须在 encoder 更新之前执行，因为限位开关检测依赖 GPIO 采样
+ *
+ *   阶段 2: 系统检查 (control_loop_checks)
+ *     → 过压/欠压/看门狗/编码器故障/其他轴级错误
+ *     → 任一项不通过 → disarm 电机
+ *
+ *   阶段 3: 传感器数据采集
+ *     3a. 热敏电阻更新 (thermistor_update)
+ *     3b. 编码器更新 (encoder_update) ── 从 raw count 算出位置/速度
+ *     → 两个轴的编码器都在此处理完毕，因为后续控制可能交叉引用
+ *
+ *   阶段 4: 控制算法（逐轴串行执行）
+ *     4a. 无感估算器更新 (sensorless_estimator)
+ *     4b. 控制器更新 (controller_update)    ── 位置/速度/力矩级联 PID
+ *     4c. 开环控制器更新 (open_loop_controller)
+ *     4d. 电机状态更新 (motor_update)        ── 状态机 + 力矩处理
+ *     4e. 电流环更新 (current_controller)    ── FOC + Park/反Park + SVPWM
+ *
+ *   阶段 5: 通知轴线程
+ *     → osSignalSet 发出信号，唤醒轴状态机线程
+ *
+ *   阶段 6: 更新错误 GPIO
+ *     → 将 any_error() 状态反映到硬件引脚
+ *
+ * ## 数据流概览
+ *
+ *   encoder_.phase_ ──────► controller_.update() ──► torque_output_
+ *   encoder_.phase_vel_ ───┘                            │
+ *   encoder_.pos_estimate_                              ▼
+ *                                              motor_.update()
+ *                                                    │
+ *                                              Idq_setpoint_
+ *                                                    │
+ *                                                    ▼
+ *                                   current_control_.update()
+ *                                        (FOC + SVPWM)
+ *                                        → PWM CCR 寄存器
+ *
+ * @param timestamp 控制环时间戳 [HCLK ticks]，由 TIM1 ISR 传入。
+ *                  用于同步电流采样时刻与 PWM 输出时刻的时间差。
  */
 void ODrive::control_loop_cb(uint32_t timestamp) {
     last_update_timestamp_ = timestamp;
-    n_evt_control_loop_++;
+    n_evt_control_loop_++;  // 控制环事件计数器（调试/统计用）
 
-    // TODO: use a configurable component list for most of the following things
-
+    // ═══════════════════════════════════════════════════════════════════
+    // 阶段 0: 控制环杂项 (control_loop_misc)
+    // ───────────────────────────────────────────────────────────────────
+    // 在控制环最开头执行，不依赖任何传感器数据。
+    //
+    // 最重要的操作: reset 所有 OutputPort。
+    //   每个 OutputPort 有一个 age_ 计数器。reset() 使 age_++，
+    //   后续如果某模块未更新该端口（因为故障、跳过、或故意不更新），
+    //   下游通过 present() 读会得到 nullopt —— 避免静默使用旧数据。
+    //
+    //   TODO: 应该用一个可配置的组件列表来管理这些 reset，
+    //         而不是硬编码枚举每个端口。
+    // ═══════════════════════════════════════════════════════════════════
     MEASURE_TIME(task_times_.control_loop_misc) {
-        // Reset all output ports so that we are certain about the freshness of
-        // all values that we use.
-        // If we forget to reset a value here the worst that can happen is that
-        // this safety check doesn't work.
-        // TODO: maybe we should add a check to output ports that prevents
-        // double-setting the value.
         for (auto& axis: axes) {
+            // ── ACIM（异步感应电机）估算器输出 ──
             axis.acim_estimator_.slip_vel_.reset();
             axis.acim_estimator_.stator_phase_vel_.reset();
             axis.acim_estimator_.stator_phase_.reset();
+
+            // ── 控制器输出（力矩指令）──
             axis.controller_.torque_output_.reset();
+
+            // ── 编码器输出（位置/速度估计）──
             axis.encoder_.phase_.reset();
             axis.encoder_.phase_vel_.reset();
             axis.encoder_.pos_estimate_.reset();
             axis.encoder_.vel_estimate_.reset();
             axis.encoder_.pos_circular_.reset();
+
+            // ── 电机 FOC 设定值 ──
             axis.motor_.Vdq_setpoint_.reset();
             axis.motor_.Idq_setpoint_.reset();
+
+            // ── 开环控制器输出 ──
             axis.open_loop_controller_.Idq_setpoint_.reset();
             axis.open_loop_controller_.Vdq_setpoint_.reset();
             axis.open_loop_controller_.phase_.reset();
             axis.open_loop_controller_.phase_vel_.reset();
             axis.open_loop_controller_.total_distance_.reset();
+
+            // ── 无感估算器输出 ──
             axis.sensorless_estimator_.phase_.reset();
             axis.sensorless_estimator_.phase_vel_.reset();
             axis.sensorless_estimator_.vel_estimate_.reset();
         }
 
+        // 串口轮询（桩）—— 如果将来恢复 UART ASCII 协议，命令在此处理
         uart_poll();
+
+        // 软件示波器采样 —— trigger_src_ 和 data_src_ 当前均为 nullptr（禁用）
         odrv.oscilloscope_.update();
     }
 
+    // ═══════════════════════════════════════════════════════════════════
+    // 阶段 1: 限位开关更新 (endstop_update)
+    // ───────────────────────────────────────────────────────────────────
+    // 读取限位开关 GPIO 的采样值，更新触发状态。
+    // 必须在 encoder 更新之前完成，因为 endstop 状态可能影响
+    // 编码器的方向判断或位置复位。
+    // ═══════════════════════════════════════════════════════════════════
     for (auto& axis : axes) {
         MEASURE_TIME(axis.task_times_.endstop_update) {
-            axis.min_endstop_.update();
-            axis.max_endstop_.update();
+            axis.min_endstop_.update();   // 下限位（负方向）
+            axis.max_endstop_.update();   // 上限位（正方向）
         }
     }
 
+    // ═══════════════════════════════════════════════════════════════════
+    // 阶段 2: 系统安全检查 (control_loop_checks)
+    // ───────────────────────────────────────────────────────────────────
+    // 在所有传感器更新完成后、控制算法执行前进行检查。
+    // 这样能确保如果本周期传感器数据有异常，控制算法不会基于
+    // 错误数据产生危险输出。
+    //
+    // do_checks(): 检查过压/欠压/编码器故障/相电流异常等
+    // watchdog_check(): 检查看门狗是否超时未喂
+    //
+    // 任一不通过 → 立即 disarm（硬件关 PWM）
+    // ═══════════════════════════════════════════════════════════════════
     MEASURE_TIME(task_times_.control_loop_checks) {
         for (auto& axis: axes) {
-            // look for errors at axis level and also all subcomponents
+            // 检查轴级错误和子组件错误
             bool checks_ok = axis.do_checks(timestamp);
 
-            // make sure the watchdog is being fed. 
+            // 检查看门狗计数器是否已归零（即是否长时间未喂狗）
             bool watchdog_ok = axis.watchdog_check();
 
+            // 任何一项不通过 → 紧急下电
             if (!checks_ok || !watchdog_ok) {
                 axis.motor_.disarm();
             }
         }
     }
 
+    // ═══════════════════════════════════════════════════════════════════
+    // 阶段 3: 传感器数据采集（先温度，后编码器）
+    // ───────────────────────────────────────────────────────────────────
+    // 两个轴的编码器在此全部更新完毕，因为后续控制算法可能交叉引用
+    // 另一个轴的编码器估计值（例如电子齿轮、同步控制等场景）。
+    // ═══════════════════════════════════════════════════════════════════
     for (auto& axis: axes) {
-        // Sub-components should use set_error which will propegate to this error_
+        // 3a. 热敏电阻更新 —— MOSFET 温度和电机温度
+        //     内部进行过温检测，超限时设置对应 error 位
         MEASURE_TIME(axis.task_times_.thermistor_update) {
             axis.motor_.fet_thermistor_.update();
             axis.motor_.motor_thermistor_.update();
         }
 
+        // 3b. 编码器更新 —— 从 sample_now() 锁定的 raw count 计算:
+        //       - phase_ (电角度)
+        //       - phase_vel_ (电角速度)
+        //       - pos_estimate_ (机械位置估计)
+        //       - vel_estimate_ (机械速度估计)
+        //     内部使用 PLL 做速度估计（带宽由 config_.bandwidth 决定）
         MEASURE_TIME(axis.task_times_.encoder_update)
             axis.encoder_.update();
     }
 
-    // Controller of either axis might use the encoder estimate of the other
-    // axis so we process both encoders before we continue.
-
+    // ═══════════════════════════════════════════════════════════════════
+    // 阶段 4: 控制算法（逐轴串行、严格顺序）
+    // ───────────────────────────────────────────────────────────────────
+    // 顺序不可颠倒 —— 每个步骤的输出是下一步的输入:
+    //
+    //   sensorless → phase/vel ──► controller → torque ──► motor → Idq
+    //        │                                                    │
+    //        └── encoder → phase/vel ──┘                          │
+    //                                                              ▼
+    //                                        current_control → FOC → SVPWM
+    //
+    // 开环控制器 (open_loop_controller) 与主控制器并行:
+    //   当电机未进入闭环时，open_loop 直接生成 angle 和 Idq，
+    //   绕过 encoder 和 controller 的数据路径。
+    // ═══════════════════════════════════════════════════════════════════
     for (auto& axis: axes) {
+        // 4a. 无感估算器 —— 基于电流和电压估算转子位置和速度
+        //     仅在 sensorless 模式下工作（enable_sensorless_mode=true）
+        //     输出 phase_ 和 phase_vel_（覆盖或补充 encoder 的数据）
         MEASURE_TIME(axis.task_times_.sensorless_estimator_update)
             axis.sensorless_estimator_.update();
 
+        // 4b. 控制器 —— 位置/速度/力矩级联控制
+        //     - 读取 encoder 或 sensorless 的位置/速度
+        //     - 根据 control_mode 执行对应级联:
+        //         TORQUE:  setpoint → 直接输出力矩
+        //         VELOCITY: setpoint → PI 速度环 → 力矩
+        //         POSITION: setpoint → P 位置环 → PI 速度环 → 力矩
+        //     - 输出 torque_output_（被 motor_.update() 消费）
+        //     失败则置位 ERROR_CONTROLLER_FAILED
         MEASURE_TIME(axis.task_times_.controller_update) {
-            if (!axis.controller_.update()) { // uses position and velocity from encoder
+            if (!axis.controller_.update()) {
                 axis.error_ |= Axis::ERROR_CONTROLLER_FAILED;
             }
         }
 
+        // 4c. 开环控制器 —— 强拖/启动时用，直接生成旋转磁场
+        //     输出自己计算的 phase + Idq_setpoint
+        //     当电机闭环运行时，此模块应该输出全零或处于旁路状态
         MEASURE_TIME(axis.task_times_.open_loop_controller_update)
             axis.open_loop_controller_.update(timestamp);
 
+        // 4d. 电机状态更新 —— 处理力矩设定、执行状态机转换
+        //     - 从 controller_.torque_output_ 或 open_loop 取力矩
+        //     - 按电机类型和方向转换为 Idq_setpoint_
+        //     - 执行电流限幅、相电流平衡、刹车电阻等检查
         MEASURE_TIME(axis.task_times_.motor_update)
-            axis.motor_.update(timestamp); // uses torque from controller and phase_vel from encoder
+            axis.motor_.update(timestamp);
 
+        // 4e. 电流环更新 (FieldOrientedController) —— FOC 核心
+        //     - 通过 Idq_setpoint_ 读取目标 Id/Iq
+        //     - Clarke: Ia,Ib,Ic → Iα,Iβ
+        //     - Park:   Iα,Iβ + phase → Id,Iq
+        //     - PI 控制: (Idq_setpoint - Idq_measured) → Vd,Vq
+        //     - 反Park:  Vd,Vq + phase → Vα,Vβ
+        //     - SVPWM:   Vα,Vβ → 三相 PWM 占空比
+        //     - PWM 占空比通过 pwm_update_cb() 写入 TIM1 CCR
+        //     输入源优先级: controller > open_loop > acim_estimator
         MEASURE_TIME(axis.task_times_.current_controller_update)
-            axis.motor_.current_control_.update(timestamp); // uses the output of controller_ or open_loop_contoller_ and encoder_ or sensorless_estimator_ or acim_estimator_
+            axis.motor_.current_control_.update(timestamp);
     }
 
-    // Tell the axis threads that the control loop has finished
+    // ═══════════════════════════════════════════════════════════════════
+    // 阶段 5: 通知轴状态机线程
+    // ───────────────────────────────────────────────────────────────────
+    // 控制环 ISR 完成后，给每个轴的 FreeRTOS 线程发信号。
+    // 轴线程 (run_state_machine_loop) 可能在等待这个信号，
+    // 以便与控制环同步某些需要原子上下文的操作。
+    // 信号位 0x0001 表示"完成了一拍控制环"。
+    // ═══════════════════════════════════════════════════════════════════
     for (auto& axis: axes) {
         if (axis.thread_id_) {
             osSignalSet(axis.thread_id_, 0x0001);
         }
     }
 
+    // ═══════════════════════════════════════════════════════════════════
+    // 阶段 6: 更新错误 GPIO
+    // ───────────────────────────────────────────────────────────────────
+    // 将 any_error() 的状态反映到硬件错误指示引脚（例如外部 LED 或
+    // 安全逻辑）。高电平 = 有错误，低电平 = 正常。
+    // ═══════════════════════════════════════════════════════════════════
     get_gpio(odrv.config_.error_gpio_pin).write(odrv.any_error());
 }
 

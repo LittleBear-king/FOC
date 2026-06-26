@@ -4,7 +4,7 @@
 #include <autogen/interfaces.hpp>
 
 // if you use the oscilloscope feature you can bump up this value
-#define OSCILLOSCOPE_SIZE 4096
+#define OSCILLOSCOPE_SIZE 1
 
 class Oscilloscope : public ODriveIntf::OscilloscopeIntf {
 public:

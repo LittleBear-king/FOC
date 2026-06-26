@@ -73,7 +73,7 @@ public:
      */
     template<typename T>
     bool read(T* val) {
-        if (load_state != 1) {
+        if (load_state != kLoadStateInProgress) {
             return (load_state = kLoadStateFailed), false;
         }
         size_t size = sizeof(T);
@@ -99,7 +99,7 @@ public:
         if (!read(&crc16_loaded)) {
             return (load_state = kLoadStateFailed), false;
         }
-        bool result = (load_state == 1) && (crc16_loaded == crc16_calculated);
+        bool result = (load_state == kLoadStateInProgress) && (crc16_loaded == crc16_calculated);
         load_state = kLoadStateIdle;
         return result;
     }

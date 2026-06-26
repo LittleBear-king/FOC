@@ -452,79 +452,171 @@ bool Axis::run_idle_loop() {
     return check_for_errors();
 }
 
-// Infinite loop that does calibration and enters main control loop as appropriate
+/**
+ * @brief 轴状态机主循环 —— 在独立 FreeRTOS 线程中无限运行。
+ *
+ * ## 核心数据结构
+ *
+ *  task_chain_   = 一个固定长度(10 槽)的状态队列，存储即将执行的状态序列。
+ *                  槽位填满后以 AXIS_STATE_UNDEFINED 作为哨兵标记结束。
+ *
+ *  current_state_ = 对 task_chain_[0] 的引用（axis.hpp:204）。
+ *                  这意味着修改 task_chain_[0] 就是切换当前状态，
+ *                  而 std::rotate 左移队列后 current_state_ 自动指向下一个任务。
+ *
+ *  requested_state_ = 由外部（CAN/USB/启动逻辑）写入，触发任务链重组。
+ *                     一旦被本循环消费，立即清零为 UNDEFINED。
+ *
+ * ## 两段式执行模型
+ *
+ *  第一段 —— 组装任务链：
+ *    如果 requested_state_ 被外部设置为某个值，根据请求类型把一组状态
+ *    填入 task_chain_。三种请求类型：
+ *
+ *      STARTUP_SEQUENCE          → 按 config_ 的布尔开关选择性填入
+ *      FULL_CALIBRATION_SEQUENCE  → 完整校准流程（电机+霍尔+编码器）
+ *      其他单一状态               → 只填 [目标状态, IDLE]
+ *
+ *  第二段 —— 执行当前状态：
+ *    switch (task_chain_[0]) 执行最前面的状态。每个 case 先检查前置条件，
+ *    不满足则 goto invalid_state_label。执行完后根据返回值决定推进还是回退。
+ *
+ * ## 状态推进机制
+ *
+ *  成功：std::rotate(task_chain_, task_chain_+1, task_chain_.end())
+ *        → 队列左移一位，原本的 task_chain_[1] 变成新的 task_chain_[0]
+ *        → current_state_（即 task_chain_[0] 引用）自动指向下一个状态
+ *        → 队列末尾补 UNDEFINED
+ *
+ *  失败：std::fill(task_chain_, UNDEFINED)
+ *        → 清空整个任务链
+ *        → current_state_ 强制设为 IDLE
+ *
+ * ## 中断响应
+ *
+ *  执行过程中如果 requested_state_ 被 ISR 或其他线程再次设置为非 UNDEFINED，
+ *  当前状态的 run_xxx() 函数内部应该检测并提前返回，然后下一轮循环会组装新链。
+ *  这是 ODrive 原版的设计约定（注释: "Handlers should exit if requested_state != UNDEFINED"）。
+ */
 void Axis::run_state_machine_loop() {
     for (;;) {
-        // Load the task chain if a specific request is pending
+        // ═══════════════════════════════════════════════════════════════
+        // 阶段一：组装任务链（仅在外部写入 requested_state_ 时触发）
+        // ═══════════════════════════════════════════════════════════════
         if (requested_state_ != AXIS_STATE_UNDEFINED) {
             size_t pos = 0;
+
+            // ── 启动序列：按配置位选择性组装 ──
             if (requested_state_ == AXIS_STATE_STARTUP_SEQUENCE) {
                 if (config_.startup_motor_calibration)
                     task_chain_[pos++] = AXIS_STATE_MOTOR_CALIBRATION;
+                    // 测量相电阻 + 相电感，结果写入 motor_.config_
                 if (config_.startup_encoder_index_search && encoder_.config_.use_index)
                     task_chain_[pos++] = AXIS_STATE_ENCODER_INDEX_SEARCH;
+                    // 找增量编码器的 Z 相索引脉冲（需要电机已校准）
                 if (config_.startup_encoder_offset_calibration)
                     task_chain_[pos++] = AXIS_STATE_ENCODER_OFFSET_CALIBRATION;
+                    // 开环旋转，校准编码器零位与转子磁场零位的偏置角
                 if (config_.startup_homing)
                     task_chain_[pos++] = AXIS_STATE_HOMING;
+                    // 驱动电机到限位开关位置（原点）
                 if (config_.startup_closed_loop_control)
                     task_chain_[pos++] = AXIS_STATE_CLOSED_LOOP_CONTROL;
+                    // 进入闭环控制（力矩/速度/位置），本状态的终点
                 task_chain_[pos++] = AXIS_STATE_IDLE;
+                // 所有任务完成后的"终点站"
+
+            // ── 完整校准序列：固定的校准流水线 ──
             } else if (requested_state_ == AXIS_STATE_FULL_CALIBRATION_SEQUENCE) {
                 task_chain_[pos++] = AXIS_STATE_MOTOR_CALIBRATION;
+                // 第一步永远是电机参数校准
                 if (encoder_.config_.mode == ODriveIntf::EncoderIntf::MODE_HALL)
                     task_chain_[pos++] = AXIS_STATE_ENCODER_HALL_POLARITY_CALIBRATION;
+                    // 霍尔传感器需要先校准极性（确定 Hall A/B/C 与相电流的对应关系）
                 if (encoder_.config_.use_index)
                     task_chain_[pos++] = AXIS_STATE_ENCODER_INDEX_SEARCH;
+                    // 有 Z 相索引就搜索
                 task_chain_[pos++] = AXIS_STATE_ENCODER_OFFSET_CALIBRATION;
+                // 最后校准编码器偏置角
                 task_chain_[pos++] = AXIS_STATE_IDLE;
+
+            // ── 单一状态请求：直接执行目标状态后归 IDLE ──
             } else if (requested_state_ != AXIS_STATE_UNDEFINED) {
                 task_chain_[pos++] = requested_state_;
                 task_chain_[pos++] = AXIS_STATE_IDLE;
             }
-            task_chain_[pos++] = AXIS_STATE_UNDEFINED;  // TODO: bounds checking
+
+            // 哨兵：标记任务链结束位置（TODO: 缺少越界检查，pos 不能超过数组长度）
+            task_chain_[pos++] = AXIS_STATE_UNDEFINED;
+
+            // 消费请求 —— 清掉请求标志，防止下一轮循环重复组装
             requested_state_ = AXIS_STATE_UNDEFINED;
-            // Auto-clear any invalid state error
+
+            // 新任务链启动时自动清除 INVALID_STATE 错误
+            // 这意味着即使上一轮因为无效状态失败，新请求也能正常开始
             error_ &= ~ERROR_INVALID_STATE;
         }
 
-        // Note that current_state is a reference to task_chain_[0]
-
-        // Run the specified state
-        // Handlers should exit if requested_state != AXIS_STATE_UNDEFINED
+        // ═══════════════════════════════════════════════════════════════
+        // 阶段二：执行当前状态（task_chain_[0]）
+        // ═══════════════════════════════════════════════════════════════
+        // current_state_ 是 task_chain_[0] 的引用，所以 switch(current_state_)
+        // 等价于 switch(task_chain_[0])
         bool status;
         switch (current_state_) {
+
+            // ───────────────────────────────────────────────────────────
+            // 电机参数校准：测量相电阻 (R) 和相电感 (L)
+            // 前置条件：无（唯一不需要任何前置条件的校准步骤）
+            // 方法：
+            //   - 电阻：注入固定 α 轴电压，积分式电流控制使 Iα 收敛到目标，
+            //           稳态时 R = Vα / Iα
+            //   - 电感：注入方波电压，测量 di/dt，L = V / (ΔI/Δt)
+            // 副作用：设置 motor_.is_calibrated_ = true
+            // ───────────────────────────────────────────────────────────
             case AXIS_STATE_MOTOR_CALIBRATION: {
-                // These error checks are a hacky way to force legacy behavior
-                // when an error is raised. TODO: remove this when we overhaul
-                // the error architecture
-                // (https://github.com/madcowswe/ODrive/issues/526).
+                // 注：原版 ODrive 在此处检查 odrv.any_error() 并在有全局错误时
+                // 跳转 invalid_state_label。当前版本注释掉了这个检查，因为
+                // 它会阻止用户在存在无关错误时重新校准（属于旧版错误架构的遗留问题，
+                // 参见 https://github.com/madcowswe/ODrive/issues/526）。
                 //if (odrv.any_error())
                 //    goto invalid_state_label;
                 status = motor_.run_calibration();
             } break;
 
+            // ───────────────────────────────────────────────────────────
+            // 编码器索引搜索：寻找增量编码器的 Z 相（索引）脉冲
+            // 前置条件：电机必须已完成参数校准（需要知道电阻/电感才能开环旋转）
+            // 方法：开环旋转电机，监视 Z 相 GPIO 边沿，记录出现时的电角度作为 index_offset
+            // ───────────────────────────────────────────────────────────
             case AXIS_STATE_ENCODER_INDEX_SEARCH: {
-                //if (odrv.any_error())
-                //    goto invalid_state_label;
                 if (!motor_.is_calibrated_)
                     goto invalid_state_label;
 
                 status = encoder_.run_index_search();
             } break;
 
+            // ───────────────────────────────────────────────────────────
+            // 编码器方向检测：确定编码器计数方向与电机旋转方向的关系
+            // 前置条件：电机已校准
+            // 副作用：成功后调用 encoder_.apply_config() 使方向生效
+            // ───────────────────────────────────────────────────────────
             case AXIS_STATE_ENCODER_DIR_FIND: {
-                //if (odrv.any_error())
-                //    goto invalid_state_label;
                 if (!motor_.is_calibrated_)
                     goto invalid_state_label;
 
                 status = encoder_.run_direction_find();
-                // Help facilitate encoder.is_ready without reboot
+                // 成功后立即 apply_config 使编码器进入"就绪"状态
+                // 这样无需复位就能让 encoder.is_ready 变为 true
                 if (status)
                     encoder_.apply_config(motor_.config_.motor_type);
             } break;
 
+            // ───────────────────────────────────────────────────────────
+            // 霍尔传感器极性校准
+            // 前置条件：电机已校准
+            // 方法：注入固定方向的电流矢量，观测霍尔状态变化来确定极性映射
+            // ───────────────────────────────────────────────────────────
             case AXIS_STATE_ENCODER_HALL_POLARITY_CALIBRATION: {
                 if (!motor_.is_calibrated_)
                     goto invalid_state_label;
@@ -532,10 +624,16 @@ void Axis::run_state_machine_loop() {
                 status = encoder_.run_hall_polarity_calibration();
             } break;
 
+            // ───────────────────────────────────────────────────────────
+            // 霍尔传感器相位校准
+            // 前置条件：电机已校准 + 霍尔极性已校准
+            // 方法：在已知电角度下记录霍尔扇区值，建立 Hall 扇区→电角度的映射表
+            // ───────────────────────────────────────────────────────────
             case AXIS_STATE_ENCODER_HALL_PHASE_CALIBRATION: {
                 if (!motor_.is_calibrated_)
                     goto invalid_state_label;
 
+                // 霍尔相位校准依赖极性校准的结果，未完成则报错
                 if (!encoder_.config_.hall_polarity_calibrated) {
                     encoder_.set_error(ODriveIntf::EncoderIntf::ERROR_HALL_NOT_CALIBRATED_YET);
                     goto invalid_state_label;
@@ -544,60 +642,119 @@ void Axis::run_state_machine_loop() {
                 status = encoder_.run_hall_phase_calibration();
             } break;
 
+            // ───────────────────────────────────────────────────────────
+            // 回零 (Homing)：驱动电机到限位开关定义的机械原点
+            // 注意：homing 期间会临时改变 control_mode 和 input_mode，
+            //       因此先保存，homing 结束后恢复。
+            // ───────────────────────────────────────────────────────────
             case AXIS_STATE_HOMING: {
                 Controller::ControlMode stored_control_mode = controller_.config_.control_mode;
                 Controller::InputMode stored_input_mode = controller_.config_.input_mode;
-                
+
                 status = run_homing();
 
+                // 无论成功与否都恢复原始控制模式
+                // 失败时状态机会清空 task_chain 回到 IDLE，模式已恢复
                 controller_.config_.control_mode = stored_control_mode;
                 controller_.config_.input_mode = stored_input_mode;
             } break;
 
+            // ───────────────────────────────────────────────────────────
+            // 编码器偏置校准：测量编码器零位与转子磁场零位之间的偏移角
+            // 前置条件：电机已校准
+            // 方法：开环旋转电机到特定电角度，记录此时编码器的读数作为 phase_offset
+            // 这是进入闭环控制前最关键的一步 —— 偏置错误会导致效率下降甚至飞车
+            // ───────────────────────────────────────────────────────────
             case AXIS_STATE_ENCODER_OFFSET_CALIBRATION: {
-                //if (odrv.any_error())
-                //    goto invalid_state_label;
                 if (!motor_.is_calibrated_)
                     goto invalid_state_label;
                 status = encoder_.run_offset_calibration();
             } break;
 
+            // ───────────────────────────────────────────────────────────
+            // 开环强拖 (Lock-in Spin)：以固定电流矢量旋转电机
+            // 前置条件：电机已校准 + 编码器方向已知
+            // 用途：
+            //   1. 无感启动 —— 在 sensorless 观测器锁定前强制旋转
+            //   2. 编码器校准 —— 偏置校准和索引搜索内部会调用此机制
+            //   3. 调试诊断 —— 直接观测电流响应
+            // ───────────────────────────────────────────────────────────
             case AXIS_STATE_LOCKIN_SPIN: {
-                //if (odrv.any_error())
-                //    goto invalid_state_label;
-                if (!motor_.is_calibrated_ || encoder_.config_.direction==0)
+                if (!motor_.is_calibrated_ || encoder_.config_.direction == 0)
                     goto invalid_state_label;
                 status = run_lockin_spin(config_.general_lockin, false);
             } break;
 
+            // ───────────────────────────────────────────────────────────
+            // 闭环控制：FOC 正常运行状态 ★ 这是状态机的最终目标
+            // 前置条件：电机已校准 + （编码器方向已确定 或 启用了无感模式）
+            // 行为：
+            //   1. watchdog_feed() —— 喂狗，防止看门狗超时 disarm
+            //   2. run_closed_loop_control_loop() —— 阻塞在此，直到：
+            //      - 外部请求新状态（requested_state_ != UNDEFINED）
+            //      - 发生错误（disarm/故障）
+            //      - 控制模式切换
+            // 返回值：正常退出为 true，错误退出为 false
+            // ───────────────────────────────────────────────────────────
             case AXIS_STATE_CLOSED_LOOP_CONTROL: {
-                //if (odrv.any_error())
-                //    goto invalid_state_label;
-                if (!motor_.is_calibrated_ || (encoder_.config_.direction==0 && !config_.enable_sensorless_mode))
+                // 编码器方向未知且未启用无感 → 无法确定电角度 → 拒绝进入闭环
+                if (!motor_.is_calibrated_ ||
+                    (encoder_.config_.direction == 0 && !config_.enable_sensorless_mode))
                     goto invalid_state_label;
+
+                // 进入闭环前喂狗，确保看门狗从此刻开始计时
                 watchdog_feed();
                 status = run_closed_loop_control_loop();
             } break;
 
+            // ───────────────────────────────────────────────────────────
+            // 空闲状态：等待外部请求
+            // 这是状态机的"默认状态"——启动后或所有任务执行完毕后停在这里
+            // run_idle_loop() 内部：
+            //   - 检查 requested_state_ 是否有新请求（有则返回 true）
+            //   - 尝试清除可恢复的错误
+            //   - 等待看门狗超时（如果电机 armed 且长时间没喂狗则触发 disarm）
+            // ───────────────────────────────────────────────────────────
             case AXIS_STATE_IDLE: {
                 run_idle_loop();
-                status = true;
+                status = true;  // IDLE 永不失败
             } break;
 
+            // ───────────────────────────────────────────────────────────
+            // 无效状态处理
+            // 以下两种情况会命中此分支：
+            //   1. switch 命中 default（task_chain_ 中出现了未定义的状态值）
+            //   2. 任何 state 通过 goto invalid_state_label 跳转过来
+            //      （前置条件不满足、校准失败等）
+            // ───────────────────────────────────────────────────────────
             default:
             invalid_state_label:
                 error_ |= ERROR_INVALID_STATE;
-                status = false;  // this will set the state to idle
+                status = false;  // 返回 false → 清空任务链 → 回 IDLE
                 break;
         }
 
-        // If the state failed, go to idle, else advance task chain
+        // ═══════════════════════════════════════════════════════════════
+        // 阶段三：状态推进 —— 决定下一个要执行的状态
+        // ═══════════════════════════════════════════════════════════════
         if (!status) {
+            // 失败路径：清空整个任务链，强制回到 IDLE
+            // 这是"安全侧"策略 —— 任何校准/控制失败都从零开始，
+            // 避免带着错误状态继续执行后续步骤
             std::fill(task_chain_.begin(), task_chain_.end(), AXIS_STATE_UNDEFINED);
             current_state_ = AXIS_STATE_IDLE;
         } else {
+            // 成功路径：任务链左旋一位
+            //
+            // 例：执行前 task_chain_ = [MOTOR_CAL, ENC_OFFSET, IDLE, UNDEFINED, ...]
+            //     rotate 后 = [ENC_OFFSET, IDLE, UNDEFINED, UNDEFINED, ...]
+            //
+            // current_state_ 是对 task_chain_[0] 的引用，
+            // 所以 rotate 后自动指向 ENC_OFFSET，无需显式赋值
             std::rotate(task_chain_.begin(), task_chain_.begin() + 1, task_chain_.end());
-            task_chain_.back() = AXIS_STATE_UNDEFINED;
+            task_chain_.back() = AXIS_STATE_UNDEFINED;  // 旋转后末尾残留值用哨兵覆盖
         }
+        // 循环回到顶部 —— 如果 requested_state_ 在本轮执行中被外部重新设置，
+        // 将会被阶段一捕获并组装新链（打断当前序列）。
     }
 }
