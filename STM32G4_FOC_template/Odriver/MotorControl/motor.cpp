@@ -920,6 +920,18 @@ void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current
             current->phB - DC_calib_.phB,
             current->phC - DC_calib_.phC
         };
+        odrive_board_adc_debug.phase_current_calibrated_a[0] = current_meas_->phA;
+        odrive_board_adc_debug.phase_current_calibrated_a[1] = current_meas_->phB;
+        odrive_board_adc_debug.phase_current_calibrated_a[2] = current_meas_->phC;
+        odrive_board_adc_debug.current_sum_a =
+            current_meas_->phA + current_meas_->phB + current_meas_->phC;
+#if ODRIVE_G4_ENABLE_JSCOPE_DEBUG
+        odrv_dbg_current_ia = current_meas_->phA;
+        odrv_dbg_current_ib = current_meas_->phB;
+        odrv_dbg_current_ic = current_meas_->phC;
+        odrv_dbg_current_isum =
+            current_meas_->phA + current_meas_->phB + current_meas_->phC;
+#endif
     } else {
         current_meas_ = std::nullopt;
     }
@@ -970,17 +982,47 @@ void Motor::dc_calib_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current) {
     const float dc_calib_period = static_cast<float>(2 * TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1)) / TIM_1_8_CLOCK_HZ;
     TaskTimerContext tmr{axis_->task_times_.dc_calib};
 
+#if ODRIVE_G4_FREEZE_DC_CALIB_WHILE_ARMED
+    if (is_armed_) {
+        odrive_board_adc_debug.dc_calib_a[0] = DC_calib_.phA;
+        odrive_board_adc_debug.dc_calib_a[1] = DC_calib_.phB;
+        odrive_board_adc_debug.dc_calib_a[2] = DC_calib_.phC;
+#if ODRIVE_G4_ENABLE_JSCOPE_DEBUG
+        odrv_dbg_dc_calib_ia = DC_calib_.phA;
+        odrv_dbg_dc_calib_ib = DC_calib_.phB;
+        odrv_dbg_dc_calib_ic = DC_calib_.phC;
+#endif
+        return;
+    }
+#endif
+
     if (current.has_value()) {
         const float calib_filter_k = std::min(dc_calib_period / config_.dc_calib_tau, 1.0f);
         DC_calib_.phA += (current->phA - DC_calib_.phA) * calib_filter_k;
         DC_calib_.phB += (current->phB - DC_calib_.phB) * calib_filter_k;
         DC_calib_.phC += (current->phC - DC_calib_.phC) * calib_filter_k;
         dc_calib_running_since_ += dc_calib_period;
+        odrive_board_adc_debug.dc_calib_a[0] = DC_calib_.phA;
+        odrive_board_adc_debug.dc_calib_a[1] = DC_calib_.phB;
+        odrive_board_adc_debug.dc_calib_a[2] = DC_calib_.phC;
+#if ODRIVE_G4_ENABLE_JSCOPE_DEBUG
+        odrv_dbg_dc_calib_ia = DC_calib_.phA;
+        odrv_dbg_dc_calib_ib = DC_calib_.phB;
+        odrv_dbg_dc_calib_ic = DC_calib_.phC;
+#endif
     } else {
         DC_calib_.phA = 0.0f;
         DC_calib_.phB = 0.0f;
         DC_calib_.phC = 0.0f;
         dc_calib_running_since_ = 0.0f;
+        odrive_board_adc_debug.dc_calib_a[0] = 0.0f;
+        odrive_board_adc_debug.dc_calib_a[1] = 0.0f;
+        odrive_board_adc_debug.dc_calib_a[2] = 0.0f;
+#if ODRIVE_G4_ENABLE_JSCOPE_DEBUG
+        odrv_dbg_dc_calib_ia = 0.0f;
+        odrv_dbg_dc_calib_ib = 0.0f;
+        odrv_dbg_dc_calib_ic = 0.0f;
+#endif
     }
 }
 

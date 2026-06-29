@@ -213,7 +213,45 @@ static bool clear_hardware_fault()
     return !hardware_fault_active();
 }
 
-static bool fetch_and_reset_adcs(std::optional<Iph_ABC_t>* current0)
+#if ODRIVE_G4_ENABLE_JSCOPE_DEBUG
+static void record_jscope_adc_sample(
+    uint32_t slot,
+    uint16_t raw_a,
+    uint16_t raw_b,
+    uint16_t raw_c,
+    const std::optional<Iph_ABC_t>& current)
+{
+    if (slot == 0U) {
+        odrv_dbg_sample0_raw_a = raw_a;
+        odrv_dbg_sample0_raw_b = raw_b;
+        odrv_dbg_sample0_raw_c = raw_c;
+        if (current.has_value()) {
+            odrv_dbg_sample0_ia = current->phA;
+            odrv_dbg_sample0_ib = current->phB;
+            odrv_dbg_sample0_ic = current->phC;
+            odrv_dbg_sample0_isum = current->phA + current->phB + current->phC;
+            odrv_dbg_sample0_valid = 1U;
+        } else {
+            odrv_dbg_sample0_valid = 0U;
+        }
+    } else {
+        odrv_dbg_sample1_raw_a = raw_a;
+        odrv_dbg_sample1_raw_b = raw_b;
+        odrv_dbg_sample1_raw_c = raw_c;
+        if (current.has_value()) {
+            odrv_dbg_sample1_ia = current->phA;
+            odrv_dbg_sample1_ib = current->phB;
+            odrv_dbg_sample1_ic = current->phC;
+            odrv_dbg_sample1_isum = current->phA + current->phB + current->phC;
+            odrv_dbg_sample1_valid = 1U;
+        } else {
+            odrv_dbg_sample1_valid = 0U;
+        }
+    }
+}
+#endif
+
+static bool fetch_and_reset_adcs(std::optional<Iph_ABC_t>* current0, uint32_t jscope_slot)
 {
     const bool all_adcs_done =
         (__HAL_ADC_GET_FLAG(&hadc1, ADC_FLAG_JEOS) != 0U) &&
@@ -253,6 +291,12 @@ static bool fetch_and_reset_adcs(std::optional<Iph_ABC_t>* current0)
         }
     }
 
+#if ODRIVE_G4_ENABLE_JSCOPE_DEBUG
+    record_jscope_adc_sample(jscope_slot, raw_a, raw_b, raw_c, *current0);
+#else
+    (void)jscope_slot;
+#endif
+
     ADC1->ISR = ADC_FLAG_JEOC | ADC_FLAG_JEOS | ADC_FLAG_EOC | ADC_FLAG_OVR;
     ADC2->ISR = ADC_FLAG_JEOC | ADC_FLAG_JEOS | ADC_FLAG_EOC | ADC_FLAG_OVR;
 
@@ -264,6 +308,32 @@ static bool fetch_and_reset_adcs(std::optional<Iph_ABC_t>* current0)
 extern "C" {
 
 volatile odrive_board_adc_debug_t odrive_board_adc_debug = {};
+
+#if ODRIVE_G4_ENABLE_JSCOPE_DEBUG
+volatile uint32_t odrv_dbg_sample0_valid = 0U;
+volatile uint32_t odrv_dbg_sample1_valid = 0U;
+volatile uint16_t odrv_dbg_sample0_raw_a = 0U;
+volatile uint16_t odrv_dbg_sample0_raw_b = 0U;
+volatile uint16_t odrv_dbg_sample0_raw_c = 0U;
+volatile uint16_t odrv_dbg_sample1_raw_a = 0U;
+volatile uint16_t odrv_dbg_sample1_raw_b = 0U;
+volatile uint16_t odrv_dbg_sample1_raw_c = 0U;
+volatile float odrv_dbg_sample0_ia = 0.0f;
+volatile float odrv_dbg_sample0_ib = 0.0f;
+volatile float odrv_dbg_sample0_ic = 0.0f;
+volatile float odrv_dbg_sample0_isum = 0.0f;
+volatile float odrv_dbg_sample1_ia = 0.0f;
+volatile float odrv_dbg_sample1_ib = 0.0f;
+volatile float odrv_dbg_sample1_ic = 0.0f;
+volatile float odrv_dbg_sample1_isum = 0.0f;
+volatile float odrv_dbg_current_ia = 0.0f;
+volatile float odrv_dbg_current_ib = 0.0f;
+volatile float odrv_dbg_current_ic = 0.0f;
+volatile float odrv_dbg_current_isum = 0.0f;
+volatile float odrv_dbg_dc_calib_ia = 0.0f;
+volatile float odrv_dbg_dc_calib_ib = 0.0f;
+volatile float odrv_dbg_dc_calib_ic = 0.0f;
+#endif
 
 #ifdef HAL_FDCAN_MODULE_ENABLED
 FDCAN_RxHeaderTypeDef RxHeader = {};
@@ -395,7 +465,14 @@ void odrive_tim1_update_irqhandler(void)
     odrive_board_adc_debug.counting_down = counting_down;
     timestamp_ += kCurrentSampleTicks;
 
-    if (!counting_down) {
+    const bool real_current_sample_half_cycle =
+#if ODRIVE_G4_REAL_CURRENT_ON_COUNTING_DOWN
+        counting_down;
+#else
+        !counting_down;
+#endif
+
+    if (real_current_sample_half_cycle) {
         TaskTimer::enabled = odrv.task_timers_armed_;
         odrv.sampling_cb();
         NVIC->STIR = static_cast<uint32_t>(ControlLoop_IRQn) & 0x1FFUL;
@@ -417,32 +494,45 @@ void ControlLoop_IRQHandler(void)
 
     const uint32_t timestamp = timestamp_;
     std::optional<Iph_ABC_t> current0;
+    std::optional<Iph_ABC_t> current1;
 
     odrive_board_adc_debug.control_loop_count++;
 
-    if (!fetch_and_reset_adcs(&current0)) {
+    if (!fetch_and_reset_adcs(&current0, 0U)) {
         motors[0].disarm_with_error(Motor::ERROR_BAD_TIMING);
         odrive_board_adc_debug.adc_bad_timing_count++;
     }
 
+#if !ODRIVE_G4_USE_SECOND_ADC_SAMPLE_FOR_CURRENT
     if (!(TIM1->BDTR & TIM_BDTR_MOE_Msk)) {
         current0 = Iph_ABC_t{0.0f, 0.0f, 0.0f};
     }
 
     motors[0].current_meas_cb(timestamp, current0);
     odrv.control_loop_cb(timestamp);
+#endif
 
     MEASURE_TIME(odrv.task_times_.dc_calib_wait) {
         while (__HAL_ADC_GET_FLAG(&hadc2, ADC_FLAG_JEOS) == 0U) {
         }
     }
 
-    if (!fetch_and_reset_adcs(&current0)) {
+    if (!fetch_and_reset_adcs(&current1, 1U)) {
         motors[0].disarm_with_error(Motor::ERROR_BAD_TIMING);
         odrive_board_adc_debug.adc_bad_timing_count++;
     }
 
-    motors[0].dc_calib_cb(timestamp + kCurrentSampleTicks, current0);
+#if ODRIVE_G4_USE_SECOND_ADC_SAMPLE_FOR_CURRENT
+    if (!(TIM1->BDTR & TIM_BDTR_MOE_Msk)) {
+        current1 = Iph_ABC_t{0.0f, 0.0f, 0.0f};
+    }
+
+    motors[0].current_meas_cb(timestamp, current1);
+    odrv.control_loop_cb(timestamp);
+    motors[0].dc_calib_cb(timestamp, current0);
+#else
+    motors[0].dc_calib_cb(timestamp + kCurrentSampleTicks, current1);
+#endif
     motors[0].pwm_update_cb(timestamp + 3U * kCurrentSampleTicks);
 
     if (timestamp_ != timestamp + kCurrentSampleTicks) {

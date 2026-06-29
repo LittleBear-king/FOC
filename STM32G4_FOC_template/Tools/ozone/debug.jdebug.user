@@ -1,26 +1,41 @@
 
 
+GraphedExpression="odrive_board_adc_debug.pwm_timings[0]", Color=#e56a6f, Show=0
+GraphedExpression="odrive_board_adc_debug.pwm_timings[1]", Color=#35792b, Show=0
+GraphedExpression="odrive_board_adc_debug.pwm_timings[2]", Color=#769dda, Show=0
 OpenDocument="debug.jdebug", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Tools/ozone/debug.jdebug", Line=0
-OpenDocument="main.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Core/Src/main.c", Line=100
-OpenDocument="startup_stm32g431xx.s", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/startup_stm32g431xx.s", Line=54
-OpenDocument="foc_platform_stm32g4.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/App/Platform/STM32G4/Src/foc_platform_stm32g4.c", Line=88
+OpenDocument="port.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F/port.c", Line=327
+OpenDocument="startup_stm32g431xx.s", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/startup_stm32g431xx.s", Line=56
+OpenDocument="optional", FilePath="D:/Tool/arm-gnu-toolchain-15.2.rel1-mingw-w64-i686-arm-none-eabi/arm-none-eabi/include/c++/15.2.1/optional", Line=205
+OpenDocument="main.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/main.cpp", Line=862
+OpenDocument="tasks.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Middlewares/Third_Party/FreeRTOS/Source/tasks.c", Line=3661
+OpenDocument="acim_estimator.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/acim_estimator.cpp", Line=24
+OpenDocument="controller.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/controller.cpp", Line=298
+OpenDocument="board.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/Port/board.cpp", Line=429
+OpenDocument="task_timer.hpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/task_timer.hpp", Line=43
+OpenDocument="stm32g4xx_hal_gpio.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_gpio.c", Line=411
 OpenDocument="foc_motor.h", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/App/FOC/Inc/foc_motor.h", Line=128
-OpenDocument="tasks.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Middlewares/Third_Party/FreeRTOS/Source/tasks.c", Line=3414
-OpenDocument="stm32g4xx_hal.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal.c", Line=129
-OpenDocument="stm32g4xx_hal_tim_ex.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_tim_ex.c", Line=1198
 OpenToolbar="Debug", Floating=0, x=0, y=0
-OpenWindow="Registers 1", DockArea=LEFT, x=0, y=1, w=300, h=222, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0, FilteredItems=[], RefreshRate=1
-OpenWindow="Source Files", DockArea=LEFT, x=0, y=0, w=300, h=205, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
-OpenWindow="Disassembly", DockArea=LEFT, x=0, y=2, w=300, h=198, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
-OpenWindow="Memory 1", DockArea=BOTTOM, x=1, y=0, w=963, h=319, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0, EditorAddress=0x0
-OpenWindow="Watched Data 1", DockArea=RIGHT, x=0, y=0, w=653, h=496, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
-OpenWindow="Functions", DockArea=RIGHT, x=0, y=1, w=653, h=130, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
-OpenWindow="Console", DockArea=BOTTOM, x=0, y=0, w=956, h=319, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Registers 1", DockArea=LEFT, x=0, y=1, w=408, h=210, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0, FilteredItems=[], RefreshRate=1
+OpenWindow="Source Files", DockArea=LEFT, x=0, y=0, w=408, h=199, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Disassembly", DockArea=LEFT, x=0, y=2, w=408, h=196, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Watched Data 1", DockArea=RIGHT, x=0, y=0, w=858, h=427, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Functions", DockArea=RIGHT, x=0, y=1, w=858, h=179, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Data Sampling", DockArea=BOTTOM, x=0, y=0, w=655, h=319, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0, VisibleTab=0, UniformSampleSpacing=0
+OpenWindow="Timeline", DockArea=BOTTOM, x=1, y=0, w=1264, h=319, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=1, DataPaneShown=1, PowerPaneShown=0, CodePaneShown=0, PinCursor="Cursor Movable", TimePerDiv="500 ms", TimeStampFormat="Time", DataGraphDrawAsPoints=0, DataGraphLegendShown=1, DataGraphUniformSampleSpacing=0, DataGraphLegendPosition="696;69", DataGraphShowNamesAtCursor=0, PowerGraphDrawAsPoints=0, PowerGraphLegendShown=0, PowerGraphAvgFilterTime=Off, PowerGraphAvgFilterLen=Off, PowerGraphUniformSampleSpacing=0, PowerGraphLegendPosition="986;-81", CodeGraphLegendShown=0, CodeGraphLegendPosition="1000;0"
 SmartViewPlugin="", Page="", Toolbar="Hidden", Window="SmartView 1"
-TableHeader="Functions", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Address";"Size";"#Insts";"Source"], ColWidths=[1266;100;100;100;494]
-TableHeader="Source Files", SortCol="File", SortOrder="ASCENDING", VisibleCols=["File";"Status";"Size";"#Insts";"Path"], ColWidths=[27;27;27;27;680]
+TableHeader="Functions", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Address";"Size";"#Insts";"Class";"Source"], ColWidths=[1266;100;100;100;218;388]
+TableHeader="Source Files", SortCol="File", SortOrder="ASCENDING", VisibleCols=["File";"Status";"Size";"#Insts";"Path"], ColWidths=[27;27;27;27;1708]
+TableHeader="Data Sampling Table", SortCol="None", SortOrder="ASCENDING", VisibleCols=["Index";"Time";" odrive_board_adc_debug.pwm_timings[0]";" odrive_board_adc_debug.pwm_timings[1]";" odrive_board_adc_debug.pwm_timings[2]"], ColWidths=[100;100;100;100;100]
+TableHeader="Data Sampling Setup", SortCol="Expression", SortOrder="ASCENDING", VisibleCols=["Expression";"Type";"Value";"Min";"Max";"Average";"# Changes";"Min. Change";"Max. Change"], ColWidths=[399;100;100;196;209;102;124;146;146]
 TableHeader="Power Sampling", SortCol="None", SortOrder="ASCENDING", VisibleCols=["Index";"Time";"Ch 0"], ColWidths=[100;100;100]
-TableHeader="Registers 1", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Value";"Description"], ColWidths=[100;105;152]
-TableHeader="Watched Data 1", SortCol="Expression", SortOrder="ASCENDING", VisibleCols=["Expression";"Value";"Location";"Refresh"], ColWidths=[190;230;82;151]
+TableHeader="Registers 1", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Value";"Description"], ColWidths=[100;105;399]
+TableHeader="Watched Data 1", SortCol="Expression", SortOrder="ASCENDING", VisibleCols=["Expression";"Value";"Location";"Refresh";"Access"], ColWidths=[396;259;82;121;100]
 TableHeader="RegisterSelectionDialog", SortCol="None", SortOrder="ASCENDING", VisibleCols=[], ColWidths=[]
-WatchedExpression="g_foc_motor", Window=Watched Data 1
+TableHeader="TargetExceptionDialog", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Value";"Address";"Description"], ColWidths=[27;27;27;678]
+WatchedExpression="odrv", Window=Watched Data 1
+WatchedExpression="motors", Window=Watched Data 1
+WatchedExpression="axes", Window=Watched Data 1
+WatchedExpression="TIM1", RefreshRate=2, Window=Watched Data 1
+WatchedExpression="odrive_board_adc_debug.pwm_timings", RefreshRate=2, Window=Watched Data 1
+WatchedExpression="odrive_board_adc_debug", Window=Watched Data 1

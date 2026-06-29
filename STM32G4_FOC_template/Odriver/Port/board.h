@@ -7,6 +7,7 @@
 #include "cmsis_os.h"
 #include "tim.h"
 #include "arm_math.h"
+#include "odrive_g4_config.h"
 
 #ifdef __cplusplus
 #include <autogen/interfaces.hpp>
@@ -39,7 +40,7 @@
 #define SHUNT_RESISTANCE        (0.001f)
 #define DEFAULT_BRAKE_RESISTANCE (0.47f)
 #define DEFAULT_ERROR_PIN       0
-#define DEFAULT_MIN_DC_VOLTAGE  0.0f
+#define DEFAULT_MIN_DC_VOLTAGE  ODRIVE_G4_MIN_DC_VOLTAGE
 #define CURRENT_SENSE_MIN_VOLT  0.05f
 #define CURRENT_SENSE_MAX_VOLT  3.25f
 
@@ -79,8 +80,8 @@ struct CAN_HandleTypeDef;
  */
 #define TIM_1_8_CLOCK_HZ        160000000UL
 #define TIM_APB1_CLOCK_HZ       160000000UL
-#define TIM_1_8_PERIOD_CLOCKS   8000UL
-#define TIM_1_8_RCR             2UL
+#define TIM_1_8_PERIOD_CLOCKS   ODRIVE_G4_TIM_1_8_PERIOD_CLOCKS
+#define TIM_1_8_RCR             ODRIVE_G4_TIM_1_8_RCR
 #define TIM1_INIT_COUNT         0UL
 
 #define CONTROL_TIMER_PERIOD_TICKS \
@@ -120,8 +121,11 @@ typedef struct {
     uint16_t vbus_raw;
     uint16_t command_raw;
     float phase_current_a[3];
+    float phase_current_calibrated_a[3];
     float current_alpha_beta_a[2];
+    float current_sum_a;
     float offset_raw[3];
+    float dc_calib_a[3];
     float vbus_voltage_v;
     float odrive_current_meas_period_us;
     float configured_sample_period_us;
@@ -134,6 +138,32 @@ extern "C" {
 #endif
 
 extern volatile odrive_board_adc_debug_t odrive_board_adc_debug;
+
+#if ODRIVE_G4_ENABLE_JSCOPE_DEBUG
+extern volatile uint32_t odrv_dbg_sample0_valid;
+extern volatile uint32_t odrv_dbg_sample1_valid;
+extern volatile uint16_t odrv_dbg_sample0_raw_a;
+extern volatile uint16_t odrv_dbg_sample0_raw_b;
+extern volatile uint16_t odrv_dbg_sample0_raw_c;
+extern volatile uint16_t odrv_dbg_sample1_raw_a;
+extern volatile uint16_t odrv_dbg_sample1_raw_b;
+extern volatile uint16_t odrv_dbg_sample1_raw_c;
+extern volatile float odrv_dbg_sample0_ia;
+extern volatile float odrv_dbg_sample0_ib;
+extern volatile float odrv_dbg_sample0_ic;
+extern volatile float odrv_dbg_sample0_isum;
+extern volatile float odrv_dbg_sample1_ia;
+extern volatile float odrv_dbg_sample1_ib;
+extern volatile float odrv_dbg_sample1_ic;
+extern volatile float odrv_dbg_sample1_isum;
+extern volatile float odrv_dbg_current_ia;
+extern volatile float odrv_dbg_current_ib;
+extern volatile float odrv_dbg_current_ic;
+extern volatile float odrv_dbg_current_isum;
+extern volatile float odrv_dbg_dc_calib_ia;
+extern volatile float odrv_dbg_dc_calib_ib;
+extern volatile float odrv_dbg_dc_calib_ic;
+#endif
 
 extern float vbus_voltage;
 extern float ibus_;

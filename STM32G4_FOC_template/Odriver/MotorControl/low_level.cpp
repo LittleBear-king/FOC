@@ -131,9 +131,13 @@ float get_adc_voltage(Stm32Gpio gpio)
 
 extern "C" void vbus_sense_adc_cb(uint32_t adc_value)
 {
-    vbus_voltage = 12.0f; // static_cast<float>(adc_value) * adc_ref_voltage * VBUS_S_DIVIDER_RATIO / adc_full_scale;
-    // vbus_voltage = static_cast<float>(adc_value) * adc_ref_voltage *
-    //                VBUS_S_DIVIDER_RATIO / adc_full_scale;
+#if ODRIVE_G4_FORCE_DEBUG_VBUS
+    (void)adc_value;
+    vbus_voltage = ODRIVE_G4_DEBUG_VBUS_V;
+#else
+    vbus_voltage = static_cast<float>(adc_value) * adc_ref_voltage *
+                   VBUS_S_DIVIDER_RATIO / adc_full_scale;
+#endif
 }
 
 void update_brake_current()

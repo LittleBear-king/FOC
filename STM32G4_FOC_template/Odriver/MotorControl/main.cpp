@@ -168,21 +168,81 @@ static void config_clear_all() {
     odrv.can_.config_ = {};
     for (size_t i = 0; i < AXIS_COUNT; ++i) {
         encoders[i].config_ = {};
+#if ODRIVE_G4_USE_HALL_ENCODER
+        encoders[i].config_.mode = Encoder::MODE_HALL;
+        encoders[i].config_.cpr = ODRIVE_G4_HALL_ENCODER_CPR;
+        encoders[i].config_.calib_range = ODRIVE_G4_HALL_CALIB_RANGE;
+        encoders[i].config_.use_index = false;
+        encoders[i].config_.pre_calibrated = false;
+        encoders[i].config_.hall_polarity_calibrated = false;
+        encoders[i].config_.direction = 0;
+#endif
         axes[i].sensorless_estimator_.config_ = {};
         axes[i].controller_.config_ = {};
         axes[i].controller_.config_.load_encoder_axis = i;
+#if ODRIVE_G4_USE_HALL_ENCODER
+        axes[i].controller_.config_.pos_gain = ODRIVE_G4_HALL_BRINGUP_POS_GAIN;
+        axes[i].controller_.config_.vel_gain = ODRIVE_G4_HALL_BRINGUP_VEL_GAIN;
+        axes[i].controller_.config_.vel_integrator_gain = ODRIVE_G4_HALL_BRINGUP_VEL_INTEGRATOR_GAIN;
+        axes[i].controller_.config_.vel_limit = ODRIVE_G4_HALL_BRINGUP_VEL_LIMIT_TURNS_PER_SEC;
+        axes[i].controller_.config_.enable_overspeed_error =
+            !ODRIVE_G4_HALL_BRINGUP_DISABLE_OVERSPEED_ERROR;
+        axes[i].controller_.config_.enable_torque_mode_vel_limit = false;
+#endif
         axes[i].trap_traj_.config_ = {};
         axes[i].min_endstop_.config_ = {};
         axes[i].max_endstop_.config_ = {};
         axes[i].mechanical_brake_.config_ = {};
         motors[i].config_ = {};
+#if ODRIVE_G4_USE_PRECALIBRATED_CONFIG
+        motors[i].config_.pre_calibrated = true;
+        motors[i].config_.pole_pairs = ODRIVE_G4_MOTOR_POLE_PAIRS;
+        motors[i].config_.phase_resistance = ODRIVE_G4_MOTOR_PHASE_RESISTANCE_OHM;
+        motors[i].config_.phase_inductance = ODRIVE_G4_MOTOR_PHASE_INDUCTANCE_H;
+        motors[i].config_.calibration_current = ODRIVE_G4_OPEN_LOOP_CURRENT_A;
+        motors[i].config_.current_lim = 5.0f;
+        motors[i].config_.requested_current_range = 30.0f;
+        motors[i].config_.current_control_bandwidth = ODRIVE_G4_CURRENT_CONTROL_BANDWIDTH_RAD_S;
+#endif
         motors[i].fet_thermistor_.config_ = {};
         motors[i].motor_thermistor_.config_ = {};
         axes[i].clear_config();
+#if ODRIVE_G4_USE_BRINGUP_LOCKIN_CONFIG
+        axes[i].config_.calibration_lockin.current = ODRIVE_G4_HALL_CALIBRATION_CURRENT_A;
+        axes[i].config_.calibration_lockin.ramp_time = 0.5f;
+        axes[i].config_.calibration_lockin.ramp_distance = 3.14159265359f;
+        axes[i].config_.calibration_lockin.accel = ODRIVE_G4_HALL_CALIBRATION_ACCEL_RAD_S2;
+        axes[i].config_.calibration_lockin.vel = ODRIVE_G4_HALL_CALIBRATION_VEL_RAD_S;
+        axes[i].config_.calibration_lockin.finish_on_vel = false;
+        axes[i].config_.calibration_lockin.finish_on_distance = false;
+        axes[i].config_.calibration_lockin.finish_on_enc_idx = false;
+
+        axes[i].config_.general_lockin.current = ODRIVE_G4_OPEN_LOOP_CURRENT_A;
+        axes[i].config_.general_lockin.ramp_time = 0.5f;
+        axes[i].config_.general_lockin.ramp_distance = 3.14159265359f;
+        axes[i].config_.general_lockin.accel = ODRIVE_G4_OPEN_LOOP_ACCEL_RAD_S2;
+        axes[i].config_.general_lockin.vel = ODRIVE_G4_OPEN_LOOP_VEL_RAD_S;
+        axes[i].config_.general_lockin.finish_distance = 62.8318530718f;
+        axes[i].config_.general_lockin.finish_on_vel = false;
+        axes[i].config_.general_lockin.finish_on_distance = false;
+        axes[i].config_.general_lockin.finish_on_enc_idx = false;
+#endif
     }
 }
 
+static void apply_g4_bringup_overrides() {
+#if ODRIVE_G4_RELAX_BUS_LIMITS_FOR_BRINGUP
+    odrv.config_.dc_bus_undervoltage_trip_level = 0.0f;
+    odrv.config_.dc_bus_overvoltage_trip_level = 100.0f;
+    odrv.config_.dc_max_positive_current = 1000.0f;
+    odrv.config_.dc_max_negative_current = -1000.0f;
+    odrv.config_.max_regen_current = 1000.0f;
+#endif
+}
+
 static bool config_apply_all() {
+    apply_g4_bringup_overrides();
+
     bool success = odrv.can_.apply_config();
     for (size_t i = 0; (i < AXIS_COUNT) && success; ++i) {
         success = encoders[i].apply_config(motors[i].config_.motor_type)

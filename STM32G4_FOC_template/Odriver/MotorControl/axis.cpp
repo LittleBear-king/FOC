@@ -231,14 +231,27 @@ bool Axis::run_lockin_spin(const LockinConfig_t &lockin_config, bool remain_arme
         open_loop_controller_.phase_vel_ = 0.0f;
 
         open_loop_controller_.max_current_ramp_ = lockin_config.current / lockin_config.ramp_time;
+#if ODRIVE_G4_LOCKIN_VOLTAGE_MODE
+        open_loop_controller_.max_voltage_ramp_ = ODRIVE_G4_OPEN_LOOP_VOLTAGE_V / lockin_config.ramp_time;
+#else
         open_loop_controller_.max_voltage_ramp_ = lockin_config.current / lockin_config.ramp_time;
+#endif
         open_loop_controller_.max_phase_vel_ramp_ = lockin_config.accel;
+#if ODRIVE_G4_LOCKIN_VOLTAGE_MODE
+        open_loop_controller_.target_current_ = 0.0f;
+        open_loop_controller_.target_voltage_ = ODRIVE_G4_OPEN_LOOP_VOLTAGE_V;
+#else
         open_loop_controller_.target_current_ = motor_.config_.motor_type != Motor::MOTOR_TYPE_GIMBAL ? lockin_config.current : 0.0f;
         open_loop_controller_.target_voltage_ = motor_.config_.motor_type != Motor::MOTOR_TYPE_GIMBAL ? 0.0f : lockin_config.current;
+#endif
         open_loop_controller_.target_vel_ = lockin_config.vel;
         open_loop_controller_.total_distance_ = 0.0f;
 
+#if ODRIVE_G4_LOCKIN_VOLTAGE_MODE
+        motor_.current_control_.enable_current_control_src_ = false;
+#else
         motor_.current_control_.enable_current_control_src_ = motor_.config_.motor_type != Motor::MOTOR_TYPE_GIMBAL;
+#endif
         motor_.current_control_.Idq_setpoint_src_.connect_to(&open_loop_controller_.Idq_setpoint_);
         motor_.current_control_.Vdq_setpoint_src_.connect_to(&open_loop_controller_.Vdq_setpoint_);
 
@@ -719,8 +732,13 @@ void Axis::run_state_machine_loop() {
             //   3. 调试诊断 —— 直接观测电流响应
             // ───────────────────────────────────────────────────────────
             case AXIS_STATE_LOCKIN_SPIN: {
+#if ODRIVE_G4_ALLOW_LOCKIN_WITHOUT_ENCODER
+                if (!motor_.is_calibrated_)
+                    goto invalid_state_label;
+#else
                 if (!motor_.is_calibrated_ || encoder_.config_.direction == 0)
                     goto invalid_state_label;
+#endif
                 status = run_lockin_spin(config_.general_lockin, false);
             } break;
 
