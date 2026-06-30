@@ -544,6 +544,36 @@ bool Controller::update() {
             torque_setpoint_ = input_torque_ + autotuning_.torque_amplitude * -s; // 转矩 = 基值 + A*(-sin(θ))
         } break;
 
+
+        case INPUT_MODE_MIT: {
+            std::optional<float> pos_estimate =
+                config_.circular_setpoints ? pos_estimate_circular : pos_estimate_linear;
+
+
+            if (!pos_estimate.has_value() || !vel_estimate.has_value()) {
+                set_error(ERROR_INVALID_ESTIMATE);
+                return false;
+            }
+
+            float pos_err = input_pos_ - *pos_estimate;
+            if (config_.circular_setpoints) {
+                if (!pos_wrap.has_value()) {
+                    set_error(ERROR_INVALID_CIRCULAR_RANGE);
+                    return false;
+                }
+                pos_err = wrap_pm(pos_err, *pos_wrap);
+            }
+
+            float vel_err = input_vel_ - *vel_estimate;
+
+            float kp = std::clamp(input_kp_, 0.0f, config_.mit_kp_limit);
+            float kd = std::clamp(input_kd_, 0.0f, config_.mit_kd_limit);
+            float tau_ff = std::clamp(input_torque_, -config_.mit_torque_limit, config_.mit_torque_limit);
+
+            pos_setpoint_ = input_pos_;
+            vel_setpoint_ = input_vel_;
+            torque_setpoint_ = kp * pos_err + kd * vel_err + tau_ff;
+        } break;
         // --------------------------------------------------------------------
         // 未知输入模式 → 报错
         // --------------------------------------------------------------------

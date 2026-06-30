@@ -636,6 +636,7 @@ public:
             INPUT_MODE_TORQUE_RAMP           = 6,
             INPUT_MODE_MIRROR                = 7,
             INPUT_MODE_TUNING                = 8,
+            INPUT_MODE_MIT                   = 9,
         };
         template<typename T> static inline auto get_error(T* obj) { return Property<ODriveIntf::ControllerIntf::Error>{&obj->error_}; }
         template<typename T> static inline void get_error(T* obj, void* ptr) { new (ptr) Property<ODriveIntf::ControllerIntf::Error>{&obj->error_}; }

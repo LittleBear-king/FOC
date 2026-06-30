@@ -34,6 +34,9 @@ public:
         float vel_limit_tolerance = 1.2f;        // ratio to vel_lim. Infinity to disable.
         float vel_integrator_limit = INFINITY;   // Vel. integrator clamping value. Infinity to disable.
         float vel_ramp_rate = 1.0f;              // [(turn/s) / s]
+        float mit_kp_limit = 25;
+        float mit_kd_limit = 25;
+        float mit_torque_limit = 5;
         float torque_ramp_rate = 0.01f;          // Nm / sec
         bool circular_setpoints = false;
         float circular_setpoint_range = 1.0f;    // Circular range when circular_setpoints is true. [turn]
@@ -114,6 +117,8 @@ public:
     float input_pos_ = 0.0f;     // [turns]
     float input_vel_ = 0.0f;     // [turn/s]
     float input_torque_ = 0.0f;  // [Nm]
+    float input_kp_ = 0.0f;  // MIT position gain
+    float input_kd_ = 0.0f;  // MIT velocity gain
     float input_filter_kp_ = 0.0f;
     float input_filter_ki_ = 0.0f;
 

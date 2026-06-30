@@ -10,7 +10,7 @@
 
 /* Hardware constants from the original App/FOC bring-up project. */
 #define ODRIVE_G4_CURRENT_LSB_TO_AMP            (0.02197f)
-#define ODRIVE_G4_MOTOR_PHASE_RESISTANCE_OHM   (0.756f)
+#define ODRIVE_G4_MOTOR_PHASE_RESISTANCE_OHM   (0.4f)
 #define ODRIVE_G4_MOTOR_PHASE_INDUCTANCE_H     (0.00038f)
 #define ODRIVE_G4_MOTOR_POLE_PAIRS             (2)
 
@@ -69,7 +69,7 @@
  * TIM1 is center-aligned, so update events alternate between overflow and
  * underflow only if (RCR + 1) is odd. Keep RCR even: 0, 2, 4, ...
  */
-#define ODRIVE_G4_TIM_1_8_RCR                   2UL
+#define ODRIVE_G4_TIM_1_8_RCR                   0UL
 #define ODRIVE_G4_MIN_DC_VOLTAGE                (0.0f)
 #define ODRIVE_G4_RELAX_BUS_LIMITS_FOR_BRINGUP  1
 #define ODRIVE_G4_USE_PRECALIBRATED_CONFIG      1
