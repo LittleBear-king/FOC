@@ -34,3 +34,7 @@
 2. 未接母线时 `ERROR_DC_BUS_UNDER_VOLTAGE` 是预期现象。
 3. 先看 `odrive_board_adc_debug`，再尝试清错和进入校准。
 4. 在确认 TIM1 break、MOE、三相 ADC 偏置和母线电压都可信之前，不要让电机真正闭环运行。
+
+## New / Frequently Used Notes
+
+- [control_accuracy_factors.md](control_accuracy_factors.md): 控制精度因素总结，包含电流采样、电角度、PWM/控制频率、电流环 PI、速度/位置环、MIT 模式和机械负载对精度与震动的影响。

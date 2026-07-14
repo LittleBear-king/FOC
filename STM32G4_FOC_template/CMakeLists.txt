@@ -50,7 +50,18 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Odriver/Drivers/STM32/stm32_gpio.cpp
     Odriver/Drivers/STM32/stm32_spi_arbiter.cpp
     Odriver/Drivers/STM32/stm32_system.cpp
-    Odriver/Port/nvm_g4_stub.c
+    App/FOC/Sensor/Src/kth7824.c
+    Odriver/Port/nvm_g4_flash.c
+    Odriver/Port/canopen_node_g4.cpp
+    Odriver/Port/canopen_node_g4_driver.c
+    Middlewares/Third_Party/CANopenNode/CANopen.c
+    Middlewares/Third_Party/CANopenNode/301/CO_NMT_Heartbeat.c
+    Middlewares/Third_Party/CANopenNode/301/CO_Emergency.c
+    Middlewares/Third_Party/CANopenNode/301/CO_SDOserver.c
+    Middlewares/Third_Party/CANopenNode/301/CO_PDO.c
+    Middlewares/Third_Party/CANopenNode/301/CO_ODinterface.c
+    Middlewares/Third_Party/CANopenNode/301/CO_fifo.c
+    Tools/CANopenOD/generated/OD.c
     Odriver/communication/communication.cpp
     Odriver/Port/i2c_stub.cpp
     Odriver/communication/interface_uart.cpp
@@ -79,6 +90,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
+    Tools/CANopenOD/generated
     App/Common/Inc
     App/FOC/Inc
     App/FOC/Config/Inc
@@ -100,6 +112,8 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     Odriver/MotorControl
     Odriver/communication
     Odriver/fibre-cpp/include
+    Middlewares/Third_Party/CANopenNode
+    Middlewares/Third_Party/CANopenNode/example
 )
 
 # Add project symbols (macros)

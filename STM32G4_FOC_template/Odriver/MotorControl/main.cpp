@@ -50,6 +50,7 @@ extern "C" int main(void) {
 #include <communication/interface_uart.h>
 #include <communication/interface_i2c.h>
 #include <communication/interface_can.hpp>
+#include <canopen_node_g4.hpp>
 
 osSemaphoreId sem_usb_irq;
 osMessageQId uart_event_queue;
@@ -77,6 +78,88 @@ public:
 };
 
 StatusLedController status_led_controller;
+
+#if ODRIVE_G4_ENABLE_DEBUG_NVM_COMMANDS
+extern "C" {
+volatile uint32_t odrv_dbg_nvm_save_request __attribute__((used)) = 0U;
+volatile uint32_t odrv_dbg_nvm_erase_request __attribute__((used)) = 0U;
+volatile uint32_t odrv_dbg_nvm_busy __attribute__((used)) = 0U;
+volatile uint32_t odrv_dbg_nvm_last_command __attribute__((used)) = 0U;
+volatile uint32_t odrv_dbg_nvm_last_result __attribute__((used)) = 0U;
+}
+
+static constexpr uint32_t stack_size_debug_nvm_thread = 512;
+static osThreadId debug_nvm_thread_id = 0;
+
+enum {
+    ODRV_DBG_NVM_RESULT_NONE = 0,
+    ODRV_DBG_NVM_RESULT_SAVE_RESETTING = 1,
+    ODRV_DBG_NVM_RESULT_REJECTED_ARMED = 2,
+    ODRV_DBG_NVM_RESULT_SAVE_FAILED = 3,
+    ODRV_DBG_NVM_RESULT_ERASE_RESETTING = 4,
+};
+
+static bool debug_nvm_any_axis_armed() {
+    return std::any_of(axes.begin(), axes.end(),
+        [](auto& axis) { return axis.motor_.is_armed_; });
+}
+
+static void process_debug_nvm_commands() {
+    if (odrv_dbg_nvm_busy != 0U) {
+        return;
+    }
+
+    if (odrv_dbg_nvm_save_request != 0U) {
+        odrv_dbg_nvm_save_request = 0U;
+        odrv_dbg_nvm_last_command = 1U;
+
+        if (debug_nvm_any_axis_armed()) {
+            odrv_dbg_nvm_last_result = ODRV_DBG_NVM_RESULT_REJECTED_ARMED;
+            return;
+        }
+
+        odrv_dbg_nvm_busy = 1U;
+        odrv_dbg_nvm_last_result = ODRV_DBG_NVM_RESULT_SAVE_RESETTING;
+        if (!odrv.save_configuration()) {
+            odrv_dbg_nvm_last_result = ODRV_DBG_NVM_RESULT_SAVE_FAILED;
+            odrv_dbg_nvm_busy = 0U;
+        }
+        return;
+    }
+
+    if (odrv_dbg_nvm_erase_request != 0U) {
+        odrv_dbg_nvm_erase_request = 0U;
+        odrv_dbg_nvm_last_command = 2U;
+
+        if (debug_nvm_any_axis_armed()) {
+            odrv_dbg_nvm_last_result = ODRV_DBG_NVM_RESULT_REJECTED_ARMED;
+            return;
+        }
+
+        odrv_dbg_nvm_busy = 1U;
+        odrv_dbg_nvm_last_result = ODRV_DBG_NVM_RESULT_ERASE_RESETTING;
+        odrv.erase_configuration();
+    }
+}
+
+static void debug_nvm_thread(void const*) {
+    for (;;) {
+        if (odrv.system_stats_.fully_booted) {
+            process_debug_nvm_commands();
+        }
+        osDelay(20);
+    }
+}
+
+static void start_debug_nvm_thread() {
+    osThreadDef(debug_nvm_thread_def,
+                debug_nvm_thread,
+                osPriorityLow,
+                0,
+                stack_size_debug_nvm_thread / sizeof(StackType_t));
+    debug_nvm_thread_id = osThreadCreate(osThread(debug_nvm_thread_def), nullptr);
+}
+#endif
 
 void StatusLedController::update() {
 #if HW_VERSION_MAJOR == 4
@@ -168,7 +251,16 @@ static void config_clear_all() {
     odrv.can_.config_ = {};
     for (size_t i = 0; i < AXIS_COUNT; ++i) {
         encoders[i].config_ = {};
-#if ODRIVE_G4_USE_HALL_ENCODER
+#if ODRIVE_G4_USE_KTH7824_ENCODER
+        encoders[i].config_.mode = Encoder::MODE_SPI_ABS_KTH7824;
+        encoders[i].config_.cpr = ODRIVE_G4_KTH7824_ENCODER_CPR;
+        encoders[i].config_.calib_range = ODRIVE_G4_KTH7824_CALIB_RANGE;
+        encoders[i].config_.bandwidth = ODRIVE_G4_KTH7824_ENCODER_BANDWIDTH_RAD_S;
+        encoders[i].config_.use_index = false;
+        encoders[i].config_.pre_calibrated = false;
+        encoders[i].config_.direction = 0;
+        encoders[i].config_.enable_phase_interpolation = true;
+#elif ODRIVE_G4_USE_HALL_ENCODER
         encoders[i].config_.mode = Encoder::MODE_HALL;
         encoders[i].config_.cpr = ODRIVE_G4_HALL_ENCODER_CPR;
         encoders[i].config_.calib_range = ODRIVE_G4_HALL_CALIB_RANGE;
@@ -199,15 +291,26 @@ static void config_clear_all() {
         motors[i].config_.pole_pairs = ODRIVE_G4_MOTOR_POLE_PAIRS;
         motors[i].config_.phase_resistance = ODRIVE_G4_MOTOR_PHASE_RESISTANCE_OHM;
         motors[i].config_.phase_inductance = ODRIVE_G4_MOTOR_PHASE_INDUCTANCE_H;
-        motors[i].config_.calibration_current = ODRIVE_G4_OPEN_LOOP_CURRENT_A;
-        motors[i].config_.current_lim = 5.0f;
-        motors[i].config_.requested_current_range = 30.0f;
+        motors[i].config_.torque_constant = ODRIVE_G4_MOTOR_TORQUE_CONSTANT_NM_PER_A;
+        motors[i].config_.calibration_current = ODRIVE_G4_MOTOR_CALIBRATION_CURRENT_A;
+        motors[i].config_.current_lim = ODRIVE_G4_MOTOR_CURRENT_LIMIT_A;
+        motors[i].config_.requested_current_range = ODRIVE_G4_MOTOR_REQUESTED_CURRENT_RANGE_A;
         motors[i].config_.current_control_bandwidth = ODRIVE_G4_CURRENT_CONTROL_BANDWIDTH_RAD_S;
 #endif
         motors[i].fet_thermistor_.config_ = {};
         motors[i].motor_thermistor_.config_ = {};
         axes[i].clear_config();
 #if ODRIVE_G4_USE_BRINGUP_LOCKIN_CONFIG
+#if ODRIVE_G4_USE_KTH7824_ENCODER
+        axes[i].config_.calibration_lockin.current = ODRIVE_G4_KTH7824_CALIBRATION_CURRENT_A;
+        axes[i].config_.calibration_lockin.ramp_time = 0.5f;
+        axes[i].config_.calibration_lockin.ramp_distance = 3.14159265359f;
+        axes[i].config_.calibration_lockin.accel = ODRIVE_G4_KTH7824_CALIBRATION_ACCEL_RAD_S2;
+        axes[i].config_.calibration_lockin.vel = ODRIVE_G4_KTH7824_CALIBRATION_VEL_RAD_S;
+        axes[i].config_.calibration_lockin.finish_on_vel = false;
+        axes[i].config_.calibration_lockin.finish_on_distance = false;
+        axes[i].config_.calibration_lockin.finish_on_enc_idx = false;
+#else
         axes[i].config_.calibration_lockin.current = ODRIVE_G4_HALL_CALIBRATION_CURRENT_A;
         axes[i].config_.calibration_lockin.ramp_time = 0.5f;
         axes[i].config_.calibration_lockin.ramp_distance = 3.14159265359f;
@@ -216,6 +319,7 @@ static void config_clear_all() {
         axes[i].config_.calibration_lockin.finish_on_vel = false;
         axes[i].config_.calibration_lockin.finish_on_distance = false;
         axes[i].config_.calibration_lockin.finish_on_enc_idx = false;
+#endif
 
         axes[i].config_.general_lockin.current = ODRIVE_G4_OPEN_LOOP_CURRENT_A;
         axes[i].config_.general_lockin.ramp_time = 0.5f;
@@ -775,7 +879,9 @@ uint32_t ODrive::get_gpio_states() {
  */
 static void rtos_main(void const*) {
     // Init USB device
+#if !ODRIVE_G4_DISABLE_USB_FOR_FDCAN_PA11_PA12
     MX_USB_DEVICE_Init();
+#endif
 
 
     // Start ADC for temperature measurements and user measurements
@@ -841,6 +947,12 @@ static void rtos_main(void const*) {
     }
 
     odrv.system_stats_.fully_booted = true;
+#if ODRIVE_G4_ENABLE_DEBUG_NVM_COMMANDS
+    start_debug_nvm_thread();
+#endif
+#if ODRIVE_G4_ENABLE_CANOPEN_NODE
+    odrive_canopen_node_start();
+#endif
 
     // Main thread finished starting everything and can delete itself now (yes this is legal).
     vTaskDelete((TaskHandle_t)defaultTaskHandle);

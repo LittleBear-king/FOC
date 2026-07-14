@@ -293,7 +293,7 @@ CubeMX 初始化中包含 CORDIC、FMAC、CRC、DMA。当前 ODrive 主控制路
 
 ## Flash NVM
 
-文件: `Odriver/Port/nvm_g4_stub.c`, `STM32G431XX_FLASH.ld`
+文件: `Odriver/Port/nvm_g4_flash.c`, `STM32G431XX_FLASH.ld`
 
 当前使用内部 Flash 最后 16KB:
 
@@ -321,4 +321,3 @@ CubeMX 初始化中包含 CORDIC、FMAC、CRC、DMA。当前 ODrive 主控制路
 当前 `set_status_led()`:
 
 - 有 error 或 motor armed 时点亮/切换 LED。
-

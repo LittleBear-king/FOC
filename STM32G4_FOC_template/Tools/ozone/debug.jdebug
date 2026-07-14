@@ -24,7 +24,7 @@ Ozone Version : V3.40j
   Project.SetDevice ("STM32G431CB");
   Project.SetHostIF ("USB", "69407531");
   Project.SetTargetIF ("SWD");
-  Project.SetTIFSpeed ("100 kHz");
+  Project.SetTIFSpeed ("500 kHz");
   Project.AddPathSubstitute ("D:/foc/FOC/FOC/STM32G4_FOC_template/Tools/ozone", "$(ProjectDir)");
   Project.AddPathSubstitute ("d:/foc/foc/foc/stm32g4_foc_template/tools/ozone", "$(ProjectDir)");
   Project.AddSvdFile ("$(InstallDir)/Config/CPU/Cortex-M4F.svd");

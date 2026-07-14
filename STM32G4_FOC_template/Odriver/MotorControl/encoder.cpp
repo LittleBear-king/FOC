@@ -2,6 +2,55 @@
 #include "odrive_main.h"
 #include <Drivers/STM32/stm32_system.h>
 #include <bitset>
+#include <spi.h>
+
+static void kth7824_select_cb(void* user_data, bool selected) {
+    (void)user_data;
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_9, selected ? GPIO_PIN_RESET : GPIO_PIN_SET);
+}
+
+static void kth7824_delay_us_cb(void* user_data, uint32_t delay_us) {
+    (void)user_data;
+
+    if ((delay_us == 0U) || (SystemCoreClock == 0U)) {
+        return;
+    }
+
+    uint32_t start_cycle = DWT->CYCCNT;
+    uint32_t delay_cycles = (SystemCoreClock / 1000000U) * delay_us;
+    if (delay_cycles == 0U) {
+        delay_cycles = 1U;
+    }
+
+    while ((uint32_t)(DWT->CYCCNT - start_cycle) < delay_cycles) {
+        __NOP();
+    }
+}
+
+static void kth7824_delay_ms_cb(void* user_data, uint32_t delay_ms) {
+    (void)user_data;
+    HAL_Delay(delay_ms);
+}
+
+static bool kth7824_transfer16_cb(void* user_data, uint16_t tx_word, uint16_t* rx_word) {
+    (void)user_data;
+
+    uint8_t tx_data[2] = {
+        static_cast<uint8_t>(tx_word >> 8),
+        static_cast<uint8_t>(tx_word & 0xffU),
+    };
+    uint8_t rx_data[2] = {};
+
+    if (HAL_SPI_TransmitReceive(&hspi3, tx_data, rx_data, sizeof(tx_data), 1U) != HAL_OK) {
+        return false;
+    }
+
+    if (rx_word) {
+        *rx_word = static_cast<uint16_t>((static_cast<uint16_t>(rx_data[0]) << 8) | rx_data[1]);
+    }
+
+    return true;
+}
 
 Encoder::Encoder(TIM_HandleTypeDef* timer, Stm32Gpio index_gpio,
                  Stm32Gpio hallA_gpio, Stm32Gpio hallB_gpio, Stm32Gpio hallC_gpio,
@@ -43,7 +92,7 @@ void Encoder::setup() {
         .Mode = SPI_MODE_MASTER,
         .Direction = SPI_DIRECTION_2LINES,
         .DataSize = SPI_DATASIZE_16BIT,
-        .CLKPolarity = (mode_ == MODE_SPI_ABS_AEAT || mode_ == MODE_SPI_ABS_MA732) ? SPI_POLARITY_HIGH : SPI_POLARITY_LOW,
+        .CLKPolarity = (mode_ == MODE_SPI_ABS_AEAT || mode_ == MODE_SPI_ABS_MA732 || mode_ == MODE_SPI_ABS_KTH7824) ? SPI_POLARITY_HIGH : SPI_POLARITY_LOW,
         .CLKPhase = SPI_PHASE_2EDGE,
         .NSS = SPI_NSS_SOFT,
         .BaudRatePrescaler = SPI_BAUDRATEPRESCALER_16,
@@ -57,7 +106,24 @@ void Encoder::setup() {
         abs_spi_dma_tx_[0] = 0x0000;
     }
 
-    if(mode_ & MODE_FLAG_ABS){
+    if (mode_ == MODE_SPI_ABS_KTH7824) {
+        kth7824_config_t kth_config = {};
+        kth_config.user_data = this;
+        kth_config.transfer16 = kth7824_transfer16_cb;
+        kth_config.select = kth7824_select_cb;
+        kth_config.delay_us = kth7824_delay_us_cb;
+        kth_config.delay_ms = kth7824_delay_ms_cb;
+        kth_config.pole_pairs = axis_->motor_.config_.pole_pairs;
+        kth_config.electrical_offset_rad = 0.0f;
+        kth_config.invert_direction = false;
+        kth7824_init(&kth7824_, &kth_config);
+        kth7824_select_cb(this, false);
+        kth7824_initialized_ = true;
+    } else {
+        kth7824_initialized_ = false;
+    }
+
+    if ((mode_ & MODE_FLAG_ABS) && mode_ != MODE_SPI_ABS_KTH7824) {
         abs_spi_cs_pin_init();
 
         if (axis_->controller_.config_.anticogging.pre_calibrated) {
@@ -499,6 +565,19 @@ void Encoder::sample_now() {
             // Do nothing
         } break;
 
+        case MODE_SPI_ABS_KTH7824: {
+            uint16_t raw_angle = 0U;
+            if (kth7824_initialized_ && kth7824_read_raw_angle(&kth7824_, &raw_angle)) {
+                pos_abs_ = raw_angle;
+                abs_spi_pos_updated_ = true;
+                if (config_.pre_calibrated) {
+                    is_ready_ = true;
+                }
+            } else {
+                abs_spi_pos_updated_ = false;
+            }
+        } break;
+
         default: {
            set_error(ERROR_UNSUPPORTED_ENCODER_MODE);
         } break;
@@ -764,6 +843,24 @@ bool Encoder::update() {
             delta_enc = pos_abs_latched - count_in_cpr_;
             delta_enc = mod(delta_enc, config_.cpr);
             if (delta_enc > config_.cpr/2) delta_enc -= config_.cpr;
+        } break;
+
+        case MODE_SPI_ABS_KTH7824: {
+            if (abs_spi_pos_updated_ == false) {
+                spi_error_rate_ += current_meas_period * (1.0f - spi_error_rate_);
+                if (spi_error_rate_ > 0.05f) {
+                    set_error(ERROR_ABS_SPI_COM_FAIL);
+                    return false;
+                }
+            } else {
+                spi_error_rate_ += current_meas_period * (0.0f - spi_error_rate_);
+            }
+            abs_spi_pos_updated_ = false;
+            delta_enc = pos_abs_latched - count_in_cpr_;
+            delta_enc = mod(delta_enc, config_.cpr);
+            if (delta_enc > config_.cpr / 2) {
+                delta_enc -= config_.cpr;
+            }
         } break;
 
         default: { set_error(ERROR_UNSUPPORTED_ENCODER_MODE); return false; } break;

@@ -69,8 +69,6 @@ extern TIM_HandleTypeDef htim17;
 /* USER CODE BEGIN EV */
 #ifdef HAL_FDCAN_MODULE_ENABLED
 extern FDCAN_HandleTypeDef hfdcan1;
-extern FDCAN_RxHeaderTypeDef RxHeader;
-extern uint8_t RxData[8];
 #endif
 /* USER CODE END EV */
 
@@ -214,6 +212,24 @@ void USB_LP_IRQHandler(void)
 
   /* USER CODE END USB_LP_IRQn 1 */
 }
+
+#ifdef HAL_FDCAN_MODULE_ENABLED
+/**
+  * @brief This function handles FDCAN1 interrupt line 0.
+  */
+void FDCAN1_IT0_IRQHandler(void)
+{
+  HAL_FDCAN_IRQHandler(&hfdcan1);
+}
+
+/**
+  * @brief This function handles FDCAN1 interrupt line 1.
+  */
+void FDCAN1_IT1_IRQHandler(void)
+{
+  HAL_FDCAN_IRQHandler(&hfdcan1);
+}
+#endif
 
 /**
   * @brief This function handles TIM1 break interrupt and TIM15 global interrupt.

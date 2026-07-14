@@ -7,6 +7,7 @@ class Encoder;
 #include <Drivers/STM32/stm32_spi_arbiter.hpp>
 #include "utils.hpp"
 #include <autogen/interfaces.hpp>
+#include "kth7824.h"
 #include "component.hpp"
 
 
@@ -144,6 +145,9 @@ public:
     uint16_t abs_spi_dma_tx_[1] = {0xFFFF};
     uint16_t abs_spi_dma_rx_[1];
     Stm32SpiArbiter::SpiTask spi_task_;
+
+    kth7824_t kth7824_;
+    bool kth7824_initialized_ = false;
 
     constexpr float getCoggingRatio(){
         return 1.0f / 3600.0f;

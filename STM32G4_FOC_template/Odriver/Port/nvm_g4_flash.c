@@ -1,5 +1,7 @@
 #include <Drivers/STM32/stm32_nvm.h>
 
+#include "odrive_g4_config.h"
+
 #include <stm32g4xx_hal.h>
 
 #include <stdbool.h>
@@ -7,9 +9,9 @@
 #include <stdint.h>
 #include <string.h>
 
-#define NVM_FLASH_TOTAL_SIZE_BYTES (128UL * 1024UL)
-#define NVM_RESERVED_SIZE_BYTES    (16UL * 1024UL)
-#define NVM_SLOT_COUNT             2UL
+#define NVM_FLASH_TOTAL_SIZE_BYTES ODRIVE_G4_FLASH_TOTAL_SIZE_BYTES
+#define NVM_RESERVED_SIZE_BYTES    ODRIVE_G4_NVM_RESERVED_SIZE_BYTES
+#define NVM_SLOT_COUNT             ODRIVE_G4_NVM_SLOT_COUNT
 #define NVM_SLOT_SIZE_BYTES        (NVM_RESERVED_SIZE_BYTES / NVM_SLOT_COUNT)
 #define NVM_HEADER_SIZE_BYTES      32UL
 #define NVM_PAYLOAD_SIZE_BYTES     (NVM_SLOT_SIZE_BYTES - NVM_HEADER_SIZE_BYTES)
@@ -18,7 +20,22 @@
 #define NVM_SLOT1_ADDR             (NVM_BASE_ADDR + NVM_SLOT_SIZE_BYTES)
 #define NVM_MAGIC_ADDR_OFFSET      24UL
 #define NVM_MAGIC                  UINT64_C(0x4f4452565f47344e)
-#define NVM_FORMAT_VERSION         1UL
+#define NVM_FORMAT_VERSION         ODRIVE_G4_NVM_FORMAT_VERSION
+
+_Static_assert(NVM_SLOT_COUNT == 2UL, "G4 NVM currently expects exactly two slots.");
+_Static_assert((NVM_RESERVED_SIZE_BYTES % NVM_SLOT_COUNT) == 0UL, "NVM slots must divide reserved Flash evenly.");
+_Static_assert((NVM_SLOT_SIZE_BYTES % FLASH_PAGE_SIZE) == 0UL, "Each NVM slot must contain whole Flash pages.");
+_Static_assert((NVM_HEADER_SIZE_BYTES % 8UL) == 0UL, "NVM header must be doubleword aligned.");
+
+/*
+ * Layout:
+ *   0x08000000 .. 0x0801BFFF: firmware image, enforced by linker FLASH=112K
+ *   0x0801C000 .. 0x0801DFFF: NVM slot 0
+ *   0x0801E000 .. 0x0801FFFF: NVM slot 1
+ *
+ * A slot only becomes valid after the magic doubleword is programmed. This
+ * makes interrupted writes fall back to the previous valid slot.
+ */
 
 typedef struct {
     uint32_t version;
@@ -28,6 +45,9 @@ typedef struct {
     uint64_t reserved1;
     uint64_t magic;
 } nvm_slot_header_t;
+
+_Static_assert(NVM_HEADER_SIZE_BYTES == sizeof(nvm_slot_header_t), "NVM header size mismatch.");
+_Static_assert(NVM_MAGIC_ADDR_OFFSET == offsetof(nvm_slot_header_t, magic), "NVM magic offset must match slot header.");
 
 typedef struct {
     uint32_t base_addr;
@@ -46,6 +66,19 @@ static size_t write_offset_;
 static size_t programmed_payload_bytes_;
 static uint8_t pending_dw_[8];
 static size_t pending_dw_count_;
+
+static bool nvm_layout_is_valid(void)
+{
+    const uint32_t flash_end_addr = FLASH_BASE + FLASH_SIZE;
+    const uint32_t nvm_end_addr = NVM_BASE_ADDR + NVM_RESERVED_SIZE_BYTES;
+
+    return FLASH_SIZE >= NVM_FLASH_TOTAL_SIZE_BYTES &&
+           NVM_BASE_ADDR >= FLASH_BASE &&
+           nvm_end_addr <= flash_end_addr &&
+           NVM_SLOT0_ADDR >= NVM_BASE_ADDR &&
+           NVM_SLOT1_ADDR >= NVM_SLOT0_ADDR &&
+           (NVM_SLOT1_ADDR + NVM_SLOT_SIZE_BYTES) == nvm_end_addr;
+}
 
 static uint64_t load_u64(const void *ptr)
 {
@@ -75,6 +108,11 @@ static uint32_t flash_page_from_addr(uint32_t addr)
     return (addr - FLASH_BASE) / FLASH_PAGE_SIZE;
 }
 
+static void flash_clear_errors(void)
+{
+    __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ALL_ERRORS | FLASH_FLAG_EOP);
+}
+
 static int flash_program_doubleword(uint32_t addr, uint64_t value)
 {
     if ((addr & 7UL) != 0UL) {
@@ -85,6 +123,7 @@ static int flash_program_doubleword(uint32_t addr, uint64_t value)
         return 0;
     }
 
+    flash_clear_errors();
     return (HAL_FLASH_Program(FLASH_TYPEPROGRAM_DOUBLEWORD, addr, value) == HAL_OK) ? 0 : -1;
 }
 
@@ -98,6 +137,7 @@ static int erase_slot(uint32_t base_addr)
     erase.Page = flash_page_from_addr(base_addr);
     erase.NbPages = NVM_SLOT_SIZE_BYTES / FLASH_PAGE_SIZE;
 
+    flash_clear_errors();
     return (HAL_FLASHEx_Erase(&erase, &page_error) == HAL_OK) ? 0 : -1;
 }
 
@@ -150,6 +190,10 @@ static int program_pending_payload(void)
     uint32_t addr = write_base_addr_ + NVM_HEADER_SIZE_BYTES + programmed_payload_bytes_;
     uint64_t value = load_u64(pending_dw_);
 
+    if ((programmed_payload_bytes_ + sizeof(pending_dw_)) > NVM_PAYLOAD_SIZE_BYTES) {
+        return -1;
+    }
+
     if (flash_program_doubleword(addr, value) != 0) {
         return -1;
     }
@@ -161,6 +205,13 @@ static int program_pending_payload(void)
 
 int NVM_init(void)
 {
+    if (!nvm_layout_is_valid()) {
+        memset(&active_slot_, 0, sizeof(active_slot_));
+        write_open_ = false;
+        initialized_ = false;
+        return -1;
+    }
+
     select_active_slot();
     write_open_ = false;
     initialized_ = true;
@@ -170,6 +221,10 @@ int NVM_init(void)
 int NVM_erase(void)
 {
     int result = 0;
+
+    if (!nvm_layout_is_valid()) {
+        return -1;
+    }
 
     HAL_FLASH_Unlock();
     result |= erase_slot(NVM_SLOT0_ADDR);
@@ -194,6 +249,10 @@ size_t NVM_get_max_read_length(void)
 
 size_t NVM_get_max_write_length(void)
 {
+    if (!nvm_layout_is_valid()) {
+        return 0U;
+    }
+
     return NVM_PAYLOAD_SIZE_BYTES;
 }
 

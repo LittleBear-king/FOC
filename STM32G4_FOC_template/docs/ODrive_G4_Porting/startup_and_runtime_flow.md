@@ -163,7 +163,7 @@ void start_usb_server(void) {}
 `ConfigManager` 使用 `NVM_*` 接口。当前实现文件:
 
 ```text
-Odriver/Port/nvm_g4_stub.c
+Odriver/Port/nvm_g4_flash.c
 ```
 
 虽然文件名仍带 stub，但函数已经是真实 STM32G4 Flash backend。
@@ -252,4 +252,3 @@ odrive_board_adc_debug
 - RTOS 已启动。
 - `rtos_main()` 已跑完。
 - PWM/ADC 快速环和 axis thread 至少已启动过。
-

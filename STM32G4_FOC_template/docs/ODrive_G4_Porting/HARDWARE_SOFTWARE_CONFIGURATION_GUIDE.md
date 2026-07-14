@@ -813,7 +813,7 @@ STM32G4 (本项目):
 | `Core/Src/opamp.c` | CubeMX OPAMP1/2/3 配置 |
 | `Core/Src/comp.c` | CubeMX COMP1 配置 |
 | `Core/Src/dac.c` | CubeMX DAC1/DAC3 配置 |
-| `Odriver/Port/nvm_g4_stub.c` | G4 NVM 实现 |
+| `Odriver/Port/nvm_g4_flash.c` | G4 NVM 实现 |
 | `Odriver/MotorControl/nvm_config.hpp` | ConfigManager 高层封装 |
 
 ### 关键调试变量

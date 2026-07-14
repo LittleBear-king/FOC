@@ -757,6 +757,7 @@ public:
             MODE_SPI_ABS_AEAT                = 258,
             MODE_SPI_ABS_RLS                 = 259,
             MODE_SPI_ABS_MA732               = 260,
+            MODE_SPI_ABS_KTH7824             = 261,
         };
         template<typename T> static inline auto get_error(T* obj) { return Property<ODriveIntf::EncoderIntf::Error>{&obj->error_}; }
         template<typename T> static inline void get_error(T* obj, void* ptr) { new (ptr) Property<ODriveIntf::EncoderIntf::Error>{&obj->error_}; }

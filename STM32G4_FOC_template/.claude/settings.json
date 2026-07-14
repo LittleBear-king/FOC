@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls -la /d/foc/FOC/FOC/)",
+      "Read(//d/foc/FOC/FOC//**)",
+      "Bash(find /d/foc/FOC/FOC -maxdepth 3 -type d -iname \"*odrive*\" -o -type d -iname \"*odrive*\" 2>/dev/null)",
+      "Read(//d/foc/FOC/FOC/**)"
+    ]
+  }
+}

@@ -250,13 +250,13 @@ Acceptance checks:
 
 Files involved:
 
-- `Odriver/Port/nvm_g4_stub.c`
+- `Odriver/Port/nvm_g4_flash.c`
 - `Odriver/MotorControl/nvm_config.hpp`
 - `Odriver/MotorControl/main.cpp`
 
 Current state:
 
-- `Odriver/Port/nvm_g4_stub.c` now contains a STM32G4-specific flash backend for
+- `Odriver/Port/nvm_g4_flash.c` now contains a STM32G4-specific flash backend for
   the ODrive `NVM_*` API.
 - The last 16KB of internal flash is reserved for configuration storage by
   reducing `STM32G431XX_FLASH.ld` application flash length to 112KB.
