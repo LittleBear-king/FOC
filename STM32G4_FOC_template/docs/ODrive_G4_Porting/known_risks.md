@@ -1,5 +1,7 @@
 # Known Risks And Restore Plan
 
+> 本文包含历史风险记录；涉及旧 `App/FOC`、旧 `MotorControl/main.cpp` 或旧 Port 路径的条目已经由当前解耦结构取代。请以 `Portable_MotorControl_and_Porting_Architecture_CN.md` 和当前源码为准。
+
 本文档记录当前 ODrive STM32G4 移植版本的风险项和后续恢复建议。
 
 ## 1. Gate driver 是软件 stub
@@ -152,7 +154,7 @@ USBD_CDC_Setup()
 
 ## 8. 原 FOC 工程残留
 
-工程仍保留 `App/FOC/*` 和 `Core/Src/main.c` 的旧路径。当前大部分旧 runtime 逻辑被 `#if 0` 包住。
+旧 `App/FOC` 路径已经删除，当前仅保留 ODrive MotorControl 主控制路径。`Core/Src/main.c` 只承担 CubeMX 入口配合，不再包含旧 FOC 业务逻辑。
 
 风险:
 
@@ -161,7 +163,7 @@ USBD_CDC_Setup()
 
 建议:
 
-- ODrive 路径只使用 `Odriver/Port/board.cpp` 中的 ISR 和 board init。
+- ODrive 路径只使用 `Odriver/Port/Board/board.cpp` 中的 ISR 和 board init。
 - 不要同时启用旧 `foc_platform_stm32g4_*` 快速环。
 
 ## 9. RAM/Flash 压力
@@ -186,4 +188,3 @@ odrv.system_stats_.max_stack_usage_analog
 - `TIM1->BDTR` 的 break/MOE 行为正确。
 - `motors[0].is_armed_` 和实际 gate enable 一致。
 - `odrv.error_ / axes[0].error_ / motors[0].error_` 可清除且不立即复发。
-

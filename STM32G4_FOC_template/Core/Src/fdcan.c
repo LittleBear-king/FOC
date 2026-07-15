@@ -1,5 +1,5 @@
 #include "fdcan.h"
-#include "odrive_g4_config.h"
+#include <Platform/product_config.h>
 
 FDCAN_HandleTypeDef hfdcan1;
 

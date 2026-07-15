@@ -1,5 +1,7 @@
 # ODrive G4 启动流程详细说明
 
+> 路径说明：本文保留部分历史调试叙述。当前产品入口已迁移到 `Odriver/Port/Application/product_main.cpp`，最终目录和依赖关系以 `Portable_MotorControl_and_Porting_Architecture_CN.md` 为准。
+
 本文记录当前 STM32G4 工程移植 ODrive 后，从复位、硬件初始化、FreeRTOS 启动，到 ADC/PWM 时序、控制环、状态机和开环 SVPWM 输出的完整运行链路。
 
 目标是回答一个核心问题：代码到底是怎么一步一步跑起来的。
@@ -9,12 +11,12 @@
 当前工程里有两个可能让人混淆的入口：
 
 - `Core/Src/main.c`
-- `Odriver/MotorControl/main.cpp`
+- `Odriver/Port/Application/product_main.cpp`
 
 现在真正使用的是 ODrive 主流程：
 
 ```cpp
-Odriver/MotorControl/main.cpp
+Odriver/Port/Application/product_main.cpp
 ```
 
 文件顶部当前配置为：
@@ -31,7 +33,7 @@ Odriver/MotorControl/main.cpp
 extern "C" int main(void)
 ```
 
-`Core/Src/main.c` 仍在工程中，但当前主启动路径不是旧的 STM32CubeMX `main.c` FOC runtime，而是 `Odriver/MotorControl/main.cpp`。
+`Core/Src/main.c` 仍在工程中，但当前主启动路径不是旧的 STM32CubeMX `main.c` FOC runtime，而是 `Odriver/Port/Application/product_main.cpp`。
 
 ## 2. 复位后的总体顺序
 
@@ -101,7 +103,7 @@ ODrive 的架构不是在 `main()` 里临时创建电机和轴，而是大量核
 关键位置：
 
 ```cpp
-Odriver/Port/board.cpp
+Odriver/Port/Board/board.cpp
 ```
 
 当前单轴对象包括：
@@ -118,7 +120,7 @@ std::array<Axis, AXIS_COUNT> axes;
 还有全局 ODrive 对象：
 
 ```cpp
-Odriver/MotorControl/main.cpp
+Odriver/Port/Application/product_main.cpp
 ODrive odrv{};
 ConfigManager config_manager;
 ```
@@ -130,7 +132,7 @@ ConfigManager config_manager;
 入口：
 
 ```cpp
-Odriver/MotorControl/main.cpp
+Odriver/Port/Application/product_main.cpp
 extern "C" int main(void)
 ```
 
@@ -149,7 +151,7 @@ extern "C" int main(void)
 `system_init()` 在：
 
 ```cpp
-Odriver/Port/board.cpp
+Odriver/Port/Board/board.cpp
 ```
 
 当前内容是：
@@ -191,7 +193,7 @@ config_apply_all();
 入口：
 
 ```cpp
-Odriver/Port/board.cpp
+Odriver/Port/Board/board.cpp
 bool board_init(void)
 ```
 
@@ -309,7 +311,7 @@ osKernelStart();
 入口：
 
 ```cpp
-Odriver/MotorControl/main.cpp
+Odriver/Port/Application/product_main.cpp
 static void rtos_main(void const*)
 ```
 
@@ -346,7 +348,7 @@ start_adc_pwm();
 ODrive 原版名字叫 `start_adc_pwm()`，当前 G4 板级真正硬件启动逻辑落在：
 
 ```cpp
-Odriver/Port/board.cpp
+Odriver/Port/Board/board.cpp
 void start_timers(void)
 ```
 
@@ -381,7 +383,7 @@ HAL_TIM_Base_Start_IT(&htim1);
 当前定时常量在：
 
 ```cpp
-Odriver/Port/board.h
+Odriver/Port/Board/board.h
 ```
 
 关键值：
@@ -442,7 +444,7 @@ return;
 ODrive 板级 ISR 在：
 
 ```cpp
-Odriver/Port/board.cpp
+Odriver/Port/Board/board.cpp
 void odrive_tim1_update_irqhandler(void)
 ```
 
@@ -480,7 +482,7 @@ if (!counting_down) {
 入口：
 
 ```cpp
-Odriver/MotorControl/main.cpp
+Odriver/Port/Application/product_main.cpp
 void ODrive::sampling_cb()
 ```
 
@@ -526,7 +528,7 @@ ControlLoop_IRQHandler()
 入口在：
 
 ```cpp
-Odriver/Port/board.cpp
+Odriver/Port/Board/board.cpp
 void ControlLoop_IRQHandler(void)
 ```
 
@@ -560,7 +562,7 @@ ADC current sample
 入口：
 
 ```cpp
-Odriver/Port/board.cpp
+Odriver/Port/Board/board.cpp
 static bool fetch_and_reset_adcs(std::optional<Iph_ABC_t>* current0)
 ```
 
@@ -639,7 +641,7 @@ motor_.current_control_
 入口：
 
 ```cpp
-Odriver/MotorControl/main.cpp
+Odriver/Port/Application/product_main.cpp
 void ODrive::control_loop_cb(uint32_t timestamp)
 ```
 
@@ -949,7 +951,7 @@ LOCKIN_SPIN
 位置：
 
 ```cpp
-Odriver/Port/board.h
+Odriver/Port/Board/board.h
 ```
 
 当前：
@@ -965,7 +967,7 @@ Odriver/Port/board.h
 位置：
 
 ```cpp
-Odriver/MotorControl/low_level.cpp
+Odriver/Port/Board/motor_control_peripherals_stm32g4.cpp
 ```
 
 当前：

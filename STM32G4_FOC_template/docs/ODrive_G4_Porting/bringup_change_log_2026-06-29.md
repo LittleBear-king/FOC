@@ -24,7 +24,7 @@
 
 新增/扩展文件：
 
-- `Odriver/Port/odrive_g4_config.h`
+- `Odriver/Port/Configuration/odrive_g4_config.h`
 
 目的：
 
@@ -52,8 +52,8 @@
 
 修改文件：
 
-- `Odriver/Port/odrive_g4_config.h`
-- `Odriver/Port/board.h`
+- `Odriver/Port/Configuration/odrive_g4_config.h`
+- `Odriver/Port/Board/board.h`
 - `Core/Src/tim.c`
 
 已做修改：
@@ -90,7 +90,7 @@ htim1.Init.RepetitionCounter = ODRIVE_G4_TIM_1_8_RCR;
 
 修改文件：
 
-- `Odriver/Port/odrive_g4_config.h`
+- `Odriver/Port/Configuration/odrive_g4_config.h`
 
 当前 bring-up 配置：
 
@@ -135,8 +135,8 @@ RCR=4 -> control/sample ~= 2 kHz, edge alternates, OK
 
 修改文件：
 
-- `Odriver/Port/odrive_g4_config.h`
-- `Odriver/Port/board.cpp`
+- `Odriver/Port/Configuration/odrive_g4_config.h`
+- `Odriver/Port/Board/board.cpp`
 
 当前配置：
 
@@ -159,8 +159,8 @@ RCR=4 -> control/sample ~= 2 kHz, edge alternates, OK
 
 修改文件：
 
-- `Odriver/Port/odrive_g4_config.h`
-- `Odriver/MotorControl/main.cpp`
+- `Odriver/Port/Configuration/odrive_g4_config.h`
+- `Odriver/Port/Application/product_main.cpp`
 
 当前宏：
 
@@ -208,8 +208,8 @@ encoders[i].config_.direction = 0;
 
 修改文件：
 
-- `Odriver/Port/odrive_g4_config.h`
-- `Odriver/MotorControl/main.cpp`
+- `Odriver/Port/Configuration/odrive_g4_config.h`
+- `Odriver/Port/Application/product_main.cpp`
 
 当前宏：
 
@@ -262,8 +262,8 @@ vel_limit = 5.0f;
 
 修改文件：
 
-- `Odriver/Port/odrive_g4_config.h`
-- `Odriver/MotorControl/main.cpp`
+- `Odriver/Port/Configuration/odrive_g4_config.h`
+- `Odriver/Port/Application/product_main.cpp`
 
 当前宏：
 
@@ -301,8 +301,8 @@ motors[i].config_.current_control_bandwidth = ODRIVE_G4_CURRENT_CONTROL_BANDWIDT
 
 修改文件：
 
-- `Odriver/Port/odrive_g4_config.h`
-- `Odriver/MotorControl/main.cpp`
+- `Odriver/Port/Configuration/odrive_g4_config.h`
+- `Odriver/Port/Application/product_main.cpp`
 
 当前宏：
 
@@ -335,8 +335,8 @@ odrv.config_.max_regen_current = 1000.0f;
 
 修改文件：
 
-- `Odriver/Port/odrive_g4_config.h`
-- `Odriver/MotorControl/main.cpp`
+- `Odriver/Port/Configuration/odrive_g4_config.h`
+- `Odriver/Port/Application/product_main.cpp`
 
 当前宏：
 
@@ -367,9 +367,9 @@ odrv.config_.max_regen_current = 1000.0f;
 
 修改文件：
 
-- `Odriver/Port/odrive_g4_config.h`
-- `Odriver/Port/board.h`
-- `Odriver/Port/board.cpp`
+- `Odriver/Port/Configuration/odrive_g4_config.h`
+- `Odriver/Port/Board/board.h`
+- `Odriver/Port/Board/board.cpp`
 - `Odriver/MotorControl/motor.cpp`
 
 当前宏：

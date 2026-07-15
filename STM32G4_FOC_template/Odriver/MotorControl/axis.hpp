@@ -4,21 +4,51 @@
 class Axis;
 
 #include "encoder.hpp"
-#include "acim_estimator.hpp"
+#include "motor.hpp"
 #include "sensorless_estimator.hpp"
 #include "controller.hpp"
 #include "open_loop_controller.hpp"
 #include "trapTraj.hpp"
 #include "endstop.hpp"
 #include "mechanical_brake.hpp"
-#include "low_level.h"
 #include "utils.hpp"
 #include "task_timer.hpp"
 
 #include <array>
 
-class Axis : public ODriveIntf::AxisIntf {
+class Axis {
 public:
+    using Error = ODriveIntf::AxisIntf::Error;
+    using AxisState = ODriveIntf::AxisIntf::AxisState;
+
+    static constexpr Error ERROR_NONE = ODriveIntf::AxisIntf::ERROR_NONE;
+    static constexpr Error ERROR_INVALID_STATE = ODriveIntf::AxisIntf::ERROR_INVALID_STATE;
+    static constexpr Error ERROR_MOTOR_FAILED = ODriveIntf::AxisIntf::ERROR_MOTOR_FAILED;
+    static constexpr Error ERROR_SENSORLESS_ESTIMATOR_FAILED = ODriveIntf::AxisIntf::ERROR_SENSORLESS_ESTIMATOR_FAILED;
+    static constexpr Error ERROR_ENCODER_FAILED = ODriveIntf::AxisIntf::ERROR_ENCODER_FAILED;
+    static constexpr Error ERROR_CONTROLLER_FAILED = ODriveIntf::AxisIntf::ERROR_CONTROLLER_FAILED;
+    static constexpr Error ERROR_WATCHDOG_TIMER_EXPIRED = ODriveIntf::AxisIntf::ERROR_WATCHDOG_TIMER_EXPIRED;
+    static constexpr Error ERROR_MIN_ENDSTOP_PRESSED = ODriveIntf::AxisIntf::ERROR_MIN_ENDSTOP_PRESSED;
+    static constexpr Error ERROR_MAX_ENDSTOP_PRESSED = ODriveIntf::AxisIntf::ERROR_MAX_ENDSTOP_PRESSED;
+    static constexpr Error ERROR_ESTOP_REQUESTED = ODriveIntf::AxisIntf::ERROR_ESTOP_REQUESTED;
+    static constexpr Error ERROR_HOMING_WITHOUT_ENDSTOP = ODriveIntf::AxisIntf::ERROR_HOMING_WITHOUT_ENDSTOP;
+    static constexpr Error ERROR_OVER_TEMP = ODriveIntf::AxisIntf::ERROR_OVER_TEMP;
+    static constexpr Error ERROR_UNKNOWN_POSITION = ODriveIntf::AxisIntf::ERROR_UNKNOWN_POSITION;
+
+    static constexpr AxisState AXIS_STATE_UNDEFINED = ODriveIntf::AxisIntf::AXIS_STATE_UNDEFINED;
+    static constexpr AxisState AXIS_STATE_IDLE = ODriveIntf::AxisIntf::AXIS_STATE_IDLE;
+    static constexpr AxisState AXIS_STATE_STARTUP_SEQUENCE = ODriveIntf::AxisIntf::AXIS_STATE_STARTUP_SEQUENCE;
+    static constexpr AxisState AXIS_STATE_FULL_CALIBRATION_SEQUENCE = ODriveIntf::AxisIntf::AXIS_STATE_FULL_CALIBRATION_SEQUENCE;
+    static constexpr AxisState AXIS_STATE_MOTOR_CALIBRATION = ODriveIntf::AxisIntf::AXIS_STATE_MOTOR_CALIBRATION;
+    static constexpr AxisState AXIS_STATE_ENCODER_INDEX_SEARCH = ODriveIntf::AxisIntf::AXIS_STATE_ENCODER_INDEX_SEARCH;
+    static constexpr AxisState AXIS_STATE_ENCODER_OFFSET_CALIBRATION = ODriveIntf::AxisIntf::AXIS_STATE_ENCODER_OFFSET_CALIBRATION;
+    static constexpr AxisState AXIS_STATE_CLOSED_LOOP_CONTROL = ODriveIntf::AxisIntf::AXIS_STATE_CLOSED_LOOP_CONTROL;
+    static constexpr AxisState AXIS_STATE_LOCKIN_SPIN = ODriveIntf::AxisIntf::AXIS_STATE_LOCKIN_SPIN;
+    static constexpr AxisState AXIS_STATE_ENCODER_DIR_FIND = ODriveIntf::AxisIntf::AXIS_STATE_ENCODER_DIR_FIND;
+    static constexpr AxisState AXIS_STATE_HOMING = ODriveIntf::AxisIntf::AXIS_STATE_HOMING;
+    static constexpr AxisState AXIS_STATE_ENCODER_HALL_POLARITY_CALIBRATION = ODriveIntf::AxisIntf::AXIS_STATE_ENCODER_HALL_POLARITY_CALIBRATION;
+    static constexpr AxisState AXIS_STATE_ENCODER_HALL_PHASE_CALIBRATION = ODriveIntf::AxisIntf::AXIS_STATE_ENCODER_HALL_PHASE_CALIBRATION;
+
     struct LockinConfig_t {
         float current = 10.0f;           // [A]
         float ramp_time = 0.4f;          // [s]
@@ -32,14 +62,12 @@ public:
     };
 
     struct TaskTimes {
-        TaskTimer thermistor_update;
         TaskTimer encoder_update;
         TaskTimer sensorless_estimator_update;
         TaskTimer endstop_update;
         TaskTimer can_heartbeat;
         TaskTimer controller_update;
         TaskTimer open_loop_controller_update;
-        TaskTimer acim_estimator_update;
         TaskTimer motor_update;
         TaskTimer current_controller_update;
         TaskTimer dc_calib;
@@ -122,7 +150,7 @@ public:
     Axis(int axis_num,
             uint16_t default_step_gpio_pin,
             uint16_t default_dir_gpio_pin,
-            osPriority thread_priority,
+            int32_t thread_priority,
             Encoder& encoder,
             SensorlessEstimator& sensorless_estimator,
             Controller& controller,
@@ -170,11 +198,10 @@ public:
     int axis_num_;
     uint16_t default_step_gpio_pin_;
     uint16_t default_dir_gpio_pin_;
-    osPriority thread_priority_;
+    int32_t thread_priority_;
     Config_t config_;
 
     Encoder& encoder_;
-    AcimEstimator acim_estimator_;
     SensorlessEstimator& sensorless_estimator_;
     Controller& controller_;
     OpenLoopController open_loop_controller_;
@@ -185,8 +212,8 @@ public:
     MechanicalBrake& mechanical_brake_;
     TaskTimes task_times_;
 
-    osThreadId thread_id_ = 0;
-    const uint32_t stack_size_ = 2048; // Bytes
+    void* thread_id_ = nullptr;
+    const uint32_t stack_size_ = ODRIVE_AXIS_THREAD_STACK_SIZE_BYTES;
     volatile bool thread_id_valid_ = false;
 
     // variables exposed on protocol
@@ -196,9 +223,6 @@ public:
     uint32_t last_drv_fault_ = 0;
 
     // updated from config in constructor, and on protocol hook
-    Stm32Gpio step_gpio_;
-    Stm32Gpio dir_gpio_;
-
     AxisState requested_state_ = AXIS_STATE_STARTUP_SEQUENCE;
     std::array<AxisState, 10> task_chain_ = { AXIS_STATE_UNDEFINED };
     AxisState& current_state_ = task_chain_.front();

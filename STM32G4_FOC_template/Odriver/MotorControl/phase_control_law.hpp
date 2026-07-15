@@ -1,7 +1,7 @@
 #ifndef __PHASE_CONTROL_LAW_HPP
 #define __PHASE_CONTROL_LAW_HPP
 
-#include <autogen/interfaces.hpp>
+#include "odrive_types.hpp"
 #include <variant>
 
 template<size_t N_PHASES>

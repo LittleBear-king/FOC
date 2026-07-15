@@ -1,6 +1,5 @@
 
 #include "open_loop_controller.hpp"
-#include <board.h>
 #include "utils.hpp"
 
 void OpenLoopController::update(uint32_t timestamp) {
@@ -12,7 +11,7 @@ void OpenLoopController::update(uint32_t timestamp) {
     (void)prev_Iq; // unused
     (void)prev_Vq; // unused
 
-    float dt = (float)(timestamp - timestamp_) / (float)TIM_1_8_CLOCK_HZ;
+    float dt = (float)(timestamp - timestamp_) / (float)control_timer_clock_hz;
     
     Idq_setpoint_ = float2D{
         std::clamp(target_current_, prev_Id - max_current_ramp_ * dt, prev_Id + max_current_ramp_ * dt),

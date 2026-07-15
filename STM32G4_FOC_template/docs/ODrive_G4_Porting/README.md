@@ -2,7 +2,7 @@
 
 本目录记录当前 STM32G4 工程按 ODrive 架构移植后的底层软件状态。重点是硬件外设、采样方法、控制时序、启动路径和调试入口。
 
-当前主路径是 `Odriver/MotorControl/main.cpp` 的 ODrive full main，旧的 `Core/Src/main.c` FOC 运行逻辑大部分已经被 `#if 0` 保留，不是当前主控制路径。
+当前主路径是 `Odriver/Port/Application/product_main.cpp` 的 ODrive full main，旧的 `Core/Src/main.c` FOC 运行逻辑大部分已经被 `#if 0` 保留，不是当前主控制路径。
 
 ## 文档索引
 
@@ -36,5 +36,9 @@
 4. 在确认 TIM1 break、MOE、三相 ADC 偏置和母线电压都可信之前，不要让电机真正闭环运行。
 
 ## New / Frequently Used Notes
+
+- [ODrive_Code_Learning_Guide_CN.md](ODrive_Code_Learning_Guide_CN.md): 从 `main()` 开始，按实际执行顺序学习启动、RTOS、电机控制和通信代码。
+- [New_Hardware_Migration_Guide_CN.md](New_Hardware_Migration_Guide_CN.md): 将当前 MotorControl 核心算法移植到新 MCU、功率板和编码器硬件的分阶段实施指南。
+- [Porting_Tutorial_Step_by_Step_CN.md](Porting_Tutorial_Step_by_Step_CN.md): 面向实际操作的逐步移植教程，覆盖PWM、ADC、编码器、CANopen、NVM、Bootloader和验收流程。
 
 - [control_accuracy_factors.md](control_accuracy_factors.md): 控制精度因素总结，包含电流采样、电角度、PWM/控制频率、电流环 PI、速度/位置环、MIT 模式和机械负载对精度与震动的影响。

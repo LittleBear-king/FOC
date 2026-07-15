@@ -403,8 +403,8 @@ CO_driver.c
 在我们的工程里，建议不要直接放进 CANopenNode 源码目录，而是放到：
 
 ```text
-Odriver/Port/canopen_node_g4_driver_target.h
-Odriver/Port/canopen_node_g4_driver.c
+Odriver/Port/CANopen/CO_driver_target.h
+Odriver/Port/CANopen/canopen_node_g4_driver.c
 ```
 
 然后通过 include path 或包装头文件让 CANopenNode 找到目标定义。
@@ -537,7 +537,7 @@ Odriver/Port/can_stub.cpp
 FDCAN 初始化相关代码目前在：
 
 ```text
-Odriver/Port/board.cpp
+Odriver/Port/Board/board.cpp
 Core/Src/main.c
 Core/Inc/stm32g4xx_hal_conf.h
 Core/Src/stm32g4xx_it.c
@@ -548,7 +548,7 @@ Core/Src/stm32g4xx_it.c
 ```text
 HAL_FDCAN_MODULE_ENABLED 是否打开
 MX_FDCAN1_Init() 是否被调用
-FDCAN_Config() 是否统一到 Odriver/Port/board.cpp
+FDCAN_Config() 是否统一到 Odriver/Port/Board/board.cpp
 中断是否开启
 滤波器是否接收 29-bit 扩展帧
 ```
@@ -556,7 +556,7 @@ FDCAN_Config() 是否统一到 Odriver/Port/board.cpp
 CANopenNode 的工程级开关已经预留在：
 
 ```text
-Odriver/Port/odrive_g4_config.h
+Odriver/Port/Configuration/odrive_g4_config.h
 ```
 
 目前默认关闭：

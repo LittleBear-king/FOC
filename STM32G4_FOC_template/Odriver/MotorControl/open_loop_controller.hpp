@@ -3,7 +3,7 @@
 
 #include "component.hpp"
 #include <cmath>
-#include <autogen/interfaces.hpp>
+#include "odrive_types.hpp"
 
 class OpenLoopController : public ComponentBase {
 public:

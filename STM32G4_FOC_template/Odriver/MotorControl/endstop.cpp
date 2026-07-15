@@ -1,4 +1,5 @@
-#include <odrive_main.h>
+#include "endstop.hpp"
+#include <Platform/platform.hpp>
 
 
 void Endstop::update() {
@@ -7,7 +8,7 @@ void Endstop::update() {
     if (config_.enabled) {
         bool last_pin_state = pin_state_;
 
-        pin_state_ = get_gpio(config_.gpio_num).read();
+        pin_state_ = motorcontrol_platform::gpio_read(config_.gpio_num);
 
         // If the pin state has changed, reset the timer
         if (pin_state_ != last_pin_state)

@@ -15,7 +15,7 @@ docs/ODrive_G4_Porting/canopen_node_overview.md
 - Local path: `Middlewares/Third_Party/CANopenNode/`
 - License: Apache-2.0, see `Middlewares/Third_Party/CANopenNode/LICENSE`.
 - Build status: downloaded only, not yet added to `CMakeLists.txt`.
-- Config status: CANopenNode macros are reserved in `Odriver/Port/odrive_g4_config.h`, with `ODRIVE_G4_ENABLE_CANOPEN_NODE` defaulting to `0`.
+- Config status: CANopenNode macros are reserved in `Odriver/Port/Configuration/odrive_g4_config.h`, with `ODRIVE_G4_ENABLE_CANOPEN_NODE` defaulting to `0`.
 - Next step: add the STM32G4 FDCAN driver adapter and minimal OD files behind `ODRIVE_G4_ENABLE_CANOPEN_NODE`.
 
 本文档说明如何在当前 STM32G4 ODrive 移植工程中接入开源 CANopen 栈，并通过扩展帧控制电机。
@@ -111,8 +111,8 @@ ODrive motor-control application bridge
 
 ```text
 Middlewares/Third_Party/CANopenNode/
-Odriver/Port/canopen_node_g4.hpp
-Odriver/Port/canopen_node_g4.cpp
+Odriver/Port/CANopen/canopen_node_g4.hpp
+Odriver/Port/CANopen/canopen_node_g4.cpp
 Odriver/communication/canopen/odrive_canopen_app.hpp
 Odriver/communication/canopen/odrive_canopen_app.cpp
 Odriver/communication/canopen/odrive_canopen_od.h
@@ -132,7 +132,7 @@ Odriver/communication/canopen/odrive_canopen_od.c
 建议所有 CANopen 移植配置集中到：
 
 ```text
-Odriver/Port/odrive_g4_config.h
+Odriver/Port/Configuration/odrive_g4_config.h
 ```
 
 建议新增：
@@ -230,7 +230,7 @@ EMCY      0x18FF0801
 
 ## 8. CANopenNode 驱动层职责
 
-`Odriver/Port/canopen_node_g4.cpp` 负责：
+`Odriver/Port/CANopen/canopen_node_g4.cpp` 负责：
 
 - 初始化 FDCAN。
 - 初始化 CANopenNode 的 CAN module。
@@ -286,7 +286,7 @@ FieldOrientedController::update()
 推荐放在：
 
 ```text
-Odriver/Port/board.cpp
+Odriver/Port/Board/board.cpp
 odrive_background_task_1ms()
 ```
 

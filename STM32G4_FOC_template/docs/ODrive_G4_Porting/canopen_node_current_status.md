@@ -14,11 +14,11 @@ The project now has a first-stage CANopenNode integration:
   - `Core/Src/fdcan.c`
 - FDCAN HAL source is included in CMake.
 - CANopenNode target driver is added:
-  - `Odriver/Port/CO_driver_target.h`
-  - `Odriver/Port/canopen_node_g4_driver.c`
+  - `Odriver/Port/CANopen/CO_driver_target.h`
+  - `Odriver/Port/CANopen/canopen_node_g4_driver.c`
 - CANopenNode runtime thread is added:
-  - `Odriver/Port/canopen_node_g4.cpp`
-  - `Odriver/Port/canopen_node_g4.hpp`
+  - `Odriver/Port/CANopen/canopen_node_g4.cpp`
+  - `Odriver/Port/CANopen/canopen_node_g4.hpp`
 - A minimal object dictionary is added:
   - `Odriver/Port/OD.h`
   - `Odriver/Port/canopen_od.c`
@@ -135,7 +135,7 @@ Controlword handling:
 0x6040 != 0x000F         -> if currently closed-loop, request IDLE
 ```
 
-Unit scaling is defined in `Odriver/Port/odrive_g4_config.h`:
+Unit scaling is defined in `Odriver/Port/Configuration/odrive_g4_config.h`:
 
 ```text
 0x607A target position: raw / 10000 = turns

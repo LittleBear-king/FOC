@@ -2,17 +2,40 @@
 #define __ENCODER_HPP
 
 class Encoder;
+class Axis;
 
-#include <board.h> // needed for arm_math.h
-#include <Drivers/STM32/stm32_spi_arbiter.hpp>
 #include "utils.hpp"
-#include <autogen/interfaces.hpp>
-#include "kth7824.h"
+#include "odrive_types.hpp"
+#include <Platform/platform.hpp>
 #include "component.hpp"
 
 
-class Encoder : public ODriveIntf::EncoderIntf {
+class Encoder {
 public:
+    using Error = ODriveIntf::EncoderIntf::Error;
+    static constexpr Error ERROR_NONE = ODriveIntf::EncoderIntf::ERROR_NONE;
+    static constexpr Error ERROR_UNSTABLE_GAIN = ODriveIntf::EncoderIntf::ERROR_UNSTABLE_GAIN;
+    static constexpr Error ERROR_CPR_POLEPAIRS_MISMATCH = ODriveIntf::EncoderIntf::ERROR_CPR_POLEPAIRS_MISMATCH;
+    static constexpr Error ERROR_NO_RESPONSE = ODriveIntf::EncoderIntf::ERROR_NO_RESPONSE;
+    static constexpr Error ERROR_UNSUPPORTED_ENCODER_MODE = ODriveIntf::EncoderIntf::ERROR_UNSUPPORTED_ENCODER_MODE;
+    static constexpr Error ERROR_ILLEGAL_HALL_STATE = ODriveIntf::EncoderIntf::ERROR_ILLEGAL_HALL_STATE;
+    static constexpr Error ERROR_INDEX_NOT_FOUND_YET = ODriveIntf::EncoderIntf::ERROR_INDEX_NOT_FOUND_YET;
+    static constexpr Error ERROR_ABS_SPI_TIMEOUT = ODriveIntf::EncoderIntf::ERROR_ABS_SPI_TIMEOUT;
+    static constexpr Error ERROR_ABS_SPI_COM_FAIL = ODriveIntf::EncoderIntf::ERROR_ABS_SPI_COM_FAIL;
+    static constexpr Error ERROR_ABS_SPI_NOT_READY = ODriveIntf::EncoderIntf::ERROR_ABS_SPI_NOT_READY;
+    static constexpr Error ERROR_HALL_NOT_CALIBRATED_YET = ODriveIntf::EncoderIntf::ERROR_HALL_NOT_CALIBRATED_YET;
+
+    using Mode = ODriveIntf::EncoderIntf::Mode;
+    static constexpr Mode MODE_INCREMENTAL = ODriveIntf::EncoderIntf::MODE_INCREMENTAL;
+    static constexpr Mode MODE_HALL = ODriveIntf::EncoderIntf::MODE_HALL;
+    static constexpr Mode MODE_SINCOS = ODriveIntf::EncoderIntf::MODE_SINCOS;
+    static constexpr Mode MODE_SPI_ABS_CUI = ODriveIntf::EncoderIntf::MODE_SPI_ABS_CUI;
+    static constexpr Mode MODE_SPI_ABS_AMS = ODriveIntf::EncoderIntf::MODE_SPI_ABS_AMS;
+    static constexpr Mode MODE_SPI_ABS_AEAT = ODriveIntf::EncoderIntf::MODE_SPI_ABS_AEAT;
+    static constexpr Mode MODE_SPI_ABS_RLS = ODriveIntf::EncoderIntf::MODE_SPI_ABS_RLS;
+    static constexpr Mode MODE_SPI_ABS_MA732 = ODriveIntf::EncoderIntf::MODE_SPI_ABS_MA732;
+    static constexpr Mode MODE_SPI_ABS_KTH7824 = ODriveIntf::EncoderIntf::MODE_SPI_ABS_KTH7824;
+
     static constexpr uint32_t MODE_FLAG_ABS = 0x100;
     static constexpr std::array<float, 6> hall_edge_defaults = 
         {0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f};
@@ -55,9 +78,7 @@ public:
         void set_bandwidth(float value) { bandwidth = value; parent->update_pll_gains(); }
     };
 
-    Encoder(TIM_HandleTypeDef* timer, Stm32Gpio index_gpio,
-            Stm32Gpio hallA_gpio, Stm32Gpio hallB_gpio, Stm32Gpio hallC_gpio,
-            Stm32SpiArbiter* spi_arbiter);
+    Encoder() = default;
     
     bool apply_config(ODriveIntf::MotorIntf::MotorType motor_type);
     void setup();
@@ -79,17 +100,10 @@ public:
     bool run_hall_phase_calibration();
     bool run_offset_calibration();
     void sample_now();
-    bool read_sampled_gpio(Stm32Gpio gpio);
     void decode_hall_samples();
     int32_t hall_model(float internal_pos);
     bool update();
 
-    TIM_HandleTypeDef* timer_;
-    Stm32Gpio index_gpio_;
-    Stm32Gpio hallA_gpio_;
-    Stm32Gpio hallB_gpio_;
-    Stm32Gpio hallC_gpio_;
-    Stm32SpiArbiter* spi_arbiter_;
     Axis* axis_ = nullptr; // set by Axis constructor
 
     Config_t config_;
@@ -120,9 +134,7 @@ public:
     bool vel_estimate_valid_ = false;
 
     int16_t tim_cnt_sample_ = 0; // 
-    static const constexpr GPIO_TypeDef* ports_to_sample[] = { GPIOA, GPIOB, GPIOC };
-    uint16_t port_samples_[sizeof(ports_to_sample) / sizeof(ports_to_sample[0])];
-    // Updated by low_level pwm_adc_cb
+    // Updated by the platform sampling callback.
     uint8_t hall_state_ = 0x0; // bit[0] = HallA, .., bit[2] = HallC
     std::optional<uint8_t> last_hall_cnt_ = std::nullopt; // Used to find hall edges for calibration
     bool calibrate_hall_phase_ = false;
@@ -139,14 +151,9 @@ public:
     void abs_spi_cs_pin_init();
     bool abs_spi_pos_updated_ = false;
     Mode mode_ = MODE_INCREMENTAL;
-    Stm32Gpio abs_spi_cs_gpio_;
-    uint32_t abs_spi_cr1;
-    uint32_t abs_spi_cr2;
     uint16_t abs_spi_dma_tx_[1] = {0xFFFF};
     uint16_t abs_spi_dma_rx_[1];
-    Stm32SpiArbiter::SpiTask spi_task_;
 
-    kth7824_t kth7824_;
     bool kth7824_initialized_ = false;
 
     constexpr float getCoggingRatio(){

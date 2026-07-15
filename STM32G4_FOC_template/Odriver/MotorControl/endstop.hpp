@@ -1,7 +1,9 @@
 #ifndef __ENDSTOP_HPP
 #define __ENDSTOP_HPP
 
+#include <cstdint>
 #include "timer.hpp"
+class Axis;
 class Endstop {
    public:
     struct Config_t {

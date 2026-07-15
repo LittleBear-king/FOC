@@ -1,17 +1,5 @@
 
 #include <utils.hpp>
-#include <board.h>
-
-extern "C" float our_arm_sin_f32(float x)
-{
-    return sinf(x);
-}
-
-extern "C" float our_arm_cos_f32(float x)
-{
-    return cosf(x);
-}
-
 
 // Compute rising edge timings (0.0 - 1.0) as a function of alpha-beta
 // as per the magnitude invariant clarke transform
@@ -160,14 +148,14 @@ float fast_atan2(float y, float x) {
 // If the deadline has already passed, the return value is 0 (except if
 // the deadline is very far in the past)
 uint32_t deadline_to_timeout(uint32_t deadline_ms) {
-    uint32_t now_ms = (uint32_t)((1000ull * (uint64_t)osKernelSysTick()) / osKernelSysTickFrequency);
+    uint32_t now_ms = motorcontrol_platform::monotonic_millis();
     uint32_t timeout_ms = deadline_ms - now_ms;
     return (timeout_ms & 0x80000000) ? 0 : timeout_ms;
 }
 
 // @brief: Converts a timeout to a deadline based on the current time.
 uint32_t timeout_to_deadline(uint32_t timeout_ms) {
-    uint32_t now_ms = (uint32_t)((1000ull * (uint64_t)osKernelSysTick()) / osKernelSysTickFrequency);
+    uint32_t now_ms = motorcontrol_platform::monotonic_millis();
     return now_ms + timeout_ms;
 }
 
@@ -180,13 +168,7 @@ int is_in_the_future(uint32_t time_ms) {
 
 // @brief: Returns number of microseconds since system startup
 uint32_t micros(void) {
-    register uint32_t ms, cycle_cnt;
-    do {
-        ms = HAL_GetTick();
-        cycle_cnt = TIM_TIME_BASE->CNT;
-     } while (ms != HAL_GetTick());
-
-    return (ms * 1000) + cycle_cnt;
+    return motorcontrol_platform::monotonic_micros();
 }
 
 // @brief: Busy wait delay for given amount of microseconds (us)

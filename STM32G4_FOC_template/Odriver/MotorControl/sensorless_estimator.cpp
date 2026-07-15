@@ -1,5 +1,7 @@
 
-#include "odrive_main.h"
+#include "sensorless_estimator.hpp"
+#include "axis.hpp"
+#include <Platform/platform.hpp>
 
 void SensorlessEstimator::reset() {
     pll_pos_ = 0.0f;

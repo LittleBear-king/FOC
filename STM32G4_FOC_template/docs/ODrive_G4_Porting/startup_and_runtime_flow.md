@@ -1,5 +1,7 @@
 # Startup And Runtime Flow
 
+> 路径说明：当前产品入口为 `Odriver/Port/Application/product_main.cpp`，旧 `App/FOC` 已删除。最终目录和平台边界以 `Portable_MotorControl_and_Porting_Architecture_CN.md` 为准。
+
 本文档记录当前 ODrive STM32G4 移植版本的启动流程、任务结构、通信、NVM 和故障路径。
 
 ## 当前主入口
@@ -7,7 +9,7 @@
 当前使用:
 
 ```cpp
-Odriver/MotorControl/main.cpp
+Odriver/Port/Application/product_main.cpp
 ```
 
 其中:
@@ -45,7 +47,7 @@ ODrive main 做:
 
 ## board_init()
 
-文件: `Odriver/Port/board.cpp`
+文件: `Odriver/Port/Board/board.cpp`
 
 初始化顺序:
 
@@ -163,7 +165,7 @@ void start_usb_server(void) {}
 `ConfigManager` 使用 `NVM_*` 接口。当前实现文件:
 
 ```text
-Odriver/Port/nvm_g4_flash.c
+Odriver/Port/Storage/nvm_g4_flash.c
 ```
 
 虽然文件名仍带 stub，但函数已经是真实 STM32G4 Flash backend。

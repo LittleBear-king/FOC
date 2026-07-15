@@ -582,15 +582,15 @@ rtos_main 创建的后台任务：
 
 | # | 函数 | 文件:行号 | 角色 | 上下文 |
 |---|------|----------|------|--------|
-| A | `odrive_tim1_update_irqhandler()` | [board.cpp:371](Odriver/Port/board.cpp#L371) | PWM 定时器 ISR，编码器采样 + 软触发控制环 | TIM1 硬件中断 (NVIC 5) |
-| B | `ControlLoop_IRQHandler()` | [board.cpp:414](Odriver/Port/board.cpp#L414) | 控制环 ISR 顶层调度 | TIM8 软件触发中断 (NVIC 6) |
+| A | `odrive_tim1_update_irqhandler()` | [board.cpp:371](Odriver/Port/Board/board.cpp#L371) | PWM 定时器 ISR，编码器采样 + 软触发控制环 | TIM1 硬件中断 (NVIC 5) |
+| B | `ControlLoop_IRQHandler()` | [board.cpp:414](Odriver/Port/Board/board.cpp#L414) | 控制环 ISR 顶层调度 | TIM8 软件触发中断 (NVIC 6) |
 | C | `Motor::current_meas_cb()` | [motor.cpp:600](Odriver/MotorControl/motor.cpp#L600) | ADC→电流换算，过流检查，送入控制律 | B 中调用 |
-| D | `ODrive::control_loop_cb()` | [main.cpp:404](Odriver/MotorControl/main.cpp#L404) | 12 步控制环编排，所有子模块更新 | B 中调用 |
+| D | `ODrive::control_loop_cb()` | [main.cpp:404](Odriver/Port/Application/product_main.cpp#L404) | 12 步控制环编排，所有子模块更新 | B 中调用 |
 | E | `Motor::dc_calib_cb()` | [motor.cpp:667](Odriver/MotorControl/motor.cpp#L667) | DC 偏置 IIR 追踪 | B 中调用 |
 | F | `Motor::pwm_update_cb()` | [motor.cpp:686](Odriver/MotorControl/motor.cpp#L686) | 从控制律取 PWM 占空比，写 CCR | B 中调用 |
 | G | `Axis::run_state_machine_loop()` | [axis.cpp:456](Odriver/MotorControl/axis.cpp#L456) | 校准→闭环状态机 | 独立 FreeRTOS 线程 |
-| H | `odrive_background_task_1ms()` | [board.cpp:500](Odriver/Port/board.cpp#L500) | 慢速 ADC 轮询，LED，故障轮询 | analog 线程中调用 |
-| I | `vApplicationIdleHook()` | [main.cpp:305](Odriver/MotorControl/main.cpp#L305) | 系统健康统计采集 | FreeRTOS idle 钩子 |
+| H | `odrive_background_task_1ms()` | [board.cpp:500](Odriver/Port/Board/board.cpp#L500) | 慢速 ADC 轮询，LED，故障轮询 | analog 线程中调用 |
+| I | `vApplicationIdleHook()` | [main.cpp:305](Odriver/Port/Application/product_main.cpp#L305) | 系统健康统计采集 | FreeRTOS idle 钩子 |
 
 #### 控制流总览图
 
@@ -797,10 +797,10 @@ STM32G4 (本项目):
 
 | 文件 | 内容 |
 |------|------|
-| `Odriver/Port/board.h` | 硬件常量（时钟、PWM、ADC、引脚映射） |
-| `Odriver/Port/board.cpp` | 硬件初始化、ISR、ADC 采样、控制环 |
+| `Odriver/Port/Board/board.h` | 硬件常量（时钟、PWM、ADC、引脚映射） |
+| `Odriver/Port/Board/board.cpp` | 硬件初始化、ISR、ADC 采样、控制环 |
 | `Odriver/Port/g4_gate_driver.hpp` | 栅极驱动桩 |
-| `Odriver/MotorControl/main.cpp` | 入口、配置管理、控制环回调 |
+| `Odriver/Port/Application/product_main.cpp` | 入口、配置管理、控制环回调 |
 | `Odriver/MotorControl/foc.cpp` | Clarke/Park/SVPWM/电流 PI |
 | `Odriver/MotorControl/controller.cpp` | 位置-速度-力矩级联控制 |
 | `Odriver/MotorControl/motor.cpp` | 电机校准、ARM/DISARM、电流测量 |
@@ -813,7 +813,7 @@ STM32G4 (本项目):
 | `Core/Src/opamp.c` | CubeMX OPAMP1/2/3 配置 |
 | `Core/Src/comp.c` | CubeMX COMP1 配置 |
 | `Core/Src/dac.c` | CubeMX DAC1/DAC3 配置 |
-| `Odriver/Port/nvm_g4_flash.c` | G4 NVM 实现 |
+| `Odriver/Port/Storage/nvm_g4_flash.c` | G4 NVM 实现 |
 | `Odriver/MotorControl/nvm_config.hpp` | ConfigManager 高层封装 |
 
 ### 关键调试变量

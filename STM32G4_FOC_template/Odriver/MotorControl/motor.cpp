@@ -1,13 +1,9 @@
 
 #include "motor.hpp"
 #include "axis.hpp"
-#include "low_level.h"
-#include "odrive_main.h"
+#include <Platform/platform.hpp>
 
 #include <algorithm>
-
-static constexpr auto CURRENT_ADC_LOWER_BOUND =        (uint32_t)((float)(1 << 12) * CURRENT_SENSE_MIN_VOLT / 3.3f);
-static constexpr auto CURRENT_ADC_UPPER_BOUND =        (uint32_t)((float)(1 << 12) * CURRENT_SENSE_MAX_VOLT / 3.3f);
 
 /**
  * @brief 相电阻测量控制律 —— 在 α 轴方向注入可控电压/电流来测量 R = Vα / Iα。
@@ -222,6 +218,9 @@ struct InductanceMeasurementControlLaw : AlphaBetaFrameController {
             std::optional<float2D> Ialpha_beta,
             uint32_t input_timestamp) final
     {
+        if (vbus_voltage.has_value()) {
+            bus_voltage_ = *vbus_voltage;
+        }
         if (!Ialpha_beta.has_value()) {
             return {Motor::ERROR_UNKNOWN_CURRENT_MEASUREMENT};
         }
@@ -264,7 +263,7 @@ struct InductanceMeasurementControlLaw : AlphaBetaFrameController {
         test_voltage_ *= -1.0f;
 
         // 转换为调制比（同上，纯 α 轴注入，β 轴为 0）
-        float vfactor = 1.0f / ((2.0f / 3.0f) * vbus_voltage);  // 注意: 这里用全局 vbus_voltage 而非参数
+        float vfactor = 1.0f / ((2.0f / 3.0f) * bus_voltage_);
         *mod_alpha_beta = {test_voltage_ * vfactor, 0.0f};
 
         // 电感测量期间不关心母线电流估算
@@ -292,7 +291,7 @@ struct InductanceMeasurementControlLaw : AlphaBetaFrameController {
     float get_inductance() {
         // 理论上应该考虑离散时间步长修正。
         // 但实际上 FOC 电流环的离散化会抵消同样的误差，所以简化公式可用。
-        float dt = (float)(last_input_timestamp_ - start_timestamp_) / (float)TIM_1_8_CLOCK_HZ;
+        float dt = (float)(last_input_timestamp_ - start_timestamp_) / (float)control_timer_clock_hz;
         return std::abs(test_voltage_) / (deltaI_ / dt);
     }
 
@@ -308,21 +307,16 @@ struct InductanceMeasurementControlLaw : AlphaBetaFrameController {
     float last_Ialpha_ = NAN;           // 上一拍的 Iα [A]
     uint32_t last_input_timestamp_ = 0;  // 最后一拍的 HCLK 时间
     float deltaI_ = 0.0f;               // 累积电流变化量 [A] —— 整个测量周期的 Σ(±ΔI)
+    float bus_voltage_ = 0.0f;
 };
 
 
-Motor::Motor(TIM_HandleTypeDef* timer,
-             uint8_t current_sensor_mask,
+Motor::Motor(uint8_t current_sensor_mask,
              float shunt_conductance,
-             TGateDriver& gate_driver,
-             TOpAmp& opamp,
              OnboardThermistorCurrentLimiter& fet_thermistor,
              OffboardThermistorCurrentLimiter& motor_thermistor) :
-        timer_(timer),
         current_sensor_mask_(current_sensor_mask),
         shunt_conductance_(shunt_conductance),
-        gate_driver_(gate_driver),
-        opamp_(opamp),
         fet_thermistor_(fet_thermistor),
         motor_thermistor_(motor_thermistor) {
     apply_config();
@@ -357,18 +351,17 @@ Motor::Motor(TIM_HandleTypeDef* timer,
  */
 bool Motor::arm(PhaseControlLaw<3>* control_law) {
     axis_->mechanical_brake_.release();
-
     CRITICAL_SECTION() {
         control_law_ = control_law;
 
         // Reset controller states, integrators, setpoints, etc.
         axis_->controller_.reset();
-        axis_->acim_estimator_.rotor_flux_ = 0.0f;
         if (control_law_) {
             control_law_->reset();
         }
 
-        if (!odrv.config_.enable_brake_resistor || brake_resistor_armed) {
+        if (!motorcontrol_platform::brake_resistor_required() ||
+            motorcontrol_platform::brake_resistor_armed()) {
             armed_state_ = 1;
             is_armed_ = true;
         } else {
@@ -390,30 +383,18 @@ bool Motor::arm(PhaseControlLaw<3>* control_law) {
  */
 void Motor::apply_pwm_timings(uint16_t timings[3], bool tentative) {
     CRITICAL_SECTION() {
-        if (odrv.config_.enable_brake_resistor && !brake_resistor_armed) {
+        if (motorcontrol_platform::brake_resistor_required() &&
+            !motorcontrol_platform::brake_resistor_armed()) {
             disarm_with_error(ERROR_BRAKE_RESISTOR_DISARMED);
         }
 
-        TIM_HandleTypeDef* htim = timer_;
-        TIM_TypeDef* tim = htim->Instance;
-        tim->CCR1 = timings[0];
-        tim->CCR2 = timings[1];
-        tim->CCR3 = timings[2];
-        
-        if (!tentative) {
-            if (is_armed_) {
-                // Set the Automatic Output Enable so that the Master Output Enable
-                // bit will be automatically enabled on the next update event.
-                tim->BDTR |= TIM_BDTR_AOE;
-            }
-        }
+        motorcontrol_platform::pwm_set(timings, !tentative && is_armed_);
         
         // If a timer update event occurred just now while we were updating the
         // timings, we can't be sure what values the shadow registers now contain,
         // so we must disarm the motor.
         // (this also protects against the case where the update interrupt has too
         // low priority, but that should not happen)
-        //if (__HAL_TIM_GET_FLAG(htim, TIM_FLAG_UPDATE)) {
         //    disarm_with_error(ERROR_CONTROL_DEADLINE_MISSED);
         //}
     }
@@ -432,19 +413,17 @@ bool Motor::disarm(bool* p_was_armed) {
     CRITICAL_SECTION() {
         was_armed = is_armed_;
         if (is_armed_) {
-            gate_driver_.set_enabled(false);
+            motorcontrol_platform::gate_driver_enable(false);
         }
         is_armed_ = false;
         armed_state_ = 0;
-        TIM_HandleTypeDef* timer = timer_;
-        timer->Instance->BDTR &= ~TIM_BDTR_AOE; // prevent the PWMs from automatically enabling at the next update
-        __HAL_TIM_MOE_DISABLE_UNCONDITIONALLY(timer);
+        motorcontrol_platform::pwm_disable();
         control_law_ = nullptr;
     }
 
     // Check necessary to prevent infinite recursion
     if (was_armed) {
-        update_brake_current();
+        motorcontrol_platform::update_brake_current();
     }
 
     if (p_was_armed) {
@@ -475,7 +454,6 @@ bool Motor::apply_config() {
 bool Motor::setup() {
     fet_thermistor_.update();
     motor_thermistor_.update();
-
     // Solve for exact gain, then snap down to have equal or larger range as requested
     // or largest possible range otherwise
     constexpr float kMargin = 0.90f;
@@ -484,7 +462,7 @@ bool Motor::setup() {
     float requested_gain = max_unity_gain_current / config_.requested_current_range; // [V/V]
     
     float actual_gain;
-    if (!gate_driver_.config(requested_gain, &actual_gain))
+    if (!motorcontrol_platform::current_sense_configure(requested_gain, &actual_gain))
         return false;
 
     // Values for current controller
@@ -494,26 +472,9 @@ bool Motor::setup() {
 
     max_dc_calib_ = 0.1f * max_allowed_current_;
 
-    if (!gate_driver_.init())
+    if (!motorcontrol_platform::gate_driver_init())
         return false;
 
-    return true;
-}
-
-void Motor::disarm_with_error(Motor::Error error){
-    error_ |= error;
-    axis_->error_ |= Axis::ERROR_MOTOR_FAILED;
-    last_error_time_ = odrv.n_evt_control_loop_ * current_meas_period;
-    disarm();
-}
-
-bool Motor::do_checks(uint32_t timestamp) {
-    gate_driver_.do_checks();
-
-    if (!gate_driver_.is_ready()) {
-        disarm_with_error(ERROR_DRV_FAULT);
-        return false;
-    }
     if (!motor_thermistor_.do_checks()) {
         disarm_with_error(ERROR_MOTOR_THERMISTOR_OVER_TEMP);
         return false;
@@ -525,47 +486,60 @@ bool Motor::do_checks(uint32_t timestamp) {
     return true;
 }
 
+void Motor::disarm_with_error(Motor::Error error){
+    error_ |= error;
+    axis_->error_ |= Axis::ERROR_MOTOR_FAILED;
+    last_error_time_ =
+        static_cast<float>(motorcontrol_platform::monotonic_millis()) * 0.001f;
+    disarm();
+}
+
+bool Motor::do_checks(uint32_t timestamp) {
+    motorcontrol_platform::gate_driver_check();
+
+    if (!motorcontrol_platform::gate_driver_ready()) {
+        disarm_with_error(ERROR_DRV_FAULT);
+        return false;
+    }
+    return true;
+}
+
 float Motor::effective_current_lim() {
     // Configured limit
     float current_lim = config_.current_lim;
     // Hardware limit
     if (axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_GIMBAL) {
-        current_lim = std::min(current_lim, 0.98f*one_by_sqrt3*vbus_voltage); //gimbal motor is voltage control
+        current_lim = std::min(
+            current_lim,
+            0.98f * one_by_sqrt3 * bus_voltage_);
     } else {
         current_lim = std::min(current_lim, axis_->motor_.max_allowed_current_);
     }
 
-    // Apply thermistor current limiters
-    current_lim = std::min(current_lim, motor_thermistor_.get_current_limit(config_.current_lim));
-    current_lim = std::min(current_lim, fet_thermistor_.get_current_limit(config_.current_lim));
+    current_lim = std::min(current_lim,
+        motor_thermistor_.get_current_limit(config_.current_lim));
+    current_lim = std::min(current_lim,
+        fet_thermistor_.get_current_limit(config_.current_lim));
+
     effective_current_lim_ = current_lim;
 
     return effective_current_lim_;
 }
 
-//return the maximum available torque for the motor.
-//Note - for ACIM motors, available torque is allowed to be 0.
 float Motor::max_available_torque() {
-    if (config_.motor_type == Motor::MOTOR_TYPE_ACIM) {
-        float max_torque = effective_current_lim_ * config_.torque_constant * axis_->acim_estimator_.rotor_flux_;
-        max_torque = std::clamp(max_torque, 0.0f, config_.torque_lim);
-        return max_torque;
-    } else {
-        float max_torque = effective_current_lim_ * config_.torque_constant;
-        max_torque = std::clamp(max_torque, 0.0f, config_.torque_lim);
-        return max_torque;
-    }
+    float max_torque = effective_current_lim_ * config_.torque_constant;
+    return std::clamp(max_torque, 0.0f, config_.torque_lim);
 }
 
-std::optional<float> Motor::phase_current_from_adcval(uint32_t ADCValue) {
+std::optional<float> Motor::phase_current_from_adcval(uint32_t adc_value) {
     // Make sure the measurements don't come too close to the current sensor's hardware limitations
-    if (ADCValue < CURRENT_ADC_LOWER_BOUND || ADCValue > CURRENT_ADC_UPPER_BOUND) {
+    if (!motorcontrol_platform::current_sample_valid(adc_value)) {
         error_ |= ERROR_CURRENT_SENSE_SATURATION;
         return std::nullopt;
     }
 
-    int adcval_bal = (int)ADCValue - (1 << 11);
-    float amp_out_volt = (3.3f / (float)(1 << 12)) * (float)adcval_bal;
+    const float amp_out_volt =
+        motorcontrol_platform::current_sample_to_voltage(adc_value);
     float shunt_volt = amp_out_volt * phase_current_rev_gain_;
     float current = shunt_volt * shunt_conductance_;
     return current;
@@ -598,7 +572,7 @@ std::optional<float> Motor::phase_current_from_adcval(uint32_t ADCValue) {
  *
  * ## 等待循环 (3000 × 1ms = 3 秒)
  *
- *   每个周期 osDelay(1) 让出 CPU 给控制环 ISR，控制环 ISR 每拍调用
+ *   每个周期延迟 1 ms，让出 CPU 给控制环 ISR，控制环 ISR 每拍调用
  *   control_law_.on_measurement() 和 get_output()，驱动电流收敛。
  *
  *   提前退出条件：
@@ -642,7 +616,7 @@ bool Motor::measure_phase_resistance(float test_current, float max_voltage) {
         if (!((axis_->requested_state_ == Axis::AXIS_STATE_UNDEFINED) && axis_->motor_.is_armed_)) {
             break;
         }
-        osDelay(1);  // 1ms 延迟，让出 CPU 给控制环
+        motorcontrol_platform::delay_ms(1);  // 1ms 延迟，让出 CPU 给控制环
     }
 
     // 记录是否正常结束（没有被 disarm 打断）
@@ -697,7 +671,7 @@ bool Motor::measure_phase_inductance(float test_voltage) {
         if (!((axis_->requested_state_ == Axis::AXIS_STATE_UNDEFINED) && axis_->motor_.is_armed_)) {
             break;
         }
-        osDelay(1);
+        motorcontrol_platform::delay_ms(1);
     }
 
     bool success = is_armed_;
@@ -736,11 +710,11 @@ bool Motor::measure_phase_inductance(float test_voltage) {
  *   HIGH_CURRENT (PMSM/BLDC) 和 ACIM (异步感应电机)：
  *     1. measure_phase_resistance(test_current, max_voltage)
  *        注入固定 α 轴电压 → 积分电流控制使 Iα 收敛到目标 → R = Vα/Iα
- *        持续时间：3000 次 × osDelay(1) ≈ 3 秒
+ *        持续时间：3000 次 × 1 ms ≈ 3 秒
  *
  *     2. measure_phase_inductance(max_voltage)
  *        注入方波电压 → 测量 di/dt → L = V / (ΔI/Δt)
- *        持续时间：1250 次 × osDelay(1) ≈ 1.25 秒
+ *        持续时间：1250 次 × 1 ms ≈ 1.25 秒
  *
  *     3. update_current_controller_gains()
  *        p_gain  = bandwidth × L           （比例增益）
@@ -770,8 +744,7 @@ bool Motor::run_calibration() {
     // 电压太高 → 可能触发过流保护
     float R_calib_max_voltage = config_.resistance_calib_max_voltage;
 
-    if (config_.motor_type == MOTOR_TYPE_HIGH_CURRENT
-        || config_.motor_type == MOTOR_TYPE_ACIM) {
+    if (config_.motor_type == MOTOR_TYPE_HIGH_CURRENT) {
         // ── 大电流电机 / 异步感应电机：需要完整 R+L 校准 ──
 
         // 第一步：测量相电阻
@@ -827,22 +800,9 @@ void Motor::update(uint32_t timestamp) {
     // Load effective current limit
     float ilim = axis_->motor_.effective_current_lim_;
 
-    // Autoflux tracks old Iq (that may be 2-norm clamped last cycle) to make sure we are chasing a feasable current.
-    if ((axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_ACIM) && config_.acim_autoflux_enable) {
-        float abs_iq = std::abs(iq);
-        float gain = abs_iq > id ? config_.acim_autoflux_attack_gain : config_.acim_autoflux_decay_gain;
-        id += gain * (abs_iq - id) * current_meas_period;
-        id = std::clamp(id, config_.acim_autoflux_min_Id, 0.9f * ilim); // 10% space reserved for Iq
-    } else {
-        id = std::clamp(id, -ilim*0.99f, ilim*0.99f); // 1% space reserved for Iq to avoid numerical issues
-    }
+    id = std::clamp(id, -ilim*0.99f, ilim*0.99f);
 
-    // Convert requested torque to current
-    if (axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_ACIM) {
-        iq = torque / (axis_->motor_.config_.torque_constant * std::max(axis_->acim_estimator_.rotor_flux_, config_.acim_gain_min_flux));
-    } else {
-        iq = torque / axis_->motor_.config_.torque_constant;
-    }
+    iq = torque / axis_->motor_.config_.torque_constant;
 
     // 2-norm clamping where Id takes priority
     float iq_lim_sqr = SQ(ilim) - SQ(id);
@@ -852,14 +812,6 @@ void Motor::update(uint32_t timestamp) {
     if (axis_->motor_.config_.motor_type != Motor::MOTOR_TYPE_GIMBAL) {
         Idq_setpoint_ = {id, iq};
     }
-
-    // This update call is in bit a weird position because it depends on the
-    // Id,q setpoint but outputs the phase velocity that we depend on later
-    // in this function.
-    // A cleaner fix would be to take the feedforward calculation out of here
-    // and turn it into a separate component.
-    MEASURE_TIME(axis_->task_times_.acim_estimator_update)
-        axis_->acim_estimator_.update(timestamp);
 
     float vd = 0.0f;
     float vq = 0.0f;
@@ -899,7 +851,10 @@ void Motor::update(uint32_t timestamp) {
 /**
  * @brief Called when the underlying hardware timer triggers an update event.
  */
-void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current) {
+void Motor::current_meas_cb(uint32_t timestamp,
+                            std::optional<Iph_ABC_t> current,
+                            float bus_voltage) {
+    bus_voltage_ = bus_voltage;
     // TODO: this is platform specific
     //const float current_meas_period = static_cast<float>(2 * TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1)) / TIM_1_8_CLOCK_HZ;
     TaskTimerContext tmr{axis_->task_times_.current_sense};
@@ -920,18 +875,6 @@ void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current
             current->phB - DC_calib_.phB,
             current->phC - DC_calib_.phC
         };
-        odrive_board_adc_debug.phase_current_calibrated_a[0] = current_meas_->phA;
-        odrive_board_adc_debug.phase_current_calibrated_a[1] = current_meas_->phB;
-        odrive_board_adc_debug.phase_current_calibrated_a[2] = current_meas_->phC;
-        odrive_board_adc_debug.current_sum_a =
-            current_meas_->phA + current_meas_->phB + current_meas_->phC;
-#if ODRIVE_G4_ENABLE_JSCOPE_DEBUG
-        odrv_dbg_current_ia = current_meas_->phA;
-        odrv_dbg_current_ib = current_meas_->phB;
-        odrv_dbg_current_ic = current_meas_->phC;
-        odrv_dbg_current_isum =
-            current_meas_->phA + current_meas_->phB + current_meas_->phC;
-#endif
     } else {
         current_meas_ = std::nullopt;
     }
@@ -940,8 +883,6 @@ void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current
     // The motor might be disarmed in this function. In this case the
     // handler will continue to run until the end but it won't have an
     // effect on the PWM.
-    odrv.do_fast_checks();
-
     if (current_meas_.has_value()) {
         // Check for violation of current limit
         // If Ia + Ib + Ic == 0 holds then we have:
@@ -964,7 +905,7 @@ void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current
     }
 
     if (control_law_) {
-        Error err = control_law_->on_measurement(vbus_voltage,
+        Error err = control_law_->on_measurement(bus_voltage_,
                             current_meas_.has_value() ?
                                 std::make_optional(std::array<float, 3>{current_meas_->phA, current_meas_->phB, current_meas_->phC})
                                 : std::nullopt,
@@ -979,19 +920,11 @@ void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current
  * @brief Called when the underlying hardware timer triggers an update event.
  */
 void Motor::dc_calib_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current) {
-    const float dc_calib_period = static_cast<float>(2 * TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1)) / TIM_1_8_CLOCK_HZ;
+    const float dc_calib_period = current_meas_period;
     TaskTimerContext tmr{axis_->task_times_.dc_calib};
 
-#if ODRIVE_G4_FREEZE_DC_CALIB_WHILE_ARMED
+#if ODRIVE_CONTROL_FREEZE_DC_CALIB_WHILE_ARMED
     if (is_armed_) {
-        odrive_board_adc_debug.dc_calib_a[0] = DC_calib_.phA;
-        odrive_board_adc_debug.dc_calib_a[1] = DC_calib_.phB;
-        odrive_board_adc_debug.dc_calib_a[2] = DC_calib_.phC;
-#if ODRIVE_G4_ENABLE_JSCOPE_DEBUG
-        odrv_dbg_dc_calib_ia = DC_calib_.phA;
-        odrv_dbg_dc_calib_ib = DC_calib_.phB;
-        odrv_dbg_dc_calib_ic = DC_calib_.phC;
-#endif
         return;
     }
 #endif
@@ -1002,27 +935,11 @@ void Motor::dc_calib_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current) {
         DC_calib_.phB += (current->phB - DC_calib_.phB) * calib_filter_k;
         DC_calib_.phC += (current->phC - DC_calib_.phC) * calib_filter_k;
         dc_calib_running_since_ += dc_calib_period;
-        odrive_board_adc_debug.dc_calib_a[0] = DC_calib_.phA;
-        odrive_board_adc_debug.dc_calib_a[1] = DC_calib_.phB;
-        odrive_board_adc_debug.dc_calib_a[2] = DC_calib_.phC;
-#if ODRIVE_G4_ENABLE_JSCOPE_DEBUG
-        odrv_dbg_dc_calib_ia = DC_calib_.phA;
-        odrv_dbg_dc_calib_ib = DC_calib_.phB;
-        odrv_dbg_dc_calib_ic = DC_calib_.phC;
-#endif
     } else {
         DC_calib_.phA = 0.0f;
         DC_calib_.phB = 0.0f;
         DC_calib_.phC = 0.0f;
         dc_calib_running_since_ = 0.0f;
-        odrive_board_adc_debug.dc_calib_a[0] = 0.0f;
-        odrive_board_adc_debug.dc_calib_a[1] = 0.0f;
-        odrive_board_adc_debug.dc_calib_a[2] = 0.0f;
-#if ODRIVE_G4_ENABLE_JSCOPE_DEBUG
-        odrv_dbg_dc_calib_ia = 0.0f;
-        odrv_dbg_dc_calib_ib = 0.0f;
-        odrv_dbg_dc_calib_ic = 0.0f;
-#endif
     }
 }
 
@@ -1030,9 +947,6 @@ void Motor::dc_calib_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current) {
 void Motor::pwm_update_cb(uint32_t output_timestamp) {
     TaskTimerContext tmr{axis_->task_times_.pwm_update};
     n_evt_pwm_update_++;
-    odrive_board_adc_debug.pwm_update_count++;
-    odrive_board_adc_debug.output_timestamp = output_timestamp;
-    odrive_board_adc_debug.pwm_is_armed = is_armed_;
 
     Error control_law_status = ERROR_CONTROLLER_FAILED;
     float pwm_timings[3] = {NAN, NAN, NAN};
@@ -1042,26 +956,16 @@ void Motor::pwm_update_cb(uint32_t output_timestamp) {
         control_law_status = control_law_->get_output(
             output_timestamp, pwm_timings, &i_bus);
     }
-    odrive_board_adc_debug.pwm_control_law_status = static_cast<uint32_t>(control_law_status);
-    odrive_board_adc_debug.pwm_timings[0] = pwm_timings[0];
-    odrive_board_adc_debug.pwm_timings[1] = pwm_timings[1];
-    odrive_board_adc_debug.pwm_timings[2] = pwm_timings[2];
-
     // Apply control law to calculate PWM duty cycles
     if (is_armed_ && control_law_status == ERROR_NONE) {
         uint16_t next_timings[] = {
-            (uint16_t)(pwm_timings[0] * (float)TIM_1_8_PERIOD_CLOCKS),
-            (uint16_t)(pwm_timings[1] * (float)TIM_1_8_PERIOD_CLOCKS),
-            (uint16_t)(pwm_timings[2] * (float)TIM_1_8_PERIOD_CLOCKS)
+            (uint16_t)(pwm_timings[0] * (float)pwm_period_ticks),
+            (uint16_t)(pwm_timings[1] * (float)pwm_period_ticks),
+            (uint16_t)(pwm_timings[2] * (float)pwm_period_ticks)
         };
-        odrive_board_adc_debug.pwm_ccr[0] = next_timings[0];
-        odrive_board_adc_debug.pwm_ccr[1] = next_timings[1];
-        odrive_board_adc_debug.pwm_ccr[2] = next_timings[2];
-        odrive_board_adc_debug.pwm_applied_count++;
         apply_pwm_timings(next_timings, false);
     } else if (is_armed_) {
-        odrive_board_adc_debug.pwm_error_count++;
-        if (!(timer_->Instance->BDTR & TIM_BDTR_MOE) && (control_law_status == ERROR_CONTROLLER_INITIALIZING)) {
+        if (!motorcontrol_platform::pwm_enabled() && (control_law_status == ERROR_CONTROLLER_INITIALIZING)) {
             // If the PWM output is armed in software but not yet in
             // hardware we tolerate the "initializing" error.
             i_bus = 0.0f;
@@ -1085,5 +989,5 @@ void Motor::pwm_update_cb(uint32_t output_timestamp) {
         disarm_with_error(ERROR_I_BUS_OUT_OF_RANGE);
     }
 
-    update_brake_current();
+    motorcontrol_platform::update_brake_current();
 }

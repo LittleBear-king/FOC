@@ -1,15 +1,54 @@
 #ifndef __MOTOR_HPP
 #define __MOTOR_HPP
 
+#include <cmath>
+#include <limits>
+
 class Axis; // declared in axis.hpp
 class Motor;
 
-#include <board.h>
-#include <autogen/interfaces.hpp>
+#include "odrive_types.hpp"
 #include "foc.hpp"
+#include <Platform/platform.hpp>
+#include "thermistor.hpp"
 
-class Motor : public ODriveIntf::MotorIntf {
+class Motor {
 public:
+    using Error = ODriveIntf::MotorIntf::Error;
+    static constexpr Error ERROR_NONE = ODriveIntf::MotorIntf::ERROR_NONE;
+    static constexpr Error ERROR_PHASE_RESISTANCE_OUT_OF_RANGE = ODriveIntf::MotorIntf::ERROR_PHASE_RESISTANCE_OUT_OF_RANGE;
+    static constexpr Error ERROR_PHASE_INDUCTANCE_OUT_OF_RANGE = ODriveIntf::MotorIntf::ERROR_PHASE_INDUCTANCE_OUT_OF_RANGE;
+    static constexpr Error ERROR_DRV_FAULT = ODriveIntf::MotorIntf::ERROR_DRV_FAULT;
+    static constexpr Error ERROR_CONTROL_DEADLINE_MISSED = ODriveIntf::MotorIntf::ERROR_CONTROL_DEADLINE_MISSED;
+    static constexpr Error ERROR_MODULATION_MAGNITUDE = ODriveIntf::MotorIntf::ERROR_MODULATION_MAGNITUDE;
+    static constexpr Error ERROR_CURRENT_SENSE_SATURATION = ODriveIntf::MotorIntf::ERROR_CURRENT_SENSE_SATURATION;
+    static constexpr Error ERROR_CURRENT_LIMIT_VIOLATION = ODriveIntf::MotorIntf::ERROR_CURRENT_LIMIT_VIOLATION;
+    static constexpr Error ERROR_MODULATION_IS_NAN = ODriveIntf::MotorIntf::ERROR_MODULATION_IS_NAN;
+    static constexpr Error ERROR_MOTOR_THERMISTOR_OVER_TEMP = ODriveIntf::MotorIntf::ERROR_MOTOR_THERMISTOR_OVER_TEMP;
+    static constexpr Error ERROR_FET_THERMISTOR_OVER_TEMP = ODriveIntf::MotorIntf::ERROR_FET_THERMISTOR_OVER_TEMP;
+    static constexpr Error ERROR_TIMER_UPDATE_MISSED = ODriveIntf::MotorIntf::ERROR_TIMER_UPDATE_MISSED;
+    static constexpr Error ERROR_CURRENT_MEASUREMENT_UNAVAILABLE = ODriveIntf::MotorIntf::ERROR_CURRENT_MEASUREMENT_UNAVAILABLE;
+    static constexpr Error ERROR_CONTROLLER_FAILED = ODriveIntf::MotorIntf::ERROR_CONTROLLER_FAILED;
+    static constexpr Error ERROR_I_BUS_OUT_OF_RANGE = ODriveIntf::MotorIntf::ERROR_I_BUS_OUT_OF_RANGE;
+    static constexpr Error ERROR_BRAKE_RESISTOR_DISARMED = ODriveIntf::MotorIntf::ERROR_BRAKE_RESISTOR_DISARMED;
+    static constexpr Error ERROR_SYSTEM_LEVEL = ODriveIntf::MotorIntf::ERROR_SYSTEM_LEVEL;
+    static constexpr Error ERROR_BAD_TIMING = ODriveIntf::MotorIntf::ERROR_BAD_TIMING;
+    static constexpr Error ERROR_UNKNOWN_PHASE_ESTIMATE = ODriveIntf::MotorIntf::ERROR_UNKNOWN_PHASE_ESTIMATE;
+    static constexpr Error ERROR_UNKNOWN_PHASE_VEL = ODriveIntf::MotorIntf::ERROR_UNKNOWN_PHASE_VEL;
+    static constexpr Error ERROR_UNKNOWN_TORQUE = ODriveIntf::MotorIntf::ERROR_UNKNOWN_TORQUE;
+    static constexpr Error ERROR_UNKNOWN_CURRENT_COMMAND = ODriveIntf::MotorIntf::ERROR_UNKNOWN_CURRENT_COMMAND;
+    static constexpr Error ERROR_UNKNOWN_CURRENT_MEASUREMENT = ODriveIntf::MotorIntf::ERROR_UNKNOWN_CURRENT_MEASUREMENT;
+    static constexpr Error ERROR_UNKNOWN_VBUS_VOLTAGE = ODriveIntf::MotorIntf::ERROR_UNKNOWN_VBUS_VOLTAGE;
+    static constexpr Error ERROR_UNKNOWN_VOLTAGE_COMMAND = ODriveIntf::MotorIntf::ERROR_UNKNOWN_VOLTAGE_COMMAND;
+    static constexpr Error ERROR_UNKNOWN_GAINS = ODriveIntf::MotorIntf::ERROR_UNKNOWN_GAINS;
+    static constexpr Error ERROR_CONTROLLER_INITIALIZING = ODriveIntf::MotorIntf::ERROR_CONTROLLER_INITIALIZING;
+    static constexpr Error ERROR_UNBALANCED_PHASES = ODriveIntf::MotorIntf::ERROR_UNBALANCED_PHASES;
+
+    using MotorType = ODriveIntf::MotorIntf::MotorType;
+    static constexpr MotorType MOTOR_TYPE_HIGH_CURRENT = ODriveIntf::MotorIntf::MOTOR_TYPE_HIGH_CURRENT;
+    static constexpr MotorType MOTOR_TYPE_GIMBAL = ODriveIntf::MotorIntf::MOTOR_TYPE_GIMBAL;
+    static constexpr MotorType MOTOR_TYPE_ACIM = ODriveIntf::MotorIntf::MOTOR_TYPE_ACIM;
+
 
     // NOTE: for gimbal motors, all units of Nm are instead V.
     // example: vel_gain is [V/(turn/s)] instead of [Nm/(turn/s)]
@@ -60,13 +99,10 @@ public:
         void set_current_control_bandwidth(float value) { current_control_bandwidth = value; parent->update_current_controller_gains(); }
     };
 
-    Motor(TIM_HandleTypeDef* timer,
-         uint8_t current_sensor_mask,
-         float shunt_conductance,
-         TGateDriver& gate_driver,
-         TOpAmp& opamp,
-         OnboardThermistorCurrentLimiter& fet_thermistor,
-         OffboardThermistorCurrentLimiter& motor_thermistor);
+    Motor(uint8_t current_sensor_mask,
+          float shunt_conductance,
+          OnboardThermistorCurrentLimiter& fet_thermistor,
+          OffboardThermistorCurrentLimiter& motor_thermistor);
 
     bool arm(PhaseControlLaw<3>* control_law);
     void apply_pwm_timings(uint16_t timings[3], bool tentative);
@@ -79,23 +115,21 @@ public:
     bool do_checks(uint32_t timestamp);
     float effective_current_lim();
     float max_available_torque();
-    std::optional<float> phase_current_from_adcval(uint32_t ADCValue);
+    std::optional<float> phase_current_from_adcval(uint32_t adc_value);
     bool measure_phase_resistance(float test_current, float max_voltage);
     bool measure_phase_inductance(float test_voltage);
     bool run_calibration();
     void update(uint32_t timestamp);
 
     // These functions are called as appropriate from the board.cpp file.
-    void current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current);
+    void current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current,
+                         float bus_voltage);
     void dc_calib_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current);
     void pwm_update_cb(uint32_t output_timestamp);
 
     // hardware config
-    TIM_HandleTypeDef* const timer_;
     const uint8_t current_sensor_mask_;
     const float shunt_conductance_;
-    TGateDriver& gate_driver_;
-    TOpAmp& opamp_;
     OnboardThermistorCurrentLimiter& fet_thermistor_;
     OffboardThermistorCurrentLimiter& motor_thermistor_;
 
@@ -119,6 +153,7 @@ public:
     Iph_ABC_t DC_calib_ = {0.0f, 0.0f, 0.0f};
     float dc_calib_running_since_ = 0.0f; // current sensor calibration needs some time to settle
     float I_bus_ = 0.0f; // this motors contribution to the bus current
+    float bus_voltage_ = 0.0f;
     float phase_current_rev_gain_ = 0.0f; // Reverse gain for ADC to Amps (to be set by DRV8301_setup)
     FieldOrientedController current_control_;
     float effective_current_lim_ = 10.0f; // [A]

@@ -254,7 +254,7 @@ CANopen.c
 ### 6.2 平台配置
 
 ```text
-Odriver/Port/CO_driver_target.h
+Odriver/Port/CANopen/CO_driver_target.h
 ```
 
 职责：
@@ -308,7 +308,7 @@ PA11/PA12 与 USB FS 冲突，启用该 FDCAN 引脚方案后不能同时使用�
 ### 6.4 CANopenNode FDCAN 适配层
 
 ```text
-Odriver/Port/canopen_node_g4_driver.c
+Odriver/Port/CANopen/canopen_node_g4_driver.c
 ```
 
 实现 CANopenNode 要求的接口：
@@ -339,8 +339,8 @@ Odriver/Port/canopen_od.c
 ### 6.6 运行任务与应用桥接
 
 ```text
-Odriver/Port/canopen_node_g4.cpp
-Odriver/Port/canopen_node_g4.hpp
+Odriver/Port/CANopen/canopen_node_g4.cpp
+Odriver/Port/CANopen/canopen_node_g4.hpp
 ```
 
 职责：
@@ -356,7 +356,7 @@ Odriver/Port/canopen_node_g4.hpp
 ### 6.7 全局配置
 
 ```text
-Odriver/Port/odrive_g4_config.h
+Odriver/Port/Configuration/odrive_g4_config.h
 ```
 
 当前关键宏：

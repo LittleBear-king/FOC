@@ -9,9 +9,9 @@
 代码入口：
 
 ```text
-Odriver/Port/nvm_g4_flash.c
+Odriver/Port/Storage/nvm_g4_flash.c
 Odriver/MotorControl/nvm_config.hpp
-Odriver/MotorControl/main.cpp
+Odriver/Port/Application/product_main.cpp
 ```
 
 链接脚本：
@@ -23,7 +23,7 @@ STM32G431XX_FLASH.ld
 配置宏：
 
 ```text
-Odriver/Port/odrive_g4_config.h
+Odriver/Port/Configuration/odrive_g4_config.h
 ```
 
 ## 2. Flash 布局
@@ -70,7 +70,7 @@ ODrive 的 `ConfigManager` 会在 payload 尾部额外写 CRC16。
 
 ## 3. 配置宏
 
-在 `Odriver/Port/odrive_g4_config.h` 中：
+在 `Odriver/Port/Configuration/odrive_g4_config.h` 中：
 
 ```c
 #define ODRIVE_G4_FLASH_TOTAL_SIZE_BYTES        (128UL * 1024UL)

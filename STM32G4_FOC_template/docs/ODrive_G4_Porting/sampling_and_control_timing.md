@@ -1,6 +1,6 @@
 # ODrive Sampling And Control Timing
 
-本文档记录 ODrive 原版 v3 固件的采样/控制时序，并对比当前 STM32G4 移植工程的实际状态。这里的“当前”指本工程 `Odriver/Port/odrive_g4_config.h`、`Odriver/Port/board.cpp`、`Core/Src/tim.c`、`Core/Src/adc.c` 中的配置。
+本文档记录 ODrive 原版 v3 固件的采样/控制时序，并对比当前 STM32G4 移植工程的实际状态。这里的“当前”指本工程 `Odriver/Port/Configuration/odrive_g4_config.h`、`Odriver/Port/Board/board.cpp`、`Core/Src/tim.c`、`Core/Src/adc.c` 中的配置。
 
 ## 1. 总体结论
 
@@ -128,14 +128,14 @@ if (!counting_down) {
 
 ## 4. 当前 STM32G4 定时器配置
 
-当前移植配置来自 `Odriver/Port/odrive_g4_config.h`：
+当前移植配置来自 `Odriver/Port/Configuration/odrive_g4_config.h`：
 
 ```c
 #define ODRIVE_G4_TIM_1_8_PERIOD_CLOCKS 8000UL
 #define ODRIVE_G4_TIM_1_8_RCR           2UL
 ```
 
-`Odriver/Port/board.h` 中：
+`Odriver/Port/Board/board.h` 中：
 
 ```c
 #define TIM_1_8_CLOCK_HZ        160000000UL

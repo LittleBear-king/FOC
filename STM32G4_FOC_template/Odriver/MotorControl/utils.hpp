@@ -6,52 +6,7 @@
 #include <array>
 #include <tuple>
 #include <cmath>
-
-/**
- * @brief Flash size register address
- */
-#define ID_FLASH_ADDRESS (0x1FFF7A22)
-
-/**
- * @brief Device ID register address
- */
-#define ID_DBGMCU_IDCODE (0xE0042000)
-
-/**
- * "Returns" the device signature
- *
- * Possible returns:
- *    - 0x0413: STM32F405xx/07xx and STM32F415xx/17xx)
- *    - 0x0419: STM32F42xxx and STM32F43xxx
- *    - 0x0423: STM32F401xB/C
- *    - 0x0433: STM32F401xD/E
- *    - 0x0431: STM32F411xC/E
- *
- * Returned data is in 16-bit mode, but only bits 11:0 are valid, bits 15:12 are always 0.
- * Defined as macro
- */
-#define STM_ID_GetSignature() ((*(uint16_t *)(ID_DBGMCU_IDCODE)) & 0x0FFF)
-
-/**
- * "Returns" the device revision
- *
- * Revisions possible:
- *    - 0x1000: Revision A
- *    - 0x1001: Revision Z
- *    - 0x1003: Revision Y
- *    - 0x1007: Revision 1
- *    - 0x2001: Revision 3
- *
- * Returned data is in 16-bit mode.
- */
-#define STM_ID_GetRevision() (*(uint16_t *)(ID_DBGMCU_IDCODE + 2))
-
-/**
-* "Returns" the Flash size
-*
-* Returned data is in 16-bit mode, returned value is flash size in kB (kilo bytes).
-*/
-#define STM_ID_GetFlashSize() (*(uint16_t *)(ID_FLASH_ADDRESS))
+#include <Platform/platform.hpp>
 
 #ifdef M_PI
 #undef M_PI

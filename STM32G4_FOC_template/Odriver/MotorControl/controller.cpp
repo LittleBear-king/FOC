@@ -1,5 +1,7 @@
 
-#include "odrive_main.h"
+#include "controller.hpp"
+#include "axis.hpp"
+#include <Platform/platform.hpp>
 #include <algorithm>
 #include <numeric>
 
@@ -48,7 +50,8 @@ void Controller::reset() {
  */
 void Controller::set_error(Error error) {
     error_ |= error;
-    last_error_time_ = odrv.n_evt_control_loop_ * current_meas_period;
+    last_error_time_ =
+        static_cast<float>(motorcontrol_platform::monotonic_millis()) * 0.001f;
 }
 
 //--------------------------------
@@ -462,11 +465,18 @@ bool Controller::update() {
         // 典型用途：双轴同步运动（如 CNC 龙门架的两个电机）。
         // --------------------------------------------------------------------
         case INPUT_MODE_MIRROR: {
-            if (config_.axis_to_mirror < AXIS_COUNT) {
+            if (motorcontrol_platform::axis_by_index(
+                    config_.axis_to_mirror) != nullptr) {
                 // 从被镜像轴的编码器获取本周期的估计值
-                std::optional<float> other_pos = axes[config_.axis_to_mirror].encoder_.pos_estimate_.present();
-                std::optional<float> other_vel = axes[config_.axis_to_mirror].encoder_.vel_estimate_.present();
-                std::optional<float> other_torque = axes[config_.axis_to_mirror].controller_.torque_output_.present();
+                Axis* mirror_axis =
+                    motorcontrol_platform::axis_by_index(config_.axis_to_mirror);
+                if (mirror_axis == nullptr) {
+                    set_error(ERROR_INVALID_MIRROR_AXIS);
+                    return false;
+                }
+                std::optional<float> other_pos = mirror_axis->encoder_.pos_estimate_.present();
+                std::optional<float> other_vel = mirror_axis->encoder_.vel_estimate_.present();
+                std::optional<float> other_torque = mirror_axis->controller_.torque_output_.present();
 
                 // 安全和完备性检查：所有镜像源必须有效
                 if (!other_pos.has_value() || !other_vel.has_value() || !other_torque.has_value()) {
@@ -668,24 +678,8 @@ bool Controller::update() {
         }
     }
 
-    // ========================================================================
-    // 阶段 8：ACIM（交流感应电机）增益调度
-    // ========================================================================
-    // 感应电机的转矩-电流增益随转子磁链变化，因此速度环增益需要除以
-    // 有效磁链来实现"每单位转矩"的控制。最小磁链钳制防止弱磁区增益爆炸。
-    //
-    // TODO: 改为在转矩单位下工作，则无需此调度。（同时也要对积分值做单位缩放）
-    float vel_gain = config_.vel_gain;                       // 速度比例增益
-    float vel_integrator_gain = config_.vel_integrator_gain; // 速度积分增益
-    if (axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_ACIM) {
-        float effective_flux = axis_->acim_estimator_.rotor_flux_;      // 当前转子磁链估计
-        float minflux = axis_->motor_.config_.acim_gain_min_flux;       // 最小磁链阈值
-        // 防止磁链过小导致增益爆炸（保持符号，用 copysignf）
-        if (std::abs(effective_flux) < minflux)
-            effective_flux = std::copysignf(minflux, effective_flux);
-        vel_gain /= effective_flux;              // 比例增益 ÷ 磁链 → 单位转矩增益
-        vel_integrator_gain /= effective_flux;   // 积分增益同步缩放
-    }
+    float vel_gain = config_.vel_gain;
+    float vel_integrator_gain = config_.vel_integrator_gain;
 
     // ========================================================================
     // 阶段 9：齿槽转矩前馈补偿

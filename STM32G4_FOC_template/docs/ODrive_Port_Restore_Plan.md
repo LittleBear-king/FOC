@@ -26,7 +26,7 @@ must be measured immediately.
 
 ## Architecture Now
 
-The project now uses ODrive-style global objects in `Odriver/Port/board.cpp`:
+The project now uses ODrive-style global objects in `Odriver/Port/Board/board.cpp`:
 
 - `motors[AXIS_COUNT]`
 - `axes`
@@ -41,7 +41,7 @@ The project now uses ODrive-style global objects in `Odriver/Port/board.cpp`:
 - `spi3_arbiter` and `ext_spi_arbiter`
 - `pwm0_input`
 
-The board fast loop is in `Odriver/Port/board.cpp`:
+The board fast loop is in `Odriver/Port/Board/board.cpp`:
 
 - `odrive_tim1_update_irqhandler()`
 - `ControlLoop_IRQHandler()`
@@ -148,7 +148,7 @@ Files involved:
 - `Odriver/communication/communication.cpp`
 - `Odriver/autogen/endpoints.hpp`
 - `Odriver/MotorControl/pwm_input.cpp`
-- `Odriver/MotorControl/low_level.cpp`
+- `Odriver/Port/Board/motor_control_peripherals_stm32g4.cpp`
 
 Current state:
 
@@ -189,8 +189,8 @@ Files involved:
 - `Odriver/Port/can_stub.cpp`
 - `Odriver/communication/can/odrive_can.hpp`
 - `Odriver/communication/can/can_simple.cpp`
-- `Odriver/Port/board.h`
-- `Odriver/Port/board.cpp`
+- `Odriver/Port/Board/board.h`
+- `Odriver/Port/Board/board.cpp`
 - `Core/Inc/stm32g4xx_hal_conf.h`
 
 Current state:
@@ -250,13 +250,13 @@ Acceptance checks:
 
 Files involved:
 
-- `Odriver/Port/nvm_g4_flash.c`
+- `Odriver/Port/Storage/nvm_g4_flash.c`
 - `Odriver/MotorControl/nvm_config.hpp`
-- `Odriver/MotorControl/main.cpp`
+- `Odriver/Port/Application/product_main.cpp`
 
 Current state:
 
-- `Odriver/Port/nvm_g4_flash.c` now contains a STM32G4-specific flash backend for
+- `Odriver/Port/Storage/nvm_g4_flash.c` now contains a STM32G4-specific flash backend for
   the ODrive `NVM_*` API.
 - The last 16KB of internal flash is reserved for configuration storage by
   reducing `STM32G431XX_FLASH.ld` application flash length to 112KB.
@@ -292,7 +292,7 @@ Files involved:
 
 - `Odriver/Port/g4_gate_driver.hpp`
 - `Odriver/MotorControl/motor.cpp`
-- `Odriver/Port/board.cpp`
+- `Odriver/Port/Board/board.cpp`
 
 Current state:
 
@@ -360,8 +360,8 @@ Acceptance checks:
 
 Files involved:
 
-- `Odriver/Port/board.cpp`
-- `Odriver/Port/board.h`
+- `Odriver/Port/Board/board.cpp`
+- `Odriver/Port/Board/board.h`
 
 Current state:
 
@@ -392,7 +392,7 @@ Acceptance checks:
 
 Files involved:
 
-- `Odriver/Port/board.cpp`
+- `Odriver/Port/Board/board.cpp`
 - `Odriver/MotorControl/encoder.cpp`
 - `Odriver/Drivers/STM32/stm32_spi_arbiter.cpp`
 
@@ -432,9 +432,9 @@ Acceptance checks:
 
 Files involved:
 
-- `Odriver/MotorControl/low_level.cpp`
+- `Odriver/Port/Board/motor_control_peripherals_stm32g4.cpp`
 - `Odriver/MotorControl/motor.cpp`
-- `Odriver/Port/board.h`
+- `Odriver/Port/Board/board.h`
 
 Current state:
 
@@ -461,7 +461,7 @@ Acceptance checks:
 
 Files involved:
 
-- `Odriver/MotorControl/low_level.cpp`
+- `Odriver/Port/Board/motor_control_peripherals_stm32g4.cpp`
 - `Core/Src/adc.c`
 - `Odriver/communication/communication.cpp`
 

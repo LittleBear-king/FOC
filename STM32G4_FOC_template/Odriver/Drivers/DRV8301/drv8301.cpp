@@ -2,7 +2,7 @@
 #include "drv8301.hpp"
 #include "utils.hpp"
 #include "cmsis_os.h"
-#include "board.h"
+#include <Platform/stm32g431.hpp>
 
 const SPI_InitTypeDef Drv8301::spi_config_ = {
     .Mode = SPI_MODE_MASTER,

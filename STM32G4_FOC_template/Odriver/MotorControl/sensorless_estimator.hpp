@@ -1,10 +1,17 @@
 #ifndef __SENSORLESS_ESTIMATOR_HPP
 #define __SENSORLESS_ESTIMATOR_HPP
 
+#include "odrive_types.hpp"
 #include "component.hpp"
 
-class SensorlessEstimator : public ODriveIntf::SensorlessEstimatorIntf {
+class Axis;
+
+class SensorlessEstimator {
 public:
+    using Error = ODriveIntf::SensorlessEstimatorIntf::Error;
+    static constexpr Error ERROR_NONE = ODriveIntf::SensorlessEstimatorIntf::ERROR_NONE;
+    static constexpr Error ERROR_UNSTABLE_GAIN = ODriveIntf::SensorlessEstimatorIntf::ERROR_UNSTABLE_GAIN;
+    static constexpr Error ERROR_UNKNOWN_CURRENT_MEASUREMENT = ODriveIntf::SensorlessEstimatorIntf::ERROR_UNKNOWN_CURRENT_MEASUREMENT;
     struct Config_t {
         float observer_gain = 1000.0f; // [rad/s]
         float pll_bandwidth = 1000.0f;  // [rad/s]

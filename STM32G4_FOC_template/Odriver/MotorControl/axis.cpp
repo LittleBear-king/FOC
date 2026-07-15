@@ -1,16 +1,14 @@
 
 #include <stdlib.h>
 #include <functional>
-#include "gpio.h"
-
-#include "odrive_main.h"
+#include "axis.hpp"
+#include <Platform/platform.hpp>
 #include "utils.hpp"
-#include "communication/interface_can.hpp"
 
 Axis::Axis(int axis_num,
            uint16_t default_step_gpio_pin,
            uint16_t default_dir_gpio_pin,
-           osPriority thread_priority,
+           int32_t thread_priority,
            Encoder& encoder,
            SensorlessEstimator& sensorless_estimator,
            Controller& controller,
@@ -88,51 +86,51 @@ void Axis::clear_config() {
     config_.can.node_id = axis_num_;
 }
 
-static void run_state_machine_loop_wrapper(const void* ctx) {
-    Axis* axis = const_cast<Axis*>(reinterpret_cast<const Axis*>(ctx));
+static void run_state_machine_loop_wrapper(void* ctx) {
+    Axis* axis = static_cast<Axis*>(ctx);
     axis->run_state_machine_loop();
     axis->thread_id_valid_ = false;
 }
 
 // @brief Starts run_state_machine_loop in a new thread
 void Axis::start_thread() {
-    osThreadDef(thread_def, run_state_machine_loop_wrapper, thread_priority_, 0, stack_size_ / sizeof(StackType_t));
-    thread_id_ = osThreadCreate(osThread(thread_def), this);
-    thread_id_valid_ = true;
+    thread_id_ = motorcontrol_platform::start_thread(
+        run_state_machine_loop_wrapper, this, thread_priority_, stack_size_);
+    thread_id_valid_ = thread_id_ != nullptr;
 }
 
 /**
  * @brief Blocks until at least one complete control loop has been executed.
  */
 bool Axis::wait_for_control_iteration() {
-    osSignalWait(0x0001, osWaitForever); // this might return instantly
-    osSignalWait(0x0001, osWaitForever); // this might be triggered at the
+    motorcontrol_platform::wait_for_signal(0x0001); // this might return instantly
+    motorcontrol_platform::wait_for_signal(0x0001); // this might be triggered at the
                                          // end of a control loop iteration
                                          // which was started before we entered
                                          // this function
-    osSignalWait(0x0001, osWaitForever);
+    motorcontrol_platform::wait_for_signal(0x0001);
     return true;
 }
 
 // step/direction interface
 void Axis::step_cb() {
     if (step_dir_active_) {
-        dir_gpio_.read() ? ++steps_ : --steps_;
+        motorcontrol_platform::gpio_read(config_.dir_gpio_pin) ? ++steps_ : --steps_;
         controller_.input_pos_updated();
     }
 }
 
 void Axis::decode_step_dir_pins() {
-    step_gpio_ = get_gpio(config_.step_gpio_pin);
-    dir_gpio_ = get_gpio(config_.dir_gpio_pin);
+    // Pin numbers are resolved by the active platform implementation.
 }
 
 // @brief (de)activates step/dir input
 void Axis::set_step_dir_active(bool active) {
     if (active) {
         // Subscribe to rising edges of the step GPIO
-        if (!step_gpio_.subscribe(true, false, step_cb_wrapper, this)) {
-            odrv.misconfigured_ = true;
+        if (!motorcontrol_platform::gpio_subscribe(
+                config_.step_gpio_pin, true, false, step_cb_wrapper, this)) {
+            error_ |= ERROR_INVALID_STATE;
         }
 
         step_dir_active_ = true;
@@ -142,7 +140,7 @@ void Axis::set_step_dir_active(bool active) {
         // Unsubscribe from step GPIO
         // TODO: if we change the GPIO while the subscription is active and then
         // unsubscribe then the unsubscribe is for the wrong pin.
-        step_gpio_.unsubscribe();
+        motorcontrol_platform::gpio_unsubscribe(config_.step_gpio_pin);
     }
 }
 
@@ -231,15 +229,15 @@ bool Axis::run_lockin_spin(const LockinConfig_t &lockin_config, bool remain_arme
         open_loop_controller_.phase_vel_ = 0.0f;
 
         open_loop_controller_.max_current_ramp_ = lockin_config.current / lockin_config.ramp_time;
-#if ODRIVE_G4_LOCKIN_VOLTAGE_MODE
-        open_loop_controller_.max_voltage_ramp_ = ODRIVE_G4_OPEN_LOOP_VOLTAGE_V / lockin_config.ramp_time;
+#if ODRIVE_CONTROL_LOCKIN_VOLTAGE_MODE
+        open_loop_controller_.max_voltage_ramp_ = ODRIVE_CONTROL_OPEN_LOOP_VOLTAGE_V / lockin_config.ramp_time;
 #else
         open_loop_controller_.max_voltage_ramp_ = lockin_config.current / lockin_config.ramp_time;
 #endif
         open_loop_controller_.max_phase_vel_ramp_ = lockin_config.accel;
-#if ODRIVE_G4_LOCKIN_VOLTAGE_MODE
+#if ODRIVE_CONTROL_LOCKIN_VOLTAGE_MODE
         open_loop_controller_.target_current_ = 0.0f;
-        open_loop_controller_.target_voltage_ = ODRIVE_G4_OPEN_LOOP_VOLTAGE_V;
+        open_loop_controller_.target_voltage_ = ODRIVE_CONTROL_OPEN_LOOP_VOLTAGE_V;
 #else
         open_loop_controller_.target_current_ = motor_.config_.motor_type != Motor::MOTOR_TYPE_GIMBAL ? lockin_config.current : 0.0f;
         open_loop_controller_.target_voltage_ = motor_.config_.motor_type != Motor::MOTOR_TYPE_GIMBAL ? 0.0f : lockin_config.current;
@@ -247,7 +245,7 @@ bool Axis::run_lockin_spin(const LockinConfig_t &lockin_config, bool remain_arme
         open_loop_controller_.target_vel_ = lockin_config.vel;
         open_loop_controller_.total_distance_ = 0.0f;
 
-#if ODRIVE_G4_LOCKIN_VOLTAGE_MODE
+#if ODRIVE_CONTROL_LOCKIN_VOLTAGE_MODE
         motor_.current_control_.enable_current_control_src_ = false;
 #else
         motor_.current_control_.enable_current_control_src_ = motor_.config_.motor_type != Motor::MOTOR_TYPE_GIMBAL;
@@ -256,11 +254,8 @@ bool Axis::run_lockin_spin(const LockinConfig_t &lockin_config, bool remain_arme
         motor_.current_control_.Vdq_setpoint_src_.connect_to(&open_loop_controller_.Vdq_setpoint_);
 
         motor_.current_control_.phase_src_.connect_to(&open_loop_controller_.phase_);
-        acim_estimator_.rotor_phase_src_.connect_to(&open_loop_controller_.phase_);
-        
         motor_.phase_vel_src_.connect_to(&open_loop_controller_.phase_vel_);
         motor_.current_control_.phase_vel_src_.connect_to(&open_loop_controller_.phase_vel_);
-        acim_estimator_.rotor_phase_vel_src_.connect_to(&open_loop_controller_.phase_vel_);
     }
     wait_for_control_iteration();
 
@@ -296,7 +291,7 @@ bool Axis::run_lockin_spin(const LockinConfig_t &lockin_config, bool remain_arme
 
         // TODO: use new sync function instead
         asm volatile ("" ::: "memory");
-        osDelay(1);
+        motorcontrol_platform::delay_ms(1);
     }
 
     if (!success || !remain_armed) {
@@ -324,8 +319,14 @@ bool Axis::start_closed_loop_control() {
             controller_.pos_estimate_circular_src_.disconnect();
             controller_.pos_wrap_src_.disconnect();
             controller_.vel_estimate_src_.connect_to(&sensorless_estimator_.vel_estimate_);
-        } else if (controller_.config_.load_encoder_axis < AXIS_COUNT) {
-            Axis* ax = &axes[controller_.config_.load_encoder_axis];
+        } else if (motorcontrol_platform::axis_by_index(
+                       controller_.config_.load_encoder_axis) != nullptr) {
+            Axis* ax = motorcontrol_platform::axis_by_index(
+                controller_.config_.load_encoder_axis);
+            if (ax == nullptr) {
+                error_ |= ERROR_INVALID_STATE;
+                return false;
+            }
             controller_.pos_estimate_circular_src_.connect_to(&ax->encoder_.pos_circular_);
             controller_.pos_wrap_src_.connect_to(&controller_.config_.circular_setpoint_range);
             controller_.pos_estimate_linear_src_.connect_to(&ax->encoder_.pos_estimate_);
@@ -353,18 +354,11 @@ bool Axis::start_closed_loop_control() {
         motor_.current_control_.Idq_setpoint_src_.connect_to(&motor_.Idq_setpoint_);
         motor_.current_control_.Vdq_setpoint_src_.connect_to(&motor_.Vdq_setpoint_);
 
-        bool is_acim = motor_.config_.motor_type == Motor::MOTOR_TYPE_ACIM;
-        // phase
         OutputPort<float>* phase_src = sensorless_mode ? &sensorless_estimator_.phase_ : &encoder_.phase_;
-        acim_estimator_.rotor_phase_src_.connect_to(phase_src);
-        OutputPort<float>* stator_phase_src = is_acim ? &acim_estimator_.stator_phase_ : phase_src;
-        motor_.current_control_.phase_src_.connect_to(stator_phase_src);
-        // phase vel
+        motor_.current_control_.phase_src_.connect_to(phase_src);
         OutputPort<float>* phase_vel_src = sensorless_mode ? &sensorless_estimator_.phase_vel_ : &encoder_.phase_vel_;
-        acim_estimator_.rotor_phase_vel_src_.connect_to(phase_vel_src);
-        OutputPort<float>* stator_phase_vel_src = is_acim ? &acim_estimator_.stator_phase_vel_ : phase_vel_src;
-        motor_.phase_vel_src_.connect_to(stator_phase_vel_src);
-        motor_.current_control_.phase_vel_src_.connect_to(stator_phase_vel_src);
+        motor_.phase_vel_src_.connect_to(phase_vel_src);
+        motor_.current_control_.phase_vel_src_.connect_to(phase_vel_src);
         
         if (sensorless_mode) {
             // Make the final velocity of the loĉk-in spin the setpoint of the
@@ -394,7 +388,7 @@ bool Axis::run_closed_loop_control_loop() {
     set_step_dir_active(config_.enable_step_dir);
 
     while ((requested_state_ == AXIS_STATE_UNDEFINED) && motor_.is_armed_) {
-        osDelay(1);
+        motorcontrol_platform::delay_ms(1);
     }
 
     set_step_dir_active(config_.enable_step_dir && config_.step_dir_always_on);
@@ -431,7 +425,7 @@ bool Axis::run_homing() {
 
     // Driving toward the endstop
     while ((requested_state_ == AXIS_STATE_UNDEFINED) && motor_.is_armed_ && !(done = min_endstop_.get_state())) {
-        osDelay(1);
+        motorcontrol_platform::delay_ms(1);
     }
 
     stop_closed_loop_control();
@@ -465,7 +459,7 @@ bool Axis::run_homing() {
     controller_.trajectory_done_ = false; 
     
     while ((requested_state_ == AXIS_STATE_UNDEFINED) && motor_.is_armed_ && !(done = controller_.trajectory_done_)) {
-        osDelay(1);
+        motorcontrol_platform::delay_ms(1);
     }
 
     stop_closed_loop_control();
@@ -477,8 +471,11 @@ bool Axis::run_homing() {
     // Set the current position to 0, the target to zero, and make sure we're path planning from 0 to 0
     encoder_.set_linear_count(0); 
     const auto load_encoder_axis = controller_.config_.load_encoder_axis;
-    if(load_encoder_axis != axis_num_ && load_encoder_axis < AXIS_COUNT) {
-        axes[load_encoder_axis].encoder_.set_linear_count(0);
+    if (load_encoder_axis != axis_num_ &&
+        motorcontrol_platform::axis_by_index(load_encoder_axis) != nullptr) {
+        if (Axis* load_axis = motorcontrol_platform::axis_by_index(load_encoder_axis)) {
+            load_axis->encoder_.set_linear_count(0);
+        }
     }
     controller_.input_pos_ = 0.0f;
     controller_.pos_setpoint_ = 0.0f;
@@ -486,7 +483,7 @@ bool Axis::run_homing() {
     controller_.input_pos_updated();
 
     // Force encoder estimate to update
-    osDelay(1);
+    motorcontrol_platform::delay_ms(1);
 
     homing_.is_homed = true;
 
@@ -494,12 +491,12 @@ bool Axis::run_homing() {
 }
 
 bool Axis::run_idle_loop() {
-    last_drv_fault_ = motor_.gate_driver_.get_error();
+    last_drv_fault_ = motorcontrol_platform::gate_driver_error();
     mechanical_brake_.engage();
     set_step_dir_active(config_.enable_step_dir && config_.step_dir_always_on);
     while (requested_state_ == AXIS_STATE_UNDEFINED) {
         motor_.setup();
-        osDelay(1);
+        motorcontrol_platform::delay_ms(1);
     }
     return check_for_errors();
 }
@@ -627,11 +624,10 @@ void Axis::run_state_machine_loop() {
             // 副作用：设置 motor_.is_calibrated_ = true
             // ───────────────────────────────────────────────────────────
             case AXIS_STATE_MOTOR_CALIBRATION: {
-                // 注：原版 ODrive 在此处检查 odrv.any_error() 并在有全局错误时
+                // 注：原版 ODrive 在此处检查全局错误并在有错误时
                 // 跳转 invalid_state_label。当前版本注释掉了这个检查，因为
                 // 它会阻止用户在存在无关错误时重新校准（属于旧版错误架构的遗留问题，
                 // 参见 https://github.com/madcowswe/ODrive/issues/526）。
-                //if (odrv.any_error())
                 //    goto invalid_state_label;
                 status = motor_.run_calibration();
             } break;
@@ -732,7 +728,7 @@ void Axis::run_state_machine_loop() {
             //   3. 调试诊断 —— 直接观测电流响应
             // ───────────────────────────────────────────────────────────
             case AXIS_STATE_LOCKIN_SPIN: {
-#if ODRIVE_G4_ALLOW_LOCKIN_WITHOUT_ENCODER
+#if ODRIVE_CONTROL_ALLOW_LOCKIN_WITHOUT_ENCODER
                 if (!motor_.is_calibrated_)
                     goto invalid_state_label;
 #else

@@ -1,6 +1,6 @@
 # Hardware Inventory
 
-本文档记录当前 ODrive STM32G4 移植路径实际使用到的硬件外设。来源主要是 `Core/Src/*.c` 的 CubeMX 初始化文件、`Odriver/Port/board.cpp` 和 `Odriver/Port/board.h`。
+本文档记录当前 ODrive STM32G4 移植路径实际使用到的硬件外设。来源主要是 `Core/Src/*.c` 的 CubeMX 初始化文件、`Odriver/Port/Board/board.cpp` 和 `Odriver/Port/Board/board.h`。
 
 ## 时钟
 
@@ -25,7 +25,7 @@ ODrive board 层常量:
 
 ## TIM1: 三相 PWM 与 ADC injected 触发
 
-文件: `Core/Src/tim.c`, `Odriver/Port/board.cpp`, `Odriver/MotorControl/low_level.cpp`
+文件: `Core/Src/tim.c`, `Odriver/Port/Board/board.cpp`, `Odriver/Port/Board/motor_control_peripherals_stm32g4.cpp`
 
 TIM1 配置:
 
@@ -59,7 +59,7 @@ PWM 引脚:
 
 ## TIM8_UP: 软件触发控制环 IRQ
 
-文件: `Odriver/Port/board.cpp`
+文件: `Odriver/Port/Board/board.cpp`
 
 当前没有把 TIM8 作为真实硬件时基使用，而是定义:
 
@@ -80,7 +80,7 @@ NVIC->STIR = static_cast<uint32_t>(ControlLoop_IRQn) & 0x1FFUL;
 
 ## ADC1/ADC2: 三相电流和慢速采样
 
-文件: `Core/Src/adc.c`, `Odriver/Port/board.cpp`, `Odriver/MotorControl/low_level.cpp`
+文件: `Core/Src/adc.c`, `Odriver/Port/Board/board.cpp`, `Odriver/Port/Board/motor_control_peripherals_stm32g4.cpp`
 
 ADC 基本配置:
 
@@ -149,7 +149,7 @@ VBUS_S_DIVIDER_RATIO = 25.390625f;
 
 ## COMP1 + DAC3: 硬件过流/故障保护
 
-文件: `Core/Src/comp.c`, `Core/Src/dac.c`, `Core/Src/tim.c`, `Odriver/Port/board.cpp`
+文件: `Core/Src/comp.c`, `Core/Src/dac.c`, `Core/Src/tim.c`, `Odriver/Port/Board/board.cpp`
 
 COMP1:
 
@@ -183,7 +183,7 @@ DAC1_CH1 在 PA4，外部输出 buffer enable。当前 `board_init()` 会 start 
 
 ## TIM4: Hall/编码器输入
 
-文件: `Core/Src/tim.c`, `Odriver/Port/board.cpp`
+文件: `Core/Src/tim.c`, `Odriver/Port/Board/board.cpp`
 
 TIM4 配置:
 
@@ -214,7 +214,7 @@ Encoder encoders[0] = { &htim4, ..., PB6, PB7, PB8, &spi3_arbiter };
 
 ## SPI3: 绝对编码器预留/仲裁器
 
-文件: `Core/Src/spi.c`, `Odriver/Port/board.cpp`
+文件: `Core/Src/spi.c`, `Odriver/Port/Board/board.cpp`
 
 SPI3 配置:
 
@@ -293,7 +293,7 @@ CubeMX 初始化中包含 CORDIC、FMAC、CRC、DMA。当前 ODrive 主控制路
 
 ## Flash NVM
 
-文件: `Odriver/Port/nvm_g4_flash.c`, `STM32G431XX_FLASH.ld`
+文件: `Odriver/Port/Storage/nvm_g4_flash.c`, `STM32G431XX_FLASH.ld`
 
 当前使用内部 Flash 最后 16KB:
 
@@ -312,7 +312,7 @@ CubeMX 初始化中包含 CORDIC、FMAC、CRC、DMA。当前 ODrive 主控制路
 
 ## LED 和按钮
 
-文件: `Core/Src/gpio.c`, `Odriver/Port/board.cpp`
+文件: `Core/Src/gpio.c`, `Odriver/Port/Board/board.cpp`
 
 - LED1/LED2: GPIOC output。
 - Button1/Button2/Button3: GPIOC EXTI rising。

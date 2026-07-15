@@ -1,65 +1,7 @@
 
-#include "odrive_main.h"
-#include <Drivers/STM32/stm32_system.h>
+#include "encoder.hpp"
+#include "axis.hpp"
 #include <bitset>
-#include <spi.h>
-
-static void kth7824_select_cb(void* user_data, bool selected) {
-    (void)user_data;
-    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_9, selected ? GPIO_PIN_RESET : GPIO_PIN_SET);
-}
-
-static void kth7824_delay_us_cb(void* user_data, uint32_t delay_us) {
-    (void)user_data;
-
-    if ((delay_us == 0U) || (SystemCoreClock == 0U)) {
-        return;
-    }
-
-    uint32_t start_cycle = DWT->CYCCNT;
-    uint32_t delay_cycles = (SystemCoreClock / 1000000U) * delay_us;
-    if (delay_cycles == 0U) {
-        delay_cycles = 1U;
-    }
-
-    while ((uint32_t)(DWT->CYCCNT - start_cycle) < delay_cycles) {
-        __NOP();
-    }
-}
-
-static void kth7824_delay_ms_cb(void* user_data, uint32_t delay_ms) {
-    (void)user_data;
-    HAL_Delay(delay_ms);
-}
-
-static bool kth7824_transfer16_cb(void* user_data, uint16_t tx_word, uint16_t* rx_word) {
-    (void)user_data;
-
-    uint8_t tx_data[2] = {
-        static_cast<uint8_t>(tx_word >> 8),
-        static_cast<uint8_t>(tx_word & 0xffU),
-    };
-    uint8_t rx_data[2] = {};
-
-    if (HAL_SPI_TransmitReceive(&hspi3, tx_data, rx_data, sizeof(tx_data), 1U) != HAL_OK) {
-        return false;
-    }
-
-    if (rx_word) {
-        *rx_word = static_cast<uint16_t>((static_cast<uint16_t>(rx_data[0]) << 8) | rx_data[1]);
-    }
-
-    return true;
-}
-
-Encoder::Encoder(TIM_HandleTypeDef* timer, Stm32Gpio index_gpio,
-                 Stm32Gpio hallA_gpio, Stm32Gpio hallB_gpio, Stm32Gpio hallC_gpio,
-                 Stm32SpiArbiter* spi_arbiter) :
-        timer_(timer), index_gpio_(index_gpio),
-        hallA_gpio_(hallA_gpio), hallB_gpio_(hallB_gpio), hallC_gpio_(hallC_gpio),
-        spi_arbiter_(spi_arbiter)
-{
-}
 
 static void enc_index_cb_wrapper(void* ctx) {
     reinterpret_cast<Encoder*>(ctx)->enc_index_cb();
@@ -75,50 +17,27 @@ bool Encoder::apply_config(ODriveIntf::MotorIntf::MotorType motor_type) {
             is_ready_ = true;
         if (config_.mode == Encoder::MODE_SINCOS)
             is_ready_ = true;
-        if (motor_type == Motor::MOTOR_TYPE_ACIM)
-            is_ready_ = true;
     }
 
     return true;
 }
 
 void Encoder::setup() {
-    HAL_TIM_Encoder_Start(timer_, TIM_CHANNEL_ALL);
+    motorcontrol_platform::encoder_incremental_start();
     set_idx_subscribe();
 
     mode_ = config_.mode;
 
-    spi_task_.config = {
-        .Mode = SPI_MODE_MASTER,
-        .Direction = SPI_DIRECTION_2LINES,
-        .DataSize = SPI_DATASIZE_16BIT,
-        .CLKPolarity = (mode_ == MODE_SPI_ABS_AEAT || mode_ == MODE_SPI_ABS_MA732 || mode_ == MODE_SPI_ABS_KTH7824) ? SPI_POLARITY_HIGH : SPI_POLARITY_LOW,
-        .CLKPhase = SPI_PHASE_2EDGE,
-        .NSS = SPI_NSS_SOFT,
-        .BaudRatePrescaler = SPI_BAUDRATEPRESCALER_16,
-        .FirstBit = SPI_FIRSTBIT_MSB,
-        .TIMode = SPI_TIMODE_DISABLE,
-        .CRCCalculation = SPI_CRCCALCULATION_DISABLE,
-        .CRCPolynomial = 10,
-    };
+    motorcontrol_platform::encoder_spi_configure(
+        static_cast<int>(mode_), config_.abs_spi_cs_gpio_pin);
 
     if (mode_ == MODE_SPI_ABS_MA732) {
         abs_spi_dma_tx_[0] = 0x0000;
     }
 
     if (mode_ == MODE_SPI_ABS_KTH7824) {
-        kth7824_config_t kth_config = {};
-        kth_config.user_data = this;
-        kth_config.transfer16 = kth7824_transfer16_cb;
-        kth_config.select = kth7824_select_cb;
-        kth_config.delay_us = kth7824_delay_us_cb;
-        kth_config.delay_ms = kth7824_delay_ms_cb;
-        kth_config.pole_pairs = axis_->motor_.config_.pole_pairs;
-        kth_config.electrical_offset_rad = 0.0f;
-        kth_config.invert_direction = false;
-        kth7824_init(&kth7824_, &kth_config);
-        kth7824_select_cb(this, false);
-        kth7824_initialized_ = true;
+        kth7824_initialized_ = motorcontrol_platform::encoder_kth7824_init(
+            axis_->motor_.config_.pole_pairs);
     } else {
         kth7824_initialized_ = false;
     }
@@ -170,16 +89,16 @@ void Encoder::enc_index_cb() {
     }
 
     // Disable interrupt
-    index_gpio_.unsubscribe();
+    motorcontrol_platform::encoder_index_unsubscribe();
 }
 
 void Encoder::set_idx_subscribe(bool override_enable) {
     if (config_.use_index && (override_enable || !config_.find_idx_on_lockin_only)) {
-        if (!index_gpio_.subscribe(true, false, enc_index_cb_wrapper, this)) {
-            odrv.misconfigured_ = true;
+        if (!motorcontrol_platform::encoder_index_subscribe(enc_index_cb_wrapper, this)) {
+            set_error(ERROR_INDEX_NOT_FOUND_YET);
         }
     } else if (!config_.use_index || config_.find_idx_on_lockin_only) {
-        index_gpio_.unsubscribe();
+        motorcontrol_platform::encoder_index_unsubscribe();
     }
 }
 
@@ -194,19 +113,16 @@ void Encoder::update_pll_gains() {
 }
 
 void Encoder::check_pre_calibrated() {
-    // TODO: restoring config from python backup is fragile here (ACIM motor type must be set first)
-    if (axis_->motor_.config_.motor_type != Motor::MOTOR_TYPE_ACIM) {
-        if (!is_ready_)
-            config_.pre_calibrated = false;
-        if (mode_ == MODE_INCREMENTAL && !index_found_)
-            config_.pre_calibrated = false;
-    }
+    if (!is_ready_)
+        config_.pre_calibrated = false;
+    if (mode_ == MODE_INCREMENTAL && !index_found_)
+        config_.pre_calibrated = false;
 }
 
 // Function that sets the current encoder count to a desired 32-bit value.
 void Encoder::set_linear_count(int32_t count) {
     // Disable interrupts to make a critical section to avoid race condition
-    uint32_t prim = cpu_enter_critical();
+    uint32_t prim = motorcontrol_platform::enter_critical();
 
     // Update states
     shadow_count_ = count;
@@ -214,16 +130,16 @@ void Encoder::set_linear_count(int32_t count) {
     tim_cnt_sample_ = count;
 
     //Write hardware last
-    timer_->Instance->CNT = count;
+    motorcontrol_platform::encoder_incremental_write(count);
 
-    cpu_exit_critical(prim);
+    motorcontrol_platform::exit_critical(prim);
 }
 
 // Function that sets the CPR circular tracking encoder count to a desired 32-bit value.
 // Note that this will get mod'ed down to [0, cpr)
 void Encoder::set_circular_count(int32_t count, bool update_offset) {
     // Disable interrupts to make a critical section to avoid race condition
-    uint32_t prim = cpu_enter_critical();
+    uint32_t prim = motorcontrol_platform::enter_critical();
 
     if (update_offset) {
         config_.phase_offset += count - count_in_cpr_;
@@ -234,7 +150,7 @@ void Encoder::set_circular_count(int32_t count, bool update_offset) {
     count_in_cpr_ = mod(count, config_.cpr);
     pos_cpr_counts_ = (float)count_in_cpr_;
 
-    cpu_exit_critical(prim);
+    motorcontrol_platform::exit_critical(prim);
 }
 
 bool Encoder::run_index_search() {
@@ -431,11 +347,8 @@ bool Encoder::run_offset_calibration() {
         axis_->motor_.current_control_.Vdq_setpoint_src_.connect_to(&axis_->open_loop_controller_.Vdq_setpoint_);
         
         axis_->motor_.current_control_.phase_src_.connect_to(&axis_->open_loop_controller_.phase_);
-        axis_->acim_estimator_.rotor_phase_src_.connect_to(&axis_->open_loop_controller_.phase_);
-
         axis_->motor_.phase_vel_src_.connect_to(&axis_->open_loop_controller_.phase_vel_);
         axis_->motor_.current_control_.phase_vel_src_.connect_to(&axis_->open_loop_controller_.phase_vel_);
-        axis_->acim_estimator_.rotor_phase_vel_src_.connect_to(&axis_->open_loop_controller_.phase_vel_);
     }
     axis_->wait_for_control_iteration();
 
@@ -450,7 +363,7 @@ bool Encoder::run_offset_calibration() {
             axis_->motor_.disarm();
             return false; // TODO: return "aborted" error code
         }
-        osDelay(1);
+        motorcontrol_platform::delay_ms(1);
     }
 
 
@@ -471,7 +384,7 @@ bool Encoder::run_offset_calibration() {
         }
         encvaluesum += shadow_count_;
         num_steps++;
-        osDelay(1);
+        motorcontrol_platform::delay_ms(1);
     }
 
     // Check response and direction
@@ -510,7 +423,7 @@ bool Encoder::run_offset_calibration() {
         }
         encvaluesum += shadow_count_;
         num_steps++;
-        osDelay(1);
+        motorcontrol_platform::delay_ms(1);
     }
 
     // Motor disarmed because of an error
@@ -543,7 +456,7 @@ static bool decode_hall(uint8_t hall_state, int32_t* hall_cnt) {
 void Encoder::sample_now() {
     switch (mode_) {
         case MODE_INCREMENTAL: {
-            tim_cnt_sample_ = (int16_t)timer_->Instance->CNT;
+            tim_cnt_sample_ = motorcontrol_platform::encoder_incremental_read();
         } break;
 
         case MODE_HALL: {
@@ -551,8 +464,8 @@ void Encoder::sample_now() {
         } break;
 
         case MODE_SINCOS: {
-            sincos_sample_s_ = get_adc_relative_voltage(get_gpio(config_.sincos_gpio_pin_sin)) - 0.5f;
-            sincos_sample_c_ = get_adc_relative_voltage(get_gpio(config_.sincos_gpio_pin_cos)) - 0.5f;
+            sincos_sample_s_ = motorcontrol_platform::encoder_analog_read(config_.sincos_gpio_pin_sin) - 0.5f;
+            sincos_sample_c_ = motorcontrol_platform::encoder_analog_read(config_.sincos_gpio_pin_cos) - 0.5f;
         } break;
 
         case MODE_SPI_ABS_AMS:
@@ -567,7 +480,8 @@ void Encoder::sample_now() {
 
         case MODE_SPI_ABS_KTH7824: {
             uint16_t raw_angle = 0U;
-            if (kth7824_initialized_ && kth7824_read_raw_angle(&kth7824_, &raw_angle)) {
+            if (kth7824_initialized_ &&
+                motorcontrol_platform::encoder_kth7824_read(&raw_angle)) {
                 pos_abs_ = raw_angle;
                 abs_spi_pos_updated_ = true;
                 if (config_.pre_calibrated) {
@@ -583,40 +497,19 @@ void Encoder::sample_now() {
         } break;
     }
 
-    // Sample all GPIO digital input data registers, used for HALL sensors for example.
-    for (size_t i = 0; i < sizeof(ports_to_sample) / sizeof(ports_to_sample[0]); ++i) {
-        port_samples_[i] = ports_to_sample[i]->IDR;
-    }
-}
-
-bool Encoder::read_sampled_gpio(Stm32Gpio gpio) {
-    for (size_t i = 0; i < sizeof(ports_to_sample) / sizeof(ports_to_sample[0]); ++i) {
-        if (ports_to_sample[i] == gpio.port_) {
-            return port_samples_[i] & gpio.pin_mask_;
-        }
-    }
-    return false;
 }
 
 void Encoder::decode_hall_samples() {
-    hall_state_ = (read_sampled_gpio(hallA_gpio_) ? 1 : 0)
-                | (read_sampled_gpio(hallB_gpio_) ? 2 : 0)
-                | (read_sampled_gpio(hallC_gpio_) ? 4 : 0);
+    hall_state_ = motorcontrol_platform::encoder_hall_read();
 }
 
 bool Encoder::abs_spi_start_transaction() {
     if (mode_ & MODE_FLAG_ABS){
-        if (Stm32SpiArbiter::acquire_task(&spi_task_)) {
-            spi_task_.ncs_gpio = abs_spi_cs_gpio_;
-            spi_task_.tx_buf = (uint8_t*)abs_spi_dma_tx_;
-            spi_task_.rx_buf = (uint8_t*)abs_spi_dma_rx_;
-            spi_task_.length = 1;
-            spi_task_.on_complete = [](void* ctx, bool success) { ((Encoder*)ctx)->abs_spi_cb(success); };
-            spi_task_.on_complete_ctx = this;
-            spi_task_.next = nullptr;
-            
-            spi_arbiter_->transfer_async(&spi_task_);
-        } else {
+        if (!motorcontrol_platform::encoder_spi_start(
+                abs_spi_dma_tx_, abs_spi_dma_rx_,
+                [](void* ctx, bool success) {
+                    static_cast<Encoder*>(ctx)->abs_spi_cb(success);
+                }, this)) {
             return false;
         }
     }
@@ -687,22 +580,12 @@ void Encoder::abs_spi_cb(bool success) {
     }
 
 done:
-    Stm32SpiArbiter::release_task(&spi_task_);
+    return;
 }
 
 void Encoder::abs_spi_cs_pin_init(){
-    // Decode and init cs pin
-#if HW_VERSION_MAJOR == 4
-    if (mode_ == MODE_SPI_ABS_MA732)
-        abs_spi_cs_gpio_ = {GPIOA, GPIO_PIN_15};
-    else
-#else
-    abs_spi_cs_gpio_ = get_gpio(config_.abs_spi_cs_gpio_pin);
-#endif
-    abs_spi_cs_gpio_.config(GPIO_MODE_OUTPUT_PP, GPIO_PULLUP);
-
-    // Write pin high
-    abs_spi_cs_gpio_.write(true);
+    motorcontrol_platform::encoder_spi_configure(
+        static_cast<int>(mode_), config_.abs_spi_cs_gpio_pin);
 }
 
 // Note that this may return counts +1 or -1 without any wrapping

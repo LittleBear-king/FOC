@@ -282,12 +282,11 @@ VESC/BLDC:
 - `../bldc-master/bldc-master/conf_general.c`
   - automatic resistance/inductance detection flow
 
-当前工程:
+当前工程实现：
 
-- `App/FOC/Calibration/Src/foc_identification.c`
-  - `foc_phase_resistance_measurement_step()`
-  - `foc_phase_resistance_finish_fit()`
-- `App/FOC/Runtime/Src/foc_motor.c`
-  - `PhaseResistanceActive` 测量模式接入快环
-- `App/FOC/Calibration/Inc/foc_identification.h`
-  - `foc_phase_resistance_measurement_t`
+- `Odriver/MotorControl/motor.cpp`
+  - 相电阻测量控制律
+  - `Motor::run_resistance_calibration()`
+  - 测量控制律通过 `Motor::arm()` 接入现有快速控制环
+- `Odriver/MotorControl/motor.hpp`
+  - 电机校准配置、状态和错误码

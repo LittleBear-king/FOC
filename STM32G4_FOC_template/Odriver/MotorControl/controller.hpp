@@ -1,8 +1,45 @@
 #ifndef __CONTROLLER_HPP
 #define __CONTROLLER_HPP
 
-class Controller : public ODriveIntf::ControllerIntf {
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include "odrive_types.hpp"
+#include "component.hpp"
+
+class Axis;
+
+class Controller {
 public:
+    using Error = ODriveIntf::ControllerIntf::Error;
+    static constexpr Error ERROR_NONE = ODriveIntf::ControllerIntf::ERROR_NONE;
+    static constexpr Error ERROR_OVERSPEED = ODriveIntf::ControllerIntf::ERROR_OVERSPEED;
+    static constexpr Error ERROR_INVALID_INPUT_MODE = ODriveIntf::ControllerIntf::ERROR_INVALID_INPUT_MODE;
+    static constexpr Error ERROR_UNSTABLE_GAIN = ODriveIntf::ControllerIntf::ERROR_UNSTABLE_GAIN;
+    static constexpr Error ERROR_INVALID_MIRROR_AXIS = ODriveIntf::ControllerIntf::ERROR_INVALID_MIRROR_AXIS;
+    static constexpr Error ERROR_INVALID_LOAD_ENCODER = ODriveIntf::ControllerIntf::ERROR_INVALID_LOAD_ENCODER;
+    static constexpr Error ERROR_INVALID_ESTIMATE = ODriveIntf::ControllerIntf::ERROR_INVALID_ESTIMATE;
+    static constexpr Error ERROR_INVALID_CIRCULAR_RANGE = ODriveIntf::ControllerIntf::ERROR_INVALID_CIRCULAR_RANGE;
+    static constexpr Error ERROR_SPINOUT_DETECTED = ODriveIntf::ControllerIntf::ERROR_SPINOUT_DETECTED;
+
+    using ControlMode = ODriveIntf::ControllerIntf::ControlMode;
+    static constexpr ControlMode CONTROL_MODE_VOLTAGE_CONTROL = ODriveIntf::ControllerIntf::CONTROL_MODE_VOLTAGE_CONTROL;
+    static constexpr ControlMode CONTROL_MODE_TORQUE_CONTROL = ODriveIntf::ControllerIntf::CONTROL_MODE_TORQUE_CONTROL;
+    static constexpr ControlMode CONTROL_MODE_VELOCITY_CONTROL = ODriveIntf::ControllerIntf::CONTROL_MODE_VELOCITY_CONTROL;
+    static constexpr ControlMode CONTROL_MODE_POSITION_CONTROL = ODriveIntf::ControllerIntf::CONTROL_MODE_POSITION_CONTROL;
+
+    using InputMode = ODriveIntf::ControllerIntf::InputMode;
+    static constexpr InputMode INPUT_MODE_INACTIVE = ODriveIntf::ControllerIntf::INPUT_MODE_INACTIVE;
+    static constexpr InputMode INPUT_MODE_PASSTHROUGH = ODriveIntf::ControllerIntf::INPUT_MODE_PASSTHROUGH;
+    static constexpr InputMode INPUT_MODE_VEL_RAMP = ODriveIntf::ControllerIntf::INPUT_MODE_VEL_RAMP;
+    static constexpr InputMode INPUT_MODE_POS_FILTER = ODriveIntf::ControllerIntf::INPUT_MODE_POS_FILTER;
+    static constexpr InputMode INPUT_MODE_MIX_CHANNELS = ODriveIntf::ControllerIntf::INPUT_MODE_MIX_CHANNELS;
+    static constexpr InputMode INPUT_MODE_TRAP_TRAJ = ODriveIntf::ControllerIntf::INPUT_MODE_TRAP_TRAJ;
+    static constexpr InputMode INPUT_MODE_TORQUE_RAMP = ODriveIntf::ControllerIntf::INPUT_MODE_TORQUE_RAMP;
+    static constexpr InputMode INPUT_MODE_MIRROR = ODriveIntf::ControllerIntf::INPUT_MODE_MIRROR;
+    static constexpr InputMode INPUT_MODE_TUNING = ODriveIntf::ControllerIntf::INPUT_MODE_TUNING;
+    static constexpr InputMode INPUT_MODE_MIT = ODriveIntf::ControllerIntf::INPUT_MODE_MIT;
+
     static constexpr uint32_t anticogging_map_size = 1;
 
     struct Anticogging_t {

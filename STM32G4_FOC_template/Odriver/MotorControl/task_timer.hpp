@@ -2,7 +2,7 @@
 #define __TASK_TIMER_HPP
 
 #include <stdint.h>
-#include <board.h>
+#include <Platform/platform.hpp>
 
 #define MEASURE_START_TIME
 #define MEASURE_END_TIME
@@ -10,8 +10,7 @@
 #define MEASURE_MAX_LENGTH
 
 inline uint16_t sample_task_timer() {
-    constexpr uint16_t clocks_per_cnt = (uint16_t)((float)TIM_1_8_CLOCK_HZ / (float)TIM_APB1_CLOCK_HZ);
-    return clocks_per_cnt * TIM_TIME_BASE->CNT;
+    return static_cast<uint16_t>(motorcontrol_platform::task_timer_sample());
 }
 
 struct TaskTimer {

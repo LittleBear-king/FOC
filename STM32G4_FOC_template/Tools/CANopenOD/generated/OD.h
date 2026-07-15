@@ -16,7 +16,7 @@
 
         Created:      2020/11/23 19:00:00
         Created By:   
-        Modified:     2026/7/13 15:58:40
+        Modified:     2026/7/15 14:30:20
         Modified By:  
 
     Device Info:
@@ -134,15 +134,107 @@ typedef struct {
         uint32_t COB_IDClientToServerRx;
         uint32_t COB_IDServerToClientTx;
     } x1200_SDOServerParameter;
-    uint16_t x6040_controlWord;
-    uint16_t x6041_statusWord;
-    int8_t x6060_operationMode;
-    int8_t x6061_operationModeDisplay;
-    int32_t x6064_positionActual;
-    int32_t x606C_velocityActual;
-    int16_t x6071_targetTorque;
-    int32_t x607A_targetPosition;
-    int32_t x60FF_targetVelocity;
+    struct {
+        uint8_t highestSub_indexSupported;
+        uint16_t deviceCommand;
+        uint16_t commandSequence;
+        uint16_t lastAcceptedSequence;
+        uint16_t commandResult;
+        uint8_t requestedAxisState;
+        uint8_t controlProfile;
+        bool_t enableRequest;
+        bool_t faultReset;
+    } x2000_deviceCommand;
+    uint64_t x2100_mitCommand;
+    uint64_t x2101_jointFeedback;
+    struct {
+        uint8_t highestSub_indexSupported;
+        float32_t targetPosition;
+        float32_t targetVelocity;
+        float32_t targetTorque;
+        float32_t kp;
+        float32_t kd;
+        uint32_t commandTimestamp;
+        uint16_t commandSequence;
+    } x2110_controlCommand;
+    struct {
+        uint8_t highestSub_indexSupported;
+        float32_t positionMin;
+        float32_t positionMax;
+        float32_t velocityMin;
+        float32_t velocityMax;
+        float32_t kpMin;
+        float32_t kpMin;
+        float32_t kpMax;
+        float32_t kdMin;
+        float32_t torqueMin;
+        float32_t torqueMax;
+    } x2120_MIT_RangeConfiguration;
+    struct {
+        uint8_t highestSub_indexSupported;
+        float32_t positionFeedbackRange;
+        float32_t velocityFeedbackRange;
+        float32_t torqueFeedbackRange;
+    } x2121_feedbackRangeConfiguration;
+    struct {
+        uint8_t highestSub_indexSupported;
+        bool_t commandWatchdogEnable;
+        uint16_t commandWatchdogTimeout;
+        uint8_t timeoutAction;
+        float32_t positionLimitMin;
+        float32_t positionLimitMax;
+        float32_t velocityLimit;
+        float32_t torqueLimit;
+        float32_t currentLimit;
+        float32_t DC_UnderVoltage;
+        float32_t DC_OverVoltage;
+    } x2130_safetyAndWatchdog;
+    struct {
+        uint8_t highestSub_indexSupported;
+        float32_t positionEstimate;
+        float32_t velocityEstimate;
+        float32_t torqueEstimate;
+        float32_t torqueCommand;
+        float32_t iqMeasured;
+        float32_t idMeasured;
+        float32_t busVoltage;
+        float32_t busCurrent;
+        uint8_t axisState;
+        uint16_t statusWord;
+        uint8_t controlProfileActive;
+        uint16_t lastCommandAge;
+    } x2140_realTimeStatus;
+    struct {
+        uint8_t highestSub_indexSupported;
+        uint32_t systemError;
+        uint32_t axisError;
+        uint32_t motorErrorLow;
+        uint32_t motorErrorHigh;
+        uint32_t encoderError;
+        uint32_t controllerError;
+        uint32_t CANopenError;
+        uint16_t lastEMCY_Code;
+        uint32_t faultResetCounter;
+    } x2141_error;
+    struct {
+        uint8_t highestSub_indexSupported;
+        uint16_t polePairs;
+        float32_t torqueConstant;
+        float32_t phaseResistance;
+        float32_t phaseInductance;
+        float32_t calibrationCurrent;
+        float32_t currentLimit;
+        float32_t currentLimitMargin;
+        float32_t requestedCurrentRange;
+        float32_t currentControlBandwidth;
+        bool_t motorPre_calibrated;
+    } x2200_motorParameters;
+    struct {
+        uint8_t highestSub_indexSupported;
+        uint16_t encoderMode;
+        uint32_t CPR;
+        int8_t direction;
+    } x2210_encoderParameters;
 } OD_RAM_t;
 
 #ifndef OD_ATTR_PERSIST_COMM
@@ -185,15 +277,17 @@ extern OD_ATTR_OD OD_t *OD;
 #define OD_ENTRY_H1600 &OD->list[18]
 #define OD_ENTRY_H1800 &OD->list[19]
 #define OD_ENTRY_H1A00 &OD->list[20]
-#define OD_ENTRY_H6040 &OD->list[21]
-#define OD_ENTRY_H6041 &OD->list[22]
-#define OD_ENTRY_H6060 &OD->list[23]
-#define OD_ENTRY_H6061 &OD->list[24]
-#define OD_ENTRY_H6064 &OD->list[25]
-#define OD_ENTRY_H606C &OD->list[26]
-#define OD_ENTRY_H6071 &OD->list[27]
-#define OD_ENTRY_H607A &OD->list[28]
-#define OD_ENTRY_H60FF &OD->list[29]
+#define OD_ENTRY_H2000 &OD->list[21]
+#define OD_ENTRY_H2100 &OD->list[22]
+#define OD_ENTRY_H2101 &OD->list[23]
+#define OD_ENTRY_H2110 &OD->list[24]
+#define OD_ENTRY_H2120 &OD->list[25]
+#define OD_ENTRY_H2121 &OD->list[26]
+#define OD_ENTRY_H2130 &OD->list[27]
+#define OD_ENTRY_H2140 &OD->list[28]
+#define OD_ENTRY_H2141 &OD->list[29]
+#define OD_ENTRY_H2200 &OD->list[30]
+#define OD_ENTRY_H2210 &OD->list[31]
 
 
 /*******************************************************************************
@@ -220,15 +314,17 @@ extern OD_ATTR_OD OD_t *OD;
 #define OD_ENTRY_H1600_RPDOMappingParameter &OD->list[18]
 #define OD_ENTRY_H1800_TPDOCommunicationParameter &OD->list[19]
 #define OD_ENTRY_H1A00_TPDOMappingParameter &OD->list[20]
-#define OD_ENTRY_H6040_controlWord &OD->list[21]
-#define OD_ENTRY_H6041_statusWord &OD->list[22]
-#define OD_ENTRY_H6060_operationMode &OD->list[23]
-#define OD_ENTRY_H6061_operationModeDisplay &OD->list[24]
-#define OD_ENTRY_H6064_positionActual &OD->list[25]
-#define OD_ENTRY_H606C_velocityActual &OD->list[26]
-#define OD_ENTRY_H6071_targetTorque &OD->list[27]
-#define OD_ENTRY_H607A_targetPosition &OD->list[28]
-#define OD_ENTRY_H60FF_targetVelocity &OD->list[29]
+#define OD_ENTRY_H2000_deviceCommand &OD->list[21]
+#define OD_ENTRY_H2100_mitCommand &OD->list[22]
+#define OD_ENTRY_H2101_jointFeedback &OD->list[23]
+#define OD_ENTRY_H2110_controlCommand &OD->list[24]
+#define OD_ENTRY_H2120_MIT_RangeConfiguration &OD->list[25]
+#define OD_ENTRY_H2121_feedbackRangeConfiguration &OD->list[26]
+#define OD_ENTRY_H2130_safetyAndWatchdog &OD->list[27]
+#define OD_ENTRY_H2140_realTimeStatus &OD->list[28]
+#define OD_ENTRY_H2141_error &OD->list[29]
+#define OD_ENTRY_H2200_motorParameters &OD->list[30]
+#define OD_ENTRY_H2210_encoderParameters &OD->list[31]
 
 
 /*******************************************************************************

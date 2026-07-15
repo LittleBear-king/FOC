@@ -55,7 +55,6 @@ void UsageFault_Handler(void);
 void DebugMon_Handler(void);
 void DMA1_Channel1_IRQHandler(void);
 void ADC1_2_IRQHandler(void);
-void USB_LP_IRQHandler(void);
 #ifdef HAL_FDCAN_MODULE_ENABLED
 void FDCAN1_IT0_IRQHandler(void);
 void FDCAN1_IT1_IRQHandler(void);

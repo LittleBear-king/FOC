@@ -882,9 +882,9 @@ Trailer = PROTOCOL_VERSION
 
 | 文件 | 说明 |
 |------|------|
-| [`Odriver/Port/board.cpp`](../Odriver/Port/board.cpp) | 硬件初始化（UART、GPIO） |
-| [`Odriver/MotorControl/main.cpp`](../Odriver/MotorControl/main.cpp) | `rtos_main()` 入口，ODrive 对象初始化 |
-| [`Odriver/MotorControl/odrive_main.h`](../Odriver/MotorControl/odrive_main.h) | ODrive 全局对象声明、BoardConfig_t |
+| [`Odriver/Port/Board/board.cpp`](../Odriver/Port/Board/board.cpp) | 硬件初始化（UART、GPIO） |
+| [`Odriver/Port/Application/product_main.cpp`](../Odriver/Port/Application/product_main.cpp) | `rtos_main()` 入口，ODrive 对象初始化 |
+| [`Odriver/Port/Application/odrive_application.hpp`](../Odriver/Port/Application/odrive_application.hpp) | ODrive 全局对象声明、BoardConfig_t |
 
 ---
 
