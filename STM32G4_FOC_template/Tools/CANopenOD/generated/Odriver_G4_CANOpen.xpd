@@ -330,13 +330,13 @@
             <q1:varDeclaration name="Kp Min" uniqueID="UID_RECSUB_212005">
               <REAL />
             </q1:varDeclaration>
-            <q1:varDeclaration name="Kp Min" uniqueID="UID_RECSUB_212006">
+            <q1:varDeclaration name="Kp Max" uniqueID="UID_RECSUB_212006">
               <REAL />
             </q1:varDeclaration>
-            <q1:varDeclaration name="Kp Max" uniqueID="UID_RECSUB_212007">
+            <q1:varDeclaration name="Kd Min" uniqueID="UID_RECSUB_212007">
               <REAL />
             </q1:varDeclaration>
-            <q1:varDeclaration name="Kd Min" uniqueID="UID_RECSUB_212008">
+            <q1:varDeclaration name="Kd Max" uniqueID="UID_RECSUB_212008">
               <REAL />
             </q1:varDeclaration>
             <q1:varDeclaration name="Torque Min" uniqueID="UID_RECSUB_212009">
@@ -516,6 +516,79 @@
             <q1:varDeclaration name="Direction" uniqueID="UID_RECSUB_221003">
               <SINT />
             </q1:varDeclaration>
+            <q1:varDeclaration name="Phase Offset" uniqueID="UID_RECSUB_221004">
+              <DINT />
+            </q1:varDeclaration>
+            <q1:varDeclaration name="Phase Offset Float" uniqueID="UID_RECSUB_221005">
+              <REAL />
+            </q1:varDeclaration>
+            <q1:varDeclaration name="Bandwidth" uniqueID="UID_RECSUB_221006">
+              <REAL />
+            </q1:varDeclaration>
+            <q1:varDeclaration name="Calibration Range" uniqueID="UID_RECSUB_221007">
+              <REAL />
+            </q1:varDeclaration>
+            <q1:varDeclaration name="Pre-calibrated" uniqueID="UID_RECSUB_221008">
+              <BOOL />
+            </q1:varDeclaration>
+            <q1:varDeclaration name="SPI Error Rate" uniqueID="UID_RECSUB_221009">
+              <REAL />
+            </q1:varDeclaration>
+            <q1:varDeclaration name="Raw Angle" uniqueID="UID_RECSUB_22100A">
+              <UINT />
+            </q1:varDeclaration>
+          </q1:struct>
+          <q1:struct name="Controller Parameters" uniqueID="UID_REC_2220">
+            <q1:varDeclaration name="Highest sub-index supported" uniqueID="UID_RECSUB_222000"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Control Mode" uniqueID="UID_RECSUB_222001"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Input Mode" uniqueID="UID_RECSUB_222002"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Position Gain" uniqueID="UID_RECSUB_222003"><REAL /></q1:varDeclaration>
+            <q1:varDeclaration name="Velocity Gain" uniqueID="UID_RECSUB_222004"><REAL /></q1:varDeclaration>
+            <q1:varDeclaration name="Velocity Integrator Gain" uniqueID="UID_RECSUB_222005"><REAL /></q1:varDeclaration>
+            <q1:varDeclaration name="Velocity Limit" uniqueID="UID_RECSUB_222006"><REAL /></q1:varDeclaration>
+            <q1:varDeclaration name="Velocity Ramp Rate" uniqueID="UID_RECSUB_222007"><REAL /></q1:varDeclaration>
+            <q1:varDeclaration name="Torque Ramp Rate" uniqueID="UID_RECSUB_222008"><REAL /></q1:varDeclaration>
+            <q1:varDeclaration name="MIT Kp Limit" uniqueID="UID_RECSUB_222009"><REAL /></q1:varDeclaration>
+            <q1:varDeclaration name="MIT Kd Limit" uniqueID="UID_RECSUB_22200A"><REAL /></q1:varDeclaration>
+            <q1:varDeclaration name="MIT Torque Limit" uniqueID="UID_RECSUB_22200B"><REAL /></q1:varDeclaration>
+            <q1:varDeclaration name="Circular Setpoints" uniqueID="UID_RECSUB_22200C"><BOOL /></q1:varDeclaration>
+            <q1:varDeclaration name="Circular Range" uniqueID="UID_RECSUB_22200D"><REAL /></q1:varDeclaration>
+          </q1:struct>
+          <q1:struct name="Calibration and Homing" uniqueID="UID_REC_2300">
+            <q1:varDeclaration name="Highest sub-index supported" uniqueID="UID_RECSUB_230000"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Calibration Command" uniqueID="UID_RECSUB_230001"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Calibration State" uniqueID="UID_RECSUB_230002"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Calibration Progress" uniqueID="UID_RECSUB_230003"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Calibration Result" uniqueID="UID_RECSUB_230004"><UINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Homing Command" uniqueID="UID_RECSUB_230005"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Homing State" uniqueID="UID_RECSUB_230006"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Home Offset" uniqueID="UID_RECSUB_230007"><REAL /></q1:varDeclaration>
+            <q1:varDeclaration name="Set Current Position" uniqueID="UID_RECSUB_230008"><REAL /></q1:varDeclaration>
+            <q1:varDeclaration name="Apply Current Position" uniqueID="UID_RECSUB_230009"><BOOL /></q1:varDeclaration>
+          </q1:struct>
+          <q1:struct name="Configuration Storage" uniqueID="UID_REC_2400">
+            <q1:varDeclaration name="Highest sub-index supported" uniqueID="UID_RECSUB_240000"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Save Configuration" uniqueID="UID_RECSUB_240001"><UDINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Restore Defaults" uniqueID="UID_RECSUB_240002"><UDINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Erase Configuration" uniqueID="UID_RECSUB_240003"><UDINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Reboot" uniqueID="UID_RECSUB_240004"><UDINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Enter Bootloader" uniqueID="UID_RECSUB_240005"><UDINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Configuration Valid" uniqueID="UID_RECSUB_240006"><BOOL /></q1:varDeclaration>
+            <q1:varDeclaration name="Configuration Size" uniqueID="UID_RECSUB_240007"><UDINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Configuration Version" uniqueID="UID_RECSUB_240008"><UDINT /></q1:varDeclaration>
+          </q1:struct>
+          <q1:struct name="Firmware Identity" uniqueID="UID_REC_2500">
+            <q1:varDeclaration name="Highest sub-index supported" uniqueID="UID_RECSUB_250000"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Firmware Major" uniqueID="UID_RECSUB_250001"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Firmware Minor" uniqueID="UID_RECSUB_250002"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Firmware Patch" uniqueID="UID_RECSUB_250003"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Hardware Major" uniqueID="UID_RECSUB_250004"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Hardware Minor" uniqueID="UID_RECSUB_250005"><USINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Product Code" uniqueID="UID_RECSUB_250006"><UDINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Serial Number Low" uniqueID="UID_RECSUB_250007"><UDINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Serial Number High" uniqueID="UID_RECSUB_250008"><UDINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Build Timestamp" uniqueID="UID_RECSUB_250009"><UDINT /></q1:varDeclaration>
+            <q1:varDeclaration name="Git Revision" uniqueID="UID_RECSUB_25000A"><STRING /></q1:varDeclaration>
           </q1:struct>
         </q1:dataTypeList>
         <q1:parameterList>
@@ -1478,22 +1551,22 @@
           <q1:parameter uniqueID="UID_SUB_212001" access="readWrite">
             <label lang="en">Position Min</label>
             <REAL />
-            <q1:defaultValue value="0" />
+            <q1:defaultValue value="-12.5" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_212002" access="readWrite">
             <label lang="en">Position Max</label>
             <REAL />
-            <q1:defaultValue value="0" />
+            <q1:defaultValue value="12.5" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_212003" access="readWrite">
             <label lang="en">Velocity Min</label>
             <REAL />
-            <q1:defaultValue value="0" />
+            <q1:defaultValue value="-20" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_212004" access="readWrite">
             <label lang="en">Velocity Max</label>
             <REAL />
-            <q1:defaultValue value="0" />
+            <q1:defaultValue value="20" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_212005" access="readWrite">
             <label lang="en">Kp Min</label>
@@ -1501,29 +1574,29 @@
             <q1:defaultValue value="0" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_212006" access="readWrite">
-            <label lang="en">Kp Min</label>
-            <REAL />
-            <q1:defaultValue value="0" />
-          </q1:parameter>
-          <q1:parameter uniqueID="UID_SUB_212007" access="readWrite">
             <label lang="en">Kp Max</label>
             <REAL />
-            <q1:defaultValue value="0" />
+            <q1:defaultValue value="25" />
           </q1:parameter>
-          <q1:parameter uniqueID="UID_SUB_212008" access="readWrite">
+          <q1:parameter uniqueID="UID_SUB_212007" access="readWrite">
             <label lang="en">Kd Min</label>
             <REAL />
             <q1:defaultValue value="0" />
           </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_212008" access="readWrite">
+            <label lang="en">Kd Max</label>
+            <REAL />
+            <q1:defaultValue value="5" />
+          </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_212009" access="readWrite">
             <label lang="en">Torque Min</label>
             <REAL />
-            <q1:defaultValue value="0" />
+            <q1:defaultValue value="-5" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_21200A" access="readWrite">
             <label lang="en">Torque Max</label>
             <REAL />
-            <q1:defaultValue value="0" />
+            <q1:defaultValue value="5" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_OBJ_2121">
             <label lang="en">Feedback Range Configuration</label>
@@ -1537,17 +1610,17 @@
           <q1:parameter uniqueID="UID_SUB_212101" access="readWrite">
             <label lang="en">Position Feedback Range</label>
             <REAL />
-            <q1:defaultValue value="0" />
+            <q1:defaultValue value="12.5" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_212102" access="readWrite">
             <label lang="en">Velocity Feedback Range</label>
             <REAL />
-            <q1:defaultValue value="0" />
+            <q1:defaultValue value="20" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_212103" access="readWrite">
             <label lang="en">Torque Feedback Range</label>
             <REAL />
-            <q1:defaultValue value="0" />
+            <q1:defaultValue value="5" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_OBJ_2130">
             <label lang="en">Safety and Watchdog</label>
@@ -1797,7 +1870,7 @@
           <q1:parameter uniqueID="UID_SUB_221000">
             <label lang="en">Highest sub-index supported</label>
             <USINT />
-            <q1:defaultValue value="0x03" />
+            <q1:defaultValue value="0x0A" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_221001" access="readWrite">
             <label lang="en">Encoder Mode</label>
@@ -1814,6 +1887,61 @@
             <SINT />
             <q1:defaultValue value="0" />
           </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_221004" access="readWrite"><label lang="en">Phase Offset</label><DINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_221005" access="readWrite"><label lang="en">Phase Offset Float</label><REAL /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_221006" access="readWrite"><label lang="en">Bandwidth</label><REAL /><q1:defaultValue value="200" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_221007" access="readWrite"><label lang="en">Calibration Range</label><REAL /><q1:defaultValue value="0.02" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_221008" access="readWrite"><label lang="en">Pre-calibrated</label><BOOL /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_221009"><label lang="en">SPI Error Rate</label><REAL /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_22100A"><label lang="en">Raw Angle</label><UINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_OBJ_2220"><label lang="en">Controller Parameters</label><q1:dataTypeIDRef uniqueIDRef="UID_REC_2220" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_222000"><label lang="en">Highest sub-index supported</label><USINT /><q1:defaultValue value="0x0D" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_222001" access="readWrite"><label lang="en">Control Mode</label><USINT /><q1:defaultValue value="3" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_222002" access="readWrite"><label lang="en">Input Mode</label><USINT /><q1:defaultValue value="9" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_222003" access="readWrite"><label lang="en">Position Gain</label><REAL /><q1:defaultValue value="20" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_222004" access="readWrite"><label lang="en">Velocity Gain</label><REAL /><q1:defaultValue value="0.16666667" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_222005" access="readWrite"><label lang="en">Velocity Integrator Gain</label><REAL /><q1:defaultValue value="0.33333333" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_222006" access="readWrite"><label lang="en">Velocity Limit</label><REAL /><q1:defaultValue value="2" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_222007" access="readWrite"><label lang="en">Velocity Ramp Rate</label><REAL /><q1:defaultValue value="1" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_222008" access="readWrite"><label lang="en">Torque Ramp Rate</label><REAL /><q1:defaultValue value="0.01" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_222009" access="readWrite"><label lang="en">MIT Kp Limit</label><REAL /><q1:defaultValue value="25" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_22200A" access="readWrite"><label lang="en">MIT Kd Limit</label><REAL /><q1:defaultValue value="5" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_22200B" access="readWrite"><label lang="en">MIT Torque Limit</label><REAL /><q1:defaultValue value="5" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_22200C" access="readWrite"><label lang="en">Circular Setpoints</label><BOOL /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_22200D" access="readWrite"><label lang="en">Circular Range</label><REAL /><q1:defaultValue value="1" /></q1:parameter>
+          <q1:parameter uniqueID="UID_OBJ_2300"><label lang="en">Calibration and Homing</label><q1:dataTypeIDRef uniqueIDRef="UID_REC_2300" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_230000"><label lang="en">Highest sub-index supported</label><USINT /><q1:defaultValue value="0x09" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_230001" access="readWrite"><label lang="en">Calibration Command</label><USINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_230002"><label lang="en">Calibration State</label><USINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_230003"><label lang="en">Calibration Progress</label><USINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_230004"><label lang="en">Calibration Result</label><UINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_230005" access="readWrite"><label lang="en">Homing Command</label><USINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_230006"><label lang="en">Homing State</label><USINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_230007" access="readWrite"><label lang="en">Home Offset</label><REAL /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_230008" access="readWrite"><label lang="en">Set Current Position</label><REAL /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_230009" access="readWrite"><label lang="en">Apply Current Position</label><BOOL /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_OBJ_2400"><label lang="en">Configuration Storage</label><q1:dataTypeIDRef uniqueIDRef="UID_REC_2400" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_240000"><label lang="en">Highest sub-index supported</label><USINT /><q1:defaultValue value="0x08" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_240001" access="readWrite"><label lang="en">Save Configuration</label><UDINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_240002" access="readWrite"><label lang="en">Restore Defaults</label><UDINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_240003" access="readWrite"><label lang="en">Erase Configuration</label><UDINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_240004" access="readWrite"><label lang="en">Reboot</label><UDINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_240005" access="readWrite"><label lang="en">Enter Bootloader</label><UDINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_240006"><label lang="en">Configuration Valid</label><BOOL /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_240007"><label lang="en">Configuration Size</label><UDINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_240008"><label lang="en">Configuration Version</label><UDINT /><q1:defaultValue value="1" /></q1:parameter>
+          <q1:parameter uniqueID="UID_OBJ_2500"><label lang="en">Firmware Identity</label><q1:dataTypeIDRef uniqueIDRef="UID_REC_2500" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_250000"><label lang="en">Highest sub-index supported</label><USINT /><q1:defaultValue value="0x0A" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_250001"><label lang="en">Firmware Major</label><USINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_250002"><label lang="en">Firmware Minor</label><USINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_250003"><label lang="en">Firmware Patch</label><USINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_250004"><label lang="en">Hardware Major</label><USINT /><q1:defaultValue value="3" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_250005"><label lang="en">Hardware Minor</label><USINT /><q1:defaultValue value="1" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_250006"><label lang="en">Product Code</label><UDINT /><q1:defaultValue value="0x00000431" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_250007"><label lang="en">Serial Number Low</label><UDINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_250008"><label lang="en">Serial Number High</label><UDINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_250009"><label lang="en">Build Timestamp</label><UDINT /><q1:defaultValue value="0" /></q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_25000A"><label lang="en">Git Revision</label><STRING /><q1:defaultValue value="" /></q1:parameter>
         </q1:parameterList>
       </q1:ApplicationProcess>
     </ProfileBody>
@@ -2031,9 +2159,9 @@
             <CANopenSubObject subIndex="03" name="Velocity Min" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_212003" />
             <CANopenSubObject subIndex="04" name="Velocity Max" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_212004" />
             <CANopenSubObject subIndex="05" name="Kp Min" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_212005" />
-            <CANopenSubObject subIndex="06" name="Kp Min" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_212006" />
-            <CANopenSubObject subIndex="07" name="Kp Max" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_212007" />
-            <CANopenSubObject subIndex="08" name="Kd Min" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_212008" />
+            <CANopenSubObject subIndex="06" name="Kp Max" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_212006" />
+            <CANopenSubObject subIndex="07" name="Kd Min" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_212007" />
+            <CANopenSubObject subIndex="08" name="Kd Max" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_212008" />
             <CANopenSubObject subIndex="09" name="Torque Min" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_212009" />
             <CANopenSubObject subIndex="0A" name="Torque Max" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_21200A" />
           </CANopenObject>
@@ -2096,11 +2224,70 @@
             <CANopenSubObject subIndex="09" name="Current Control Bandwidth" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_220009" />
             <CANopenSubObject subIndex="0A" name="Motor Pre-calibrated" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_22000A" />
           </CANopenObject>
-          <CANopenObject index="2210" name="Encoder Parameters" objectType="9" uniqueIDRef="UID_OBJ_2210" subNumber="4">
+          <CANopenObject index="2210" name="Encoder Parameters" objectType="9" uniqueIDRef="UID_OBJ_2210" subNumber="11">
             <CANopenSubObject subIndex="00" name="Highest sub-index supported" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_221000" />
             <CANopenSubObject subIndex="01" name="Encoder Mode" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_221001" />
             <CANopenSubObject subIndex="02" name="CPR" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_221002" />
             <CANopenSubObject subIndex="03" name="Direction" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_221003" />
+            <CANopenSubObject subIndex="04" name="Phase Offset" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_221004" />
+            <CANopenSubObject subIndex="05" name="Phase Offset Float" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_221005" />
+            <CANopenSubObject subIndex="06" name="Bandwidth" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_221006" />
+            <CANopenSubObject subIndex="07" name="Calibration Range" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_221007" />
+            <CANopenSubObject subIndex="08" name="Pre-calibrated" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_221008" />
+            <CANopenSubObject subIndex="09" name="SPI Error Rate" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_221009" />
+            <CANopenSubObject subIndex="0A" name="Raw Angle" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_22100A" />
+          </CANopenObject>
+          <CANopenObject index="2220" name="Controller Parameters" objectType="9" uniqueIDRef="UID_OBJ_2220" subNumber="14">
+            <CANopenSubObject subIndex="00" name="Highest sub-index supported" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_222000" />
+            <CANopenSubObject subIndex="01" name="Control Mode" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_222001" />
+            <CANopenSubObject subIndex="02" name="Input Mode" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_222002" />
+            <CANopenSubObject subIndex="03" name="Position Gain" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_222003" />
+            <CANopenSubObject subIndex="04" name="Velocity Gain" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_222004" />
+            <CANopenSubObject subIndex="05" name="Velocity Integrator Gain" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_222005" />
+            <CANopenSubObject subIndex="06" name="Velocity Limit" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_222006" />
+            <CANopenSubObject subIndex="07" name="Velocity Ramp Rate" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_222007" />
+            <CANopenSubObject subIndex="08" name="Torque Ramp Rate" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_222008" />
+            <CANopenSubObject subIndex="09" name="MIT Kp Limit" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_222009" />
+            <CANopenSubObject subIndex="0A" name="MIT Kd Limit" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_22200A" />
+            <CANopenSubObject subIndex="0B" name="MIT Torque Limit" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_22200B" />
+            <CANopenSubObject subIndex="0C" name="Circular Setpoints" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_22200C" />
+            <CANopenSubObject subIndex="0D" name="Circular Range" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_22200D" />
+          </CANopenObject>
+          <CANopenObject index="2300" name="Calibration and Homing" objectType="9" uniqueIDRef="UID_OBJ_2300" subNumber="10">
+            <CANopenSubObject subIndex="00" name="Highest sub-index supported" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_230000" />
+            <CANopenSubObject subIndex="01" name="Calibration Command" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_230001" />
+            <CANopenSubObject subIndex="02" name="Calibration State" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_230002" />
+            <CANopenSubObject subIndex="03" name="Calibration Progress" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_230003" />
+            <CANopenSubObject subIndex="04" name="Calibration Result" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_230004" />
+            <CANopenSubObject subIndex="05" name="Homing Command" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_230005" />
+            <CANopenSubObject subIndex="06" name="Homing State" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_230006" />
+            <CANopenSubObject subIndex="07" name="Home Offset" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_230007" />
+            <CANopenSubObject subIndex="08" name="Set Current Position" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_230008" />
+            <CANopenSubObject subIndex="09" name="Apply Current Position" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_230009" />
+          </CANopenObject>
+          <CANopenObject index="2400" name="Configuration Storage" objectType="9" uniqueIDRef="UID_OBJ_2400" subNumber="9">
+            <CANopenSubObject subIndex="00" name="Highest sub-index supported" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_240000" />
+            <CANopenSubObject subIndex="01" name="Save Configuration" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_240001" />
+            <CANopenSubObject subIndex="02" name="Restore Defaults" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_240002" />
+            <CANopenSubObject subIndex="03" name="Erase Configuration" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_240003" />
+            <CANopenSubObject subIndex="04" name="Reboot" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_240004" />
+            <CANopenSubObject subIndex="05" name="Enter Bootloader" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_240005" />
+            <CANopenSubObject subIndex="06" name="Configuration Valid" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_240006" />
+            <CANopenSubObject subIndex="07" name="Configuration Size" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_240007" />
+            <CANopenSubObject subIndex="08" name="Configuration Version" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_240008" />
+          </CANopenObject>
+          <CANopenObject index="2500" name="Firmware Identity" objectType="9" uniqueIDRef="UID_OBJ_2500" subNumber="11">
+            <CANopenSubObject subIndex="00" name="Highest sub-index supported" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_250000" />
+            <CANopenSubObject subIndex="01" name="Firmware Major" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_250001" />
+            <CANopenSubObject subIndex="02" name="Firmware Minor" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_250002" />
+            <CANopenSubObject subIndex="03" name="Firmware Patch" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_250003" />
+            <CANopenSubObject subIndex="04" name="Hardware Major" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_250004" />
+            <CANopenSubObject subIndex="05" name="Hardware Minor" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_250005" />
+            <CANopenSubObject subIndex="06" name="Product Code" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_250006" />
+            <CANopenSubObject subIndex="07" name="Serial Number Low" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_250007" />
+            <CANopenSubObject subIndex="08" name="Serial Number High" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_250008" />
+            <CANopenSubObject subIndex="09" name="Build Timestamp" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_250009" />
+            <CANopenSubObject subIndex="0A" name="Git Revision" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_25000A" />
           </CANopenObject>
         </q2:CANopenObjectList>
         <dummyUsage>

@@ -164,9 +164,9 @@ typedef struct {
         float32_t velocityMin;
         float32_t velocityMax;
         float32_t kpMin;
-        float32_t kpMin;
         float32_t kpMax;
         float32_t kdMin;
+        float32_t kdMax;
         float32_t torqueMin;
         float32_t torqueMax;
     } x2120_MIT_RangeConfiguration;
@@ -234,7 +234,65 @@ typedef struct {
         uint16_t encoderMode;
         uint32_t CPR;
         int8_t direction;
+        int32_t phaseOffset;
+        float32_t phaseOffsetFloat;
+        float32_t bandwidth;
+        float32_t calibrationRange;
+        bool_t pre_calibrated;
+        float32_t SPI_ErrorRate;
+        uint16_t rawAngle;
     } x2210_encoderParameters;
+    struct {
+        uint8_t highestSub_indexSupported;
+        uint8_t controlMode;
+        uint8_t inputMode;
+        float32_t positionGain;
+        float32_t velocityGain;
+        float32_t velocityIntegratorGain;
+        float32_t velocityLimit;
+        float32_t velocityRampRate;
+        float32_t torqueRampRate;
+        float32_t MIT_KpLimit;
+        float32_t MIT_KdLimit;
+        float32_t MIT_TorqueLimit;
+        bool_t circularSetpoints;
+        float32_t circularRange;
+    } x2220_controllerParameters;
+    struct {
+        uint8_t highestSub_indexSupported;
+        uint8_t calibrationCommand;
+        uint8_t calibrationState;
+        uint8_t calibrationProgress;
+        uint16_t calibrationResult;
+        uint8_t homingCommand;
+        uint8_t homingState;
+        float32_t homeOffset;
+        float32_t setCurrentPosition;
+        bool_t applyCurrentPosition;
+    } x2300_calibrationAndHoming;
+    struct {
+        uint8_t highestSub_indexSupported;
+        uint32_t saveConfiguration;
+        uint32_t restoreDefaults;
+        uint32_t eraseConfiguration;
+        uint32_t reboot;
+        uint32_t enterBootloader;
+        bool_t configurationValid;
+        uint32_t configurationSize;
+        uint32_t configurationVersion;
+    } x2400_configurationStorage;
+    struct {
+        uint8_t highestSub_indexSupported;
+        uint8_t firmwareMajor;
+        uint8_t firmwareMinor;
+        uint8_t firmwarePatch;
+        uint8_t hardwareMajor;
+        uint8_t hardwareMinor;
+        uint32_t productCode;
+        uint32_t serialNumberLow;
+        uint32_t serialNumberHigh;
+        uint32_t buildTimestamp;
+    } x2500_firmwareIdentity;
 } OD_RAM_t;
 
 #ifndef OD_ATTR_PERSIST_COMM
@@ -288,6 +346,10 @@ extern OD_ATTR_OD OD_t *OD;
 #define OD_ENTRY_H2141 &OD->list[29]
 #define OD_ENTRY_H2200 &OD->list[30]
 #define OD_ENTRY_H2210 &OD->list[31]
+#define OD_ENTRY_H2220 &OD->list[32]
+#define OD_ENTRY_H2300 &OD->list[33]
+#define OD_ENTRY_H2400 &OD->list[34]
+#define OD_ENTRY_H2500 &OD->list[35]
 
 
 /*******************************************************************************
@@ -325,6 +387,10 @@ extern OD_ATTR_OD OD_t *OD;
 #define OD_ENTRY_H2141_error &OD->list[29]
 #define OD_ENTRY_H2200_motorParameters &OD->list[30]
 #define OD_ENTRY_H2210_encoderParameters &OD->list[31]
+#define OD_ENTRY_H2220_controllerParameters &OD->list[32]
+#define OD_ENTRY_H2300_calibrationAndHoming &OD->list[33]
+#define OD_ENTRY_H2400_configurationStorage &OD->list[34]
+#define OD_ENTRY_H2500_firmwareIdentity &OD->list[35]
 
 
 /*******************************************************************************

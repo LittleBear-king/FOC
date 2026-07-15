@@ -119,22 +119,22 @@ OD_ATTR_RAM OD_RAM_t OD_RAM = {
     },
     .x2120_MIT_RangeConfiguration = {
         .highestSub_indexSupported = 0x0A,
-        .positionMin = 0,
-        .positionMax = 0,
-        .velocityMin = 0,
-        .velocityMax = 0,
+        .positionMin = -12.5,
+        .positionMax = 12.5,
+        .velocityMin = -20,
+        .velocityMax = 20,
         .kpMin = 0,
-        .kpMin = 0,
-        .kpMax = 0,
+        .kpMax = 25,
         .kdMin = 0,
-        .torqueMin = 0,
-        .torqueMax = 0
+        .kdMax = 5,
+        .torqueMin = -5,
+        .torqueMax = 5
     },
     .x2121_feedbackRangeConfiguration = {
         .highestSub_indexSupported = 0x03,
-        .positionFeedbackRange = 0,
-        .velocityFeedbackRange = 0,
-        .torqueFeedbackRange = 0
+        .positionFeedbackRange = 12.5,
+        .velocityFeedbackRange = 20,
+        .torqueFeedbackRange = 5
     },
     .x2130_safetyAndWatchdog = {
         .highestSub_indexSupported = 0x0A,
@@ -190,10 +190,68 @@ OD_ATTR_RAM OD_RAM_t OD_RAM = {
         .motorPre_calibrated = false
     },
     .x2210_encoderParameters = {
-        .highestSub_indexSupported = 0x03,
+        .highestSub_indexSupported = 0x0A,
         .encoderMode = 0x0000,
         .CPR = 0x00000000,
-        .direction = 0
+        .direction = 0,
+        .phaseOffset = 0,
+        .phaseOffsetFloat = 0,
+        .bandwidth = 200,
+        .calibrationRange = 0.02,
+        .pre_calibrated = false,
+        .SPI_ErrorRate = 0,
+        .rawAngle = 0x0000
+    },
+    .x2220_controllerParameters = {
+        .highestSub_indexSupported = 0x0D,
+        .controlMode = 0x03,
+        .inputMode = 0x09,
+        .positionGain = 20,
+        .velocityGain = 0.16666667,
+        .velocityIntegratorGain = 0.33333333,
+        .velocityLimit = 2,
+        .velocityRampRate = 1,
+        .torqueRampRate = 0.01,
+        .MIT_KpLimit = 25,
+        .MIT_KdLimit = 5,
+        .MIT_TorqueLimit = 5,
+        .circularSetpoints = false,
+        .circularRange = 1
+    },
+    .x2300_calibrationAndHoming = {
+        .highestSub_indexSupported = 0x09,
+        .calibrationCommand = 0x00,
+        .calibrationState = 0x00,
+        .calibrationProgress = 0x00,
+        .calibrationResult = 0x0000,
+        .homingCommand = 0x00,
+        .homingState = 0x00,
+        .homeOffset = 0,
+        .setCurrentPosition = 0,
+        .applyCurrentPosition = false
+    },
+    .x2400_configurationStorage = {
+        .highestSub_indexSupported = 0x08,
+        .saveConfiguration = 0x00000000,
+        .restoreDefaults = 0x00000000,
+        .eraseConfiguration = 0x00000000,
+        .reboot = 0x00000000,
+        .enterBootloader = 0x00000000,
+        .configurationValid = false,
+        .configurationSize = 0x00000000,
+        .configurationVersion = 0x00000001
+    },
+    .x2500_firmwareIdentity = {
+        .highestSub_indexSupported = 0x0A,
+        .firmwareMajor = 0x00,
+        .firmwareMinor = 0x00,
+        .firmwarePatch = 0x00,
+        .hardwareMajor = 0x03,
+        .hardwareMinor = 0x01,
+        .productCode = 0x00000431,
+        .serialNumberLow = 0x00000000,
+        .serialNumberHigh = 0x00000000,
+        .buildTimestamp = 0x00000000
     }
 };
 
@@ -234,7 +292,11 @@ typedef struct {
     OD_obj_record_t o_2140_realTimeStatus[13];
     OD_obj_record_t o_2141_error[10];
     OD_obj_record_t o_2200_motorParameters[11];
-    OD_obj_record_t o_2210_encoderParameters[4];
+    OD_obj_record_t o_2210_encoderParameters[11];
+    OD_obj_record_t o_2220_controllerParameters[14];
+    OD_obj_record_t o_2300_calibrationAndHoming[10];
+    OD_obj_record_t o_2400_configurationStorage[9];
+    OD_obj_record_t o_2500_firmwareIdentity[11];
 } ODObjs_t;
 
 static CO_PROGMEM ODObjs_t ODObjs = {
@@ -728,19 +790,19 @@ static CO_PROGMEM ODObjs_t ODObjs = {
             .dataLength = 4
         },
         {
-            .dataOrig = &OD_RAM.x2120_MIT_RangeConfiguration.kpMin,
+            .dataOrig = &OD_RAM.x2120_MIT_RangeConfiguration.kpMax,
             .subIndex = 6,
             .attribute = ODA_SDO_RW | ODA_MB,
             .dataLength = 4
         },
         {
-            .dataOrig = &OD_RAM.x2120_MIT_RangeConfiguration.kpMax,
+            .dataOrig = &OD_RAM.x2120_MIT_RangeConfiguration.kdMin,
             .subIndex = 7,
             .attribute = ODA_SDO_RW | ODA_MB,
             .dataLength = 4
         },
         {
-            .dataOrig = &OD_RAM.x2120_MIT_RangeConfiguration.kdMin,
+            .dataOrig = &OD_RAM.x2120_MIT_RangeConfiguration.kdMax,
             .subIndex = 8,
             .attribute = ODA_SDO_RW | ODA_MB,
             .dataLength = 4
@@ -1086,6 +1148,320 @@ static CO_PROGMEM ODObjs_t ODObjs = {
             .subIndex = 3,
             .attribute = ODA_SDO_RW,
             .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2210_encoderParameters.phaseOffset,
+            .subIndex = 4,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2210_encoderParameters.phaseOffsetFloat,
+            .subIndex = 5,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2210_encoderParameters.bandwidth,
+            .subIndex = 6,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2210_encoderParameters.calibrationRange,
+            .subIndex = 7,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2210_encoderParameters.pre_calibrated,
+            .subIndex = 8,
+            .attribute = ODA_SDO_RW,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2210_encoderParameters.SPI_ErrorRate,
+            .subIndex = 9,
+            .attribute = ODA_SDO_R | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2210_encoderParameters.rawAngle,
+            .subIndex = 10,
+            .attribute = ODA_SDO_R | ODA_MB,
+            .dataLength = 2
+        }
+    },
+    .o_2220_controllerParameters = {
+        {
+            .dataOrig = &OD_RAM.x2220_controllerParameters.highestSub_indexSupported,
+            .subIndex = 0,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2220_controllerParameters.controlMode,
+            .subIndex = 1,
+            .attribute = ODA_SDO_RW,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2220_controllerParameters.inputMode,
+            .subIndex = 2,
+            .attribute = ODA_SDO_RW,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2220_controllerParameters.positionGain,
+            .subIndex = 3,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2220_controllerParameters.velocityGain,
+            .subIndex = 4,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2220_controllerParameters.velocityIntegratorGain,
+            .subIndex = 5,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2220_controllerParameters.velocityLimit,
+            .subIndex = 6,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2220_controllerParameters.velocityRampRate,
+            .subIndex = 7,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2220_controllerParameters.torqueRampRate,
+            .subIndex = 8,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2220_controllerParameters.MIT_KpLimit,
+            .subIndex = 9,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2220_controllerParameters.MIT_KdLimit,
+            .subIndex = 10,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2220_controllerParameters.MIT_TorqueLimit,
+            .subIndex = 11,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2220_controllerParameters.circularSetpoints,
+            .subIndex = 12,
+            .attribute = ODA_SDO_RW,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2220_controllerParameters.circularRange,
+            .subIndex = 13,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        }
+    },
+    .o_2300_calibrationAndHoming = {
+        {
+            .dataOrig = &OD_RAM.x2300_calibrationAndHoming.highestSub_indexSupported,
+            .subIndex = 0,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2300_calibrationAndHoming.calibrationCommand,
+            .subIndex = 1,
+            .attribute = ODA_SDO_RW,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2300_calibrationAndHoming.calibrationState,
+            .subIndex = 2,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2300_calibrationAndHoming.calibrationProgress,
+            .subIndex = 3,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2300_calibrationAndHoming.calibrationResult,
+            .subIndex = 4,
+            .attribute = ODA_SDO_R | ODA_MB,
+            .dataLength = 2
+        },
+        {
+            .dataOrig = &OD_RAM.x2300_calibrationAndHoming.homingCommand,
+            .subIndex = 5,
+            .attribute = ODA_SDO_RW,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2300_calibrationAndHoming.homingState,
+            .subIndex = 6,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2300_calibrationAndHoming.homeOffset,
+            .subIndex = 7,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2300_calibrationAndHoming.setCurrentPosition,
+            .subIndex = 8,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2300_calibrationAndHoming.applyCurrentPosition,
+            .subIndex = 9,
+            .attribute = ODA_SDO_RW,
+            .dataLength = 1
+        }
+    },
+    .o_2400_configurationStorage = {
+        {
+            .dataOrig = &OD_RAM.x2400_configurationStorage.highestSub_indexSupported,
+            .subIndex = 0,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2400_configurationStorage.saveConfiguration,
+            .subIndex = 1,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2400_configurationStorage.restoreDefaults,
+            .subIndex = 2,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2400_configurationStorage.eraseConfiguration,
+            .subIndex = 3,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2400_configurationStorage.reboot,
+            .subIndex = 4,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2400_configurationStorage.enterBootloader,
+            .subIndex = 5,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2400_configurationStorage.configurationValid,
+            .subIndex = 6,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2400_configurationStorage.configurationSize,
+            .subIndex = 7,
+            .attribute = ODA_SDO_R | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2400_configurationStorage.configurationVersion,
+            .subIndex = 8,
+            .attribute = ODA_SDO_R | ODA_MB,
+            .dataLength = 4
+        }
+    },
+    .o_2500_firmwareIdentity = {
+        {
+            .dataOrig = &OD_RAM.x2500_firmwareIdentity.highestSub_indexSupported,
+            .subIndex = 0,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2500_firmwareIdentity.firmwareMajor,
+            .subIndex = 1,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2500_firmwareIdentity.firmwareMinor,
+            .subIndex = 2,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2500_firmwareIdentity.firmwarePatch,
+            .subIndex = 3,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2500_firmwareIdentity.hardwareMajor,
+            .subIndex = 4,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2500_firmwareIdentity.hardwareMinor,
+            .subIndex = 5,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2500_firmwareIdentity.productCode,
+            .subIndex = 6,
+            .attribute = ODA_SDO_R | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2500_firmwareIdentity.serialNumberLow,
+            .subIndex = 7,
+            .attribute = ODA_SDO_R | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2500_firmwareIdentity.serialNumberHigh,
+            .subIndex = 8,
+            .attribute = ODA_SDO_R | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = &OD_RAM.x2500_firmwareIdentity.buildTimestamp,
+            .subIndex = 9,
+            .attribute = ODA_SDO_R | ODA_MB,
+            .dataLength = 4
+        },
+        {
+            .dataOrig = NULL,
+            .subIndex = 10,
+            .attribute = ODA_SDO_R | ODA_STR,
+            .dataLength = 0
         }
     }
 };
@@ -1126,7 +1502,11 @@ static OD_ATTR_OD OD_entry_t ODList[] = {
     {0x2140, 0x0D, ODT_REC, &ODObjs.o_2140_realTimeStatus, NULL},
     {0x2141, 0x0A, ODT_REC, &ODObjs.o_2141_error, NULL},
     {0x2200, 0x0B, ODT_REC, &ODObjs.o_2200_motorParameters, NULL},
-    {0x2210, 0x04, ODT_REC, &ODObjs.o_2210_encoderParameters, NULL},
+    {0x2210, 0x0B, ODT_REC, &ODObjs.o_2210_encoderParameters, NULL},
+    {0x2220, 0x0E, ODT_REC, &ODObjs.o_2220_controllerParameters, NULL},
+    {0x2300, 0x0A, ODT_REC, &ODObjs.o_2300_calibrationAndHoming, NULL},
+    {0x2400, 0x09, ODT_REC, &ODObjs.o_2400_configurationStorage, NULL},
+    {0x2500, 0x0B, ODT_REC, &ODObjs.o_2500_firmwareIdentity, NULL},
     {0x0000, 0x00, 0, NULL, NULL}
 };
 

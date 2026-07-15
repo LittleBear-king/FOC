@@ -77,7 +77,7 @@ struct BoardConfig {
                                                                     //!< otherwise the ramp feature is disabled.
 
     float dc_max_positive_current = INFINITY; // Max current [A] the power supply can source
-    float dc_max_negative_current = -0.01f; // Max current [A] the power supply can sink. You most likely want a non-positive value here. Set to -INFINITY to disable.
+    float dc_max_negative_current = -1.0f; // Max current [A] the power supply can sink during regen. Kept conservative for bench supply use without a brake resistor.
     uint32_t error_gpio_pin = DEFAULT_ERROR_PIN;
 };
 

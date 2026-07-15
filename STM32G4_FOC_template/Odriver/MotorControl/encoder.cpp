@@ -438,6 +438,7 @@ bool Encoder::run_offset_calibration() {
     config_.phase_offset_float = (float)residual / (float)num_steps + 0.5f;  // add 0.5 to center-align state to phase
 
     is_ready_ = true;
+    config_.pre_calibrated = true;
     return true;
 }
 
