@@ -71,13 +71,17 @@ public:
         float vel_limit_tolerance = 1.2f;        // ratio to vel_lim. Infinity to disable.
         float vel_integrator_limit = INFINITY;   // Vel. integrator clamping value. Infinity to disable.
         float vel_ramp_rate = 1.0f;              // [(turn/s) / s]
+
         float mit_kp_limit = 25;
         float mit_kd_limit = 25;
         float mit_torque_limit = 5;
+ 
         float torque_ramp_rate = 0.01f;          // Nm / sec
+        
         bool circular_setpoints = false;
         float circular_setpoint_range = 1.0f;    // Circular range when circular_setpoints is true. [turn]
         uint32_t steps_per_circular_range = 1024;
+
         float inertia = 0.0f;                    // [Nm/(turn/s^2)]
         float input_filter_bandwidth = 2.0f;     // [1/s]
         float homing_speed = 0.25f;              // [turn/s]

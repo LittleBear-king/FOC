@@ -1,44 +1,51 @@
 
 
 
+
+Breakpoint=D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/Platform/CANopen/canopen.cpp:235, State=BP_STATE_DISABLED
 GraphedExpression="((motors[0]).current_control_).Id_measured_", Color=#e56a6f
 GraphedExpression="((motors[0]).current_control_).Iq_measured_", Color=#35792b
 GraphedExpression="((((((motors[0]).current_control_).Idq_setpoint_)._M_payload)._M_payload)._M_value).first", Color=#769dda
 GraphedExpression="((((((motors[0]).current_control_).Idq_setpoint_)._M_payload)._M_payload)._M_value).second", Color=#b14f0d
+OpenDocument="startup_stm32g431xx.s", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/startup_stm32g431xx.s", Line=53
+OpenDocument="application.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/Platform/application.cpp", Line=796
+OpenDocument="tasks.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Middlewares/Third_Party/FreeRTOS/Source/tasks.c", Line=3640
+OpenDocument="controller.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/controller.cpp", Line=567
+OpenDocument="kth7824.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/Drivers/KTH7824/kth7824.c", Line=172
+OpenDocument="motor.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/motor.cpp", Line=957
+OpenDocument="list.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Middlewares/Third_Party/FreeRTOS/Source/list.c", Line=162
+OpenDocument="CO_NMT_Heartbeat.h", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Middlewares/Third_Party/CANopenNode/301/CO_NMT_Heartbeat.h", Line=240
+OpenDocument="sensorless_estimator.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/sensorless_estimator.cpp", Line=67
+OpenDocument="product_main.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/Port/Application/product_main.cpp", Line=0
 OpenDocument="debug.jdebug", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Tools/ozone/debug.jdebug", Line=0
-OpenDocument="main.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/main.cpp", Line=999
-OpenDocument="tasks.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Middlewares/Third_Party/FreeRTOS/Source/tasks.c", Line=3424
-OpenDocument="stm32g4xx_hal_spi.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_spi.c", Line=4076
+OpenDocument="stl_pair.h", FilePath="D:/Tool/arm-gnu-toolchain-15.2.rel1-mingw-w64-i686-arm-none-eabi/arm-none-eabi/include/c++/15.2.1/bits/stl_pair.h", Line=931
+OpenDocument="canopen.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/Platform/CANopen/canopen.cpp", Line=222
 OpenDocument="stm32g4xx_hal_tim.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_tim.c", Line=3743
 OpenDocument="component.hpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/component.hpp", Line=63
-OpenDocument="encoder.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/encoder.cpp", Line=926
-OpenDocument="utils.hpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/utils.hpp", Line=122
-OpenDocument="board.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/Port/board.cpp", Line=468
+OpenDocument="encoder.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/encoder.cpp", Line=810
+OpenDocument="utils.hpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/utils.hpp", Line=77
 OpenDocument="stl_algobase.h", FilePath="D:/Tool/arm-gnu-toolchain-15.2.rel1-mingw-w64-i686-arm-none-eabi/arm-none-eabi/include/c++/15.2.1/bits/stl_algobase.h", Line=248
-OpenDocument="startup_stm32g431xx.s", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/startup_stm32g431xx.s", Line=53
+OpenDocument="board.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/Port/Board/board.cpp", Line=0
 OpenDocument="optional", FilePath="D:/Tool/arm-gnu-toolchain-15.2.rel1-mingw-w64-i686-arm-none-eabi/arm-none-eabi/include/c++/15.2.1/optional", Line=205
-OpenDocument="motor.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/motor.cpp", Line=554
-OpenDocument="thermistor.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/thermistor.cpp", Line=110
-OpenDocument="acim_estimator.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/acim_estimator.cpp", Line=10
-OpenDocument="controller.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/controller.cpp", Line=343
-OpenDocument="port.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F/port.c", Line=532
-OpenDocument="task_timer.hpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/task_timer.hpp", Line=29
+OpenDocument="port.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F/port.c", Line=491
+OpenDocument="thermistor.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/thermistor.cpp", Line=29
+OpenDocument="acim_estimator.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/acim_estimator.cpp", Line=0
+OpenDocument="stm32g4xx_hal_spi.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_spi.c", Line=1403
+OpenDocument="stm32g431.cpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/Platform/stm32g431.cpp", Line=855
+OpenDocument="task_timer.hpp", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Odriver/MotorControl/task_timer.hpp", Line=28
 OpenDocument="stm32g4xx_hal_gpio.c", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_gpio.c", Line=411
-OpenDocument="foc_motor.h", FilePath="D:/foc/FOC/FOC/STM32G4_FOC_template/App/FOC/Inc/foc_motor.h", Line=128
 OpenToolbar="Debug", Floating=0, x=0, y=0
-OpenWindow="Registers 1", DockArea=LEFT, x=0, y=1, w=408, h=263, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0, FilteredItems=[], RefreshRate=1
-OpenWindow="Source Files", DockArea=LEFT, x=0, y=0, w=408, h=253, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
-OpenWindow="Disassembly", DockArea=LEFT, x=0, y=2, w=408, h=252, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
-OpenWindow="Watched Data 1", DockArea=RIGHT, x=0, y=0, w=858, h=485, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
-OpenWindow="Functions", DockArea=RIGHT, x=0, y=1, w=858, h=284, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
-OpenWindow="Console", DockArea=BOTTOM, x=0, y=0, w=1920, h=156, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Registers 1", DockArea=LEFT, x=0, y=1, w=408, h=316, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0, FilteredItems=[], RefreshRate=1
+OpenWindow="Source Files", DockArea=LEFT, x=0, y=0, w=408, h=305, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Disassembly", DockArea=LEFT, x=0, y=2, w=408, h=304, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Watched Data 1", DockArea=RIGHT, x=0, y=0, w=910, h=927, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
 SmartViewPlugin="", Page="", Toolbar="Hidden", Window="SmartView 1"
-TableHeader="Functions", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Address";"Size";"#Insts";"Class";"Source"], ColWidths=[1266;100;100;100;218;388]
-TableHeader="Source Files", SortCol="File", SortOrder="ASCENDING", VisibleCols=["File";"Status";"Size";"#Insts";"Path"], ColWidths=[27;27;27;27;1708]
+TableHeader="Source Files", SortCol="File", SortOrder="ASCENDING", VisibleCols=["File";"Status";"Size";"#Insts";"Path"], ColWidths=[27;27;27;27;1675]
 TableHeader="Power Sampling", SortCol="None", SortOrder="ASCENDING", VisibleCols=["Index";"Time";"Ch 0"], ColWidths=[100;100;100]
-TableHeader="Registers 1", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Value";"Description"], ColWidths=[100;105;267]
-TableHeader="Watched Data 1", SortCol="Expression", SortOrder="ASCENDING", VisibleCols=["Expression";"Value";"Location";"Refresh";"Access"], ColWidths=[396;259;82;121;105]
+TableHeader="Registers 1", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Value";"Description"], ColWidths=[100;105;399]
+TableHeader="Watched Data 1", SortCol="Expression", SortOrder="ASCENDING", VisibleCols=["Expression";"Value";"Location";"Refresh";"Access"], ColWidths=[624;370;82;121;105]
 TableHeader="RegisterSelectionDialog", SortCol="None", SortOrder="ASCENDING", VisibleCols=[], ColWidths=[]
+TableHeader="TargetExceptionDialog", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Value";"Address";"Description"], ColWidths=[27;27;27;26]
 WatchedExpression="odrv", Window=Watched Data 1
 WatchedExpression="motors", Window=Watched Data 1
 WatchedExpression="axes", Window=Watched Data 1
@@ -53,3 +60,11 @@ WatchedExpression="INPUT_MODE_TRAP_TRAJ", Window=Watched Data 1
 WatchedExpression="odrv_dbg_nvm_save_request", Window=Watched Data 1
 WatchedExpression="odrv_dbg_nvm_erase_request", Window=Watched Data 1
 WatchedExpression="odrv_dbg_nvm_last_result", Window=Watched Data 1
+WatchedExpression="calib_scan_response_ ", Window=Watched Data 1
+WatchedExpression="OD_RAM.x2000_deviceCommand.enableRequest", RefreshRate=1, Window=Watched Data 1
+WatchedExpression="OD_RAM.x2130_safetyAndWatchdog.commandWatchdogEnable", Window=Watched Data 1
+WatchedExpression="odrv_canopen_rx_count", RefreshRate=5, Window=Watched Data 1
+WatchedExpression="OD_RAM.x2110_controlCommand.commandSequence", RefreshRate=5, Window=Watched Data 1
+WatchedExpression="OD_RAM.x2140_realTimeStatus.lastCommandAge", RefreshRate=2, Window=Watched Data 1
+WatchedExpression="last_mit_command_ms", Window=Watched Data 1
+WatchedExpression="OD_RAM.x2130_safetyAndWatchdog.commandWatchdogTimeout", Window=Watched Data 1

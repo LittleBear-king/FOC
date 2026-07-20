@@ -18,21 +18,17 @@ Current verified Debug image:
 
 There is one active motor-control implementation. The removed `App/FOC` framework is not part of the repository or build.
 
-- Product entry: `Odriver/Port/Application/product_main.cpp`
-- Product model: `Odriver/Port/Application/odrive_application.hpp`
-- Board object graph and fast loop: `Odriver/Port/Board/board.cpp`
-- ADC/PWM/brake and control interrupt support: `Odriver/Port/Board/board.cpp`
+- Product entry: `Odriver/Platform/application.cpp`
 - Platform-independent control code: `Odriver/MotorControl`
-- Platform contracts: `Odriver/Port/Interfaces`
-- STM32G4 contract implementations: `Odriver/Port/STM32G4`
-- CANopen integration: `Odriver/Port/CANopen`
-- Product configuration: `Odriver/Port/Configuration`
-- Flash NVM backend: `Odriver/Port/Storage/nvm_g4_flash.c`
+- STM32G4 board and control-loop implementation: `Odriver/Platform/stm32g431.cpp/.hpp`
+- CANopen integration: `Odriver/Platform/CANopen`
+- Product configuration: `Odriver/Platform/product_config.h`
+- Flash NVM backend: `Odriver/Platform/Storage/nvm_flash.c`
 - CANopen object dictionary: `Tools/CANopenOD/generated/OD.h/.c`
 
 ## Dependency rule
 
-`Odriver/MotorControl` must not include STM32, HAL, FreeRTOS, CANopen or board headers. It may use only the small platform contracts in `Odriver/Port/Interfaces` and control configuration in `Odriver/Port/Configuration`.
+`Odriver/MotorControl` should remain independent of board-specific implementation details. Current source uses the platform entry points under `Odriver/Platform` and the STM32 drivers under `Odriver/Drivers`.
 
 Before finishing a structural change, run:
 
@@ -45,8 +41,8 @@ The command must return no matches.
 ## Change rules
 
 - Keep MotorControl algorithms independent of MCU and RTOS types.
-- Put platform-facing declarations under a clearly named `Port/Interfaces/<Responsibility>` folder.
-- Put STM32G4 implementations under the matching `Port/STM32G4/<Responsibility>` folder.
+- Keep platform-facing declarations in the existing `Odriver/Platform` and driver modules.
+- Keep STM32-specific implementations out of the portable control algorithms where possible.
 - Avoid generic names such as `runtime`, `low_level`, or `platform_services`.
 - Do not add wrapper-on-wrapper call chains; MotorControl should call the platform implementation through one contract layer.
 - Keep CANopen and NVM product concerns out of MotorControl.
@@ -57,9 +53,9 @@ The command must return no matches.
 ## Hardware constraints
 
 - Single active axis (`AXIS_COUNT = 1`).
-- TIM1 center-aligned PWM and injected ADC sampling are coupled; keep timing values aligned with CubeMX and `Port/Configuration`.
+- TIM1 center-aligned PWM and injected ADC sampling are coupled; keep timing values aligned with CubeMX and `Odriver/Platform/product_config.h`.
 - COMP/TIM1 Break is the hardware overcurrent shutdown path.
 - FreeRTOS tick is 1 kHz. High-priority motor-control ISRs must not call RTOS APIs.
 - NVM uses two Flash slots and atomic commit markers; preserve the linker-reserved Flash region.
 
-For the full porting structure and new-platform checklist, see `docs/ODrive_G4_Porting/Portable_MotorControl_and_Porting_Architecture_CN.md`.
+For the current porting checklist, see `docs/PORTING_GUIDE_CN.md`.

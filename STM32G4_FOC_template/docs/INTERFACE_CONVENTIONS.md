@@ -1,163 +1,60 @@
-# FOC 固件接口设计约定
+# 当前模块接口约定
 
-本文档定义了本项目中所有模块间接口的设计规范。它是 `SPEC_ROBOT_FOC.md` 的补充，专注于 API/ABI 级别的约定。
+本文档描述当前 STM32G4 固件的接口边界。源码中的类、函数签名和数据结构是最终契约。
 
----
+## 1. 模块职责
 
-## 1. 核心设计原则
-
-### 1.1 Hyrum's Law — 已暴露即合约
-
-> 所有可被调用的行为，无论文档是否承诺，最终都会被某段代码依赖。
-
-**本项目的应对**:
-- `foc_port_t` 已在 `foc_motor.c`、`foc_platform_stm32g4.c`、所有测试中使用，其函数签名是**不可破坏的合约**。
-- 扩展接口只能**新增可选字段**，不能修改已有字段的类型或语义。
-- 每个回调的 `user_data` 语义和调用时机属于 observable behavior，修改它需要更新所有平台层。
-
-### 1.2 边界校验 — 只在外层做
-
-```
-外部输入 (ADC、SPI、CAN、UART、Flash raw bytes)
-  │
-  ▼  ← 在这里校验：isfinite()、NULL 检查、范围检查
-模块入口函数
-  │
-  ▼  ← 内部函数信任调用方已校验
-内部辅助函数
-```
-
-**校验归属**:
-- **平台层回调** (如 `port.get_feedback`)：负责硬件返回值校验
-- **模块公开 API** (如 `foc_encoder_abz_update`)：校验 NULL 指针和 NaN/Inf
-- **内部 static 函数**：不重复校验，信任调用方
-
-### 1.3 统一 Output 模式
-
-所有数据处理模块使用一致的 `output` 结构体模式：
-
-```c
-typedef struct {
-    float value;    // 主输出
-    bool valid;     // 输出是否可信
-    // ... 补充字段
-} foc_<module>_output_t;
-```
-
-**已采用此模式的模块**:
-| 模块 | Output 类型 | valid 含义 |
+| 模块 | 负责内容 | 不应负责 |
 |---|---|---|
-| Encoder | `foc_encoder_output_t` | 计数器未超时、CRC 正确 |
-| Observer (SMO) | `foc_observer_output_t` | BEMF 幅值足够、PLL 稳定 |
-| Observer (HFI) | `foc_observer_output_t` | HF 电流幅值足够、PLL 锁定 |
-| Sensor Feedback | `foc_sensor_feedback_t` | 传感器数据可信 |
+| `Odriver/MotorControl` | Axis、Motor、Encoder、Controller、FOC、轨迹和估算 | CubeMX 句柄、CANopen 对象字典、Flash 地址 |
+| `Odriver/Platform` | 产品对象、板级初始化、ADC/PWM 中断、保护和运行调度 | 复制一份控制算法 |
+| `Odriver/Platform/CANopen` | CANopenNode 调度、FDCAN 适配、对象到控制状态的映射 | 直接实现电流环 |
+| `Odriver/Platform/Storage` | Flash 擦除、写入、双槽提交和读取 | 修改 MotorControl 运行状态 |
+| `Odriver/Drivers` | STM32 GPIO、SPI、NVM 和芯片驱动 | 决定产品级控制模式 |
+| `Core/Src` | CubeMX/HAL 外设初始化和中断底层支持 | 维护 ODrive 领域状态 |
 
-### 1.4 Port 模式 — 依赖注入
+## 2. 数据流
 
-所有平台相关操作通过 `port` 回调注入，模块不直接访问 HAL：
-
-```c
-typedef struct {
-    void *user_data;
-    bool (*read)(void *user_data, uint32_t addr, uint8_t *buf, uint32_t len);
-    bool (*write)(void *user_data, uint32_t addr, const uint8_t *buf, uint32_t len);
-} foc_<module>_port_t;
+```text
+ADC / Encoder / CANopen / GPIO
+              |
+              v
+Platform  -> MotorControl objects -> Platform PWM / diagnostic state
+              |
+              v
+        error_ bitmasks
 ```
 
-**项目中已使用 port 模式的模块**: `foc_port_t`、`foc_nvm_port_t`、`co_port_t`
+- 外部硬件数据在平台边界完成单位、范围和有效性检查。
+- 进入可信的 MotorControl 内部后，不重复进行相同的边界检查。
+- 控制器、编码器和估算器通过对象成员和 `std::optional` 表达数据是否可用。
+- 错误使用各模块定义的位掩码；错误码和置位位置见 [`ERROR_CODE_REFERENCE_CN.md`](ERROR_CODE_REFERENCE_CN.md)。
 
----
+## 3. 实时约定
 
-## 2. 命名约定
+- TIM1 update 和 `ControlLoop_IRQHandler()` 属于硬实时链路。
+- 快速中断不得执行阻塞 I/O、Flash 操作、动态内存分配或普通日志输出。
+- CANopen、NVM 和后台诊断只能修改控制命令/配置或读取状态，不能替代快速控制环。
+- 进入 PWM 输出前必须确认母线、电流测量、编码器估计和硬件 Break 状态有效。
 
-### 2.1 类型命名
+## 4. 错误处理约定
 
-| 类别 | 格式 | 示例 |
-|---|---|---|
-| 结构体 | `foc_<模块>_<用途>_t` | `foc_encoder_abz_config_t` |
-| 枚举 | `foc_<模块>_<属性>_t` | `foc_encoder_type_t` |
-| 回调集合 | `foc_<模块>_port_t` | `foc_nvm_port_t` |
-| 输出结构体 | `foc_<模块>_output_t` | `foc_encoder_output_t` |
+- 能恢复的外部失败由边界函数返回 `false` 或明确的错误码。
+- 影响功率级安全的错误必须关闭 PWM，并通过模块 `error_` 保留诊断信息。
+- `Motor::disarm_with_error()` 用于电机级故障；`ODrive::disarm_with_error()` 用于系统级故障。
+- 不使用默认值、空对象或静默成功隐藏硬件/通信失败。
+- 错误只在最有上下文的边界记录或导出一次，CANopen `0x2141` 是当前主要诊断出口。
 
-### 2.2 函数命名
+## 5. 配置与持久化
 
-```c
-// 公开 API: foc_<module>_<verb_noun>()
-void    foc_encoder_init(...);
-void    foc_encoder_abz_update(...);
-float   foc_smo_run(...);
-bool    foc_nvm_load(...);
+- 产品配置集中在 `Odriver/Platform/product_config.h`。
+- 配置存储必须经过 `ODrive::save_configuration()`，不得从快速控制中断直接擦写 Flash。
+- 修改序列化结构时要递增格式版本，并保持旧 slot 的失败恢复路径。
+- 新增 CANopen 对象时先修改对象字典源文件，再重新生成 `Tools/CANopenOD/generated/OD.c/.h`。
 
-// 内部函数: static, 不加模块前缀
-static float wrap_2pi(float angle);
-static bool  nvm_read_page(...);
-```
+## 6. 修改接口前检查
 
-### 2.3 宏和常量
-
-```c
-#define FOC_<MODULE>_<NAME>       <value>
-#define FOC_SMO_STABLE_THRESHOLD  50U
-#define FOC_NVM_MAGIC             0x464F434BUL
-```
-
----
-
-## 3. 错误处理约定
-
-### 3.1 三类函数返回值
-
-| 返回类型 | 语义 | 示例 |
-|---|---|---|
-| `void` | 不可失败（仅初始化/复位） | `foc_encoder_init()` |
-| `bool` | 成功/失败 | `foc_nvm_load()` → true 表示读到有效参数 |
-| `float` + `output.valid` | 运算类 — 返回值是数据，valid 表示可信度 | `foc_smo_run()` → 返回速度，`output.valid` 标记是否可用 |
-
-### 3.2 何时用 valid 而非 bool 返回
-
-当调用方**即使在失败时也需要返回值**（如安全回退值），用 `output.valid`：
-
-```c
-float speed = foc_smo_run(&smo, &i_ab, &v_ab);
-if (!smo.output.valid) {
-    // 使用观测器速度做闭环不安全 — 回退到开环
-    speed = open_loop_speed;
-}
-// speed 始终可用，即使是回退值
-```
-
-若只需要知道成功/失败，用 `bool`：
-
-```c
-if (!foc_nvm_load(&config)) {
-    foc_parameters_load_defaults(&config);  // 回退到默认参数
-}
-```
-
----
-
-## 4. 接口稳定性等级
-
-| 等级 | 说明 | 示例 |
-|---|---|---|
-| **Stable** | 迁移到新 MCU 时必须保留 | `foc_port_t`、`foc_motor.h` 公开 API |
-| **Evolving** | 可能增加可选字段，不删不改现有字段 | `foc_encoder_config_t` |
-| **Internal** | 仅供同模块内部使用，不承诺稳定 | `foc_smo_t.pll_integral` |
-
-**Stable 接口的变更流程**:
-1. 新增字段必须放在结构体末尾
-2. 新增字段必须有安全的零值默认行为
-3. 初始化代码必须对新增字段显式赋值
-4. 版本号递增 (`FOC_NVM_VERSION_CURRENT`)
-
----
-
-## 5. 反模式清单
-
-| 反模式 | 为什么是问题 | 正确做法 |
-|---|---|---|
-| 模块直接 `#include "stm32g4xx_hal.h"` | 破坏平台无关性 | 通过 `port` 回调抽象 |
-| 在 `foc_port_t` 回调中访问 `foc_motor_t` 内部 | 循环依赖 | 仅通过 `user_data` 访问平台状态 |
-| ISR 中调用 `printf()` | 阻塞 10kHz 快环 | 用低频遥测队列 |
-| 返回两种不同类型的错误 (int + errno + struct) | 调用方困惑 | 统一用 `bool` 或 `output.valid` |
-| 结构体字段重排 | 破坏 Flash/NVM 中的序列化布局 | 新增字段加末尾，用 `memset(0)` 初始化 |
+1. 搜索所有调用者和实现者，确认数据的所有者只有一个。
+2. 确认修改不会把 HAL、RTOS 或 CANopen 依赖带入控制算法。
+3. 确认错误、单位、线程上下文和生命周期语义保持不变。
+4. 对跨模块接口修改，执行构建并验证启动、校准、闭环、故障停机和 CANopen 诊断。
