@@ -44,7 +44,7 @@ static inline void User_Motor_Init(SguanFOC_System_STRUCT *user){
 
     user->motor.Current_Dir0 = 1;                   // (int8_t)相线电流方向1->正向，负1->负向
     user->motor.Current_Dir1 = 1;                   // (int8_t)相线电流方向1->正向，负1->负向
-    user->motor.Current_Num = 1;                    // (uint8_t)通道0->AB相，1->AC相，2->BC相
+    user->motor.Current_Num = 0;                    // (uint8_t)通道0->AB相，1->AC相，2->BC相
     user->motor.ADC_Precision = 4096;               // (uint32_t)ADC采样精度
     user->motor.Amplifier = 10.0f;                  // (float)运算放大器增益
     user->motor.MCU_Voltage = 3.3f;                 // (float)DSP/单片机的ADC电压基准

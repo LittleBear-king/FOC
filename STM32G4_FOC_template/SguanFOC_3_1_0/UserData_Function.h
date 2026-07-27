@@ -1,209 +1,146 @@
 #ifndef __USERDATA_FUNCTION_H
 #define __USERDATA_FUNCTION_H
+
 #include <stdint.h>
-/* 电机控制User用户设置·功能接口 */
-/* 用户自己的CODE BEGIN Includes */
 
-// User profile is like:
-// #include "main.h"
-// #include "SguanFOC.h"
-// extern TIM_HandleTypeDef htim1;
-// extern TIM_HandleTypeDef htim2;
-// extern TIM_HandleTypeDef htim3;
-// extern UART_HandleTypeDef huart1;
-// extern volatile uint32_t ADC_InjectedValues[4];
-
-/* 用户自己的CODE END Includes */
+#include "board_foc_port.h"
 
 /**
- * @description: 1.电机上电即初始化的函数接口
- * @reminder: (此方函数->填入一些最先初始化的代码)
- * @reminder: (比如定时器中断开启、串口接收开启)
- * @return {*}
+ * @file UserData_Function.h
+ * @brief SguanFOC 用户硬件接口适配层。
+ *
+ * 本文件保持 SguanFOC 原有 hook 函数名不变，只负责把算法库请求转发到
+ * 当前 STM32G4 开发板的 board_foc_port 实现。
+ *
+ * 这样做的好处是：
+ * 1. SguanFOC 算法文件尽量不改，后续升级库更容易。
+ * 2. ADC、PWM、OPAMP、DMA、定时器等硬件细节集中在 board_foc_port.c。
+ * 3. CubeMX 重新生成代码时，不会把算法接口和外设初始化逻辑混在一起。
  */
-static inline void User_Initial_Init(void){
-    /* Your code for Initializing immediately upon powering on here */
 
-    // User profile is like:
-    // // 初始化定时器中断
-    // HAL_TIM_Base_Start_IT(&htim1);
-    // HAL_TIM_Base_Start_IT(&htim2);
-    // // 启用串口DMA接收
-    // HAL_UARTEx_ReceiveToIdle_DMA(&huart1, Sguan_PrintfBuff, sizeof(Sguan_PrintfBuff));
-    // __HAL_DMA_DISABLE_IT(huart1.hdmarx, DMA_IT_HT);
+/**
+ * @brief 上电后只需要执行一次的板级初始化。
+ *
+ * 当前用于启动与采样链路相关的基础外设，例如 OPAMP、ADC 校准、VBUS DMA、
+ * TIM6 触发源、TIM1 CH4 电流采样触发源等。
+ *
+ * 注意：这里不直接开启三相功率 PWM 输出，避免系统刚上电就驱动电机。
+ */
+static inline void User_Initial_Init(void)
+{
+    BoardFoc_InitialInit();
 }
 
 /**
- * @description: 2.有启动信号后才初始化的函数
- * @reminder: (此方函数->填入电机启动后才初始化的代码)
- * @reminder: (比如使能栅极驱动、开启PWM输出)
- * @return {*}
+ * @brief 收到电机启动命令后执行的硬件启动动作。
+ *
+ * 当前用于开启 TIM1 CH1/CH2/CH3 及互补输出 CH1N/CH2N/CH3N。
+ * 在真正启动 PWM 前，底层会先写入三相 50% 占空比，尽量保持零矢量输出。
  */
-static inline void User_StartMotor_Init(void){
-    /* Your code for initing TIM and gate driver and encoder and ADC here */
-
-    // User profile is like:
-    // // 开启SD使能栅极驱动器
-    // HAL_GPIO_WritePin(SD1_GPIO_Port,SD1_Pin,GPIO_PIN_SET);
-    // HAL_GPIO_WritePin(SD2_GPIO_Port,SD2_Pin,GPIO_PIN_SET);
-    // HAL_GPIO_WritePin(SD3_GPIO_Port,SD3_Pin,GPIO_PIN_SET);
-    // // 开启PWM输出
-    // HAL_TIM_PWM_Start(&htim1,TIM_CHANNEL_1);
-    // HAL_TIM_PWM_Start(&htim1,TIM_CHANNEL_2);
-    // HAL_TIM_PWM_Start(&htim1,TIM_CHANNEL_3);
-    // HAL_TIM_Encoder_Start(&htim3, TIM_CHANNEL_ALL);
-    // // 设置TIM3计数器初始值
-    // __HAL_TIM_SET_COUNTER(&htim3, 0);
+static inline void User_StartMotor_Init(void)
+{
+    BoardFoc_StartMotorInit();
 }
 
 /**
- * @description: 3.用户系统的Delay函数对接
- * @reminder: (此方函数->填入你自己单片机的延时函数)
- * @reminder: (用于某些初始化场景的时机等待)
- * @param {unsigned int} ms
- * @return {*}
+ * @brief SguanFOC 使用的毫秒级阻塞延时。
+ * @param ms 延时时间，单位 ms。
  */
-static inline void User_Delay(uint32_t ms){
-    /* Your code for Delay_ms here */
-
-    // User profile is like:
-    // HAL_Delay(ms);
+static inline void User_Delay(uint32_t ms)
+{
+    BoardFoc_DelayMs(ms);
 }
 
 /**
- * @description: 4.用户读取的ADC原始数据传入函数
- * @reminder: (此方函数->填入你电机采样的ADC原始数据)
- * @reminder: (比如12位数据就是0-4095)
- * @param {int32_t} Current_CH
- * @return {*}
+ * @brief 读取相电流 ADC 原始值。
+ * @param Current_CH SguanFOC 电流通道编号。
+ *                   0 表示 U/A 相电流，1 表示 V/B 相电流。
+ * @return 12 bit ADC 原始值，理论范围 0~4095。
+ *
+ * 当前项目按两电阻采样接入 SguanFOC：
+ * - Current_CH 0 -> ADC1 injected rank 1，PA2 / ADC1_IN3 / OPAMP1_OUT
+ * - Current_CH 1 -> ADC2 injected rank 1，PA6 / ADC2_IN3 / OPAMP2_OUT
+ *
+ * W/C 相 PA1/PB1 对应的第三路采样暂时不参与 SguanFOC 两电阻算法输入，
+ * 后续如果切换到三采样或诊断模式，再在 board_foc_port 中扩展读取接口。
  */
-static inline int32_t User_ReadADC_Raw(int32_t Current_CH){
-    // 电流采样通道0->AB相，1->AC相，2->BC相
-    // Sguan.motor.Current_Num值自定义采样通道
-    // 用户在UserData_Motor.h中定义“这个值”
-    int32_t ADC_num = 0;
-    switch (Current_CH){
-    case 0:
-        /* Your code for Motor CH0 raw */
-
-        // User profile is like:
-        // ADC_num = (int32_t)ADC_InjectedValues[1];
-        break;
-    case 1:
-        /* Your code for Motor CH1 raw */
-
-        // User profile is like:
-        // ADC_num = (int32_t)ADC_InjectedValues[2];
-        break;
-    default:
-        break;
-    }
-    return ADC_num;
+static inline int32_t User_ReadADC_Raw(int32_t Current_CH)
+{
+    return BoardFoc_ReadPhaseCurrentRaw(Current_CH);
 }
 
 /**
- * @description: 5.用户的高精度编码器函数接口
- * @reminder: (此方函数->填入你自己的编码器原始数据函数)
- * @reminder: (原始数据是略微处理后，输出0-2pi的数值)
- * @reminder: (如果你使用的霍尔模式或者无感，就无需填写)
- * @return {*}
+ * @brief 读取绝对编码器机械角度。
+ * @return 机械角度，单位 rad，范围 0~2π。
+ *
+ * 当前阶段未接入绝对编码器，返回 0。使用有感闭环前需要在这里接入真实传感器。
  */
-static inline float User_Encoder_ReadRad(void){
-    float Rad_num = 0.0f;
-    /* Your code for encoder radian position (0-2pi) if you use Absolute SensorFOC */
-
-    // User profile is like:
-    // Rad_num = SguanDemo_Encoder_GetRad();
-
-    return Rad_num;
+static inline float User_Encoder_ReadRad(void)
+{
+    return 0.0f;
 }
 
 /**
- * @description: 6.用户的三霍尔编码器接口
- * @reminder: (此方函数->填入你自己的霍尔信号读取函数)
- * @reminder: (数据是三个电平的高低)
- * @reminder: (如果你使用的高精度编码器或者无感，就无需填写)
- * @param {uint8_t} CH
- * @return {*}
+ * @brief 读取霍尔传感器单路电平。
+ * @param CH 霍尔通道编号：0、1、2。
+ * @return 0 表示低电平，1 表示高电平。
+ *
+ * 当前阶段未接入霍尔输入，返回 0。使用霍尔模式前需要补齐 GPIO 映射。
  */
-static inline uint8_t User_Encoder_ReadHall(uint8_t CH){
-    uint8_t Signal = 0;
-    /* Your code for encoder UVW Signal if you use Hall SensorFOC */
-    switch (CH){
-    case 0:
-        /* Your code for Hall CH0 raw */
-        // like：Signal = HAL_GPIO_ReadPin(GPIOA,GPIO_PIN_0);
-        break;
-    case 1:
-        /* Your code for Hall CH1 raw */
-        // like：Signal = HAL_GPIO_ReadPin(GPIOA,GPIO_PIN_1);
-        break;
-    case 2:
-        /* Your code for Hall CH2 raw */
-        // like：Signal = HAL_GPIO_ReadPin(GPIOA,GPIO_PIN_2);
-        break;
-    
-    default:
-        break;
-    }
-    return Signal;
+static inline uint8_t User_Encoder_ReadHall(uint8_t CH)
+{
+    (void)CH;
+    return 0U;
 }
 
 /**
- * @description: 7.用户的PWM驱动接口函数
- * @reminder: (此方函数->填写你自己的驱动器PWM占空比)
- * @return {*}
+ * @brief 设置三相 PWM 占空比计数值。
+ * @param Duty_u U/A 相 TIM1 CH1 比较值。
+ * @param Duty_v V/B 相 TIM1 CH2 比较值。
+ * @param Duty_w W/C 相 TIM1 CH3 比较值。
+ *
+ * 输入单位不是百分比，而是 TIM1 CCR 计数值。当前 TIM1 ARR 为 4249，
+ * 所以有效范围约为 0~4249。底层会做上限钳位，避免写入超过 ARR 的值。
  */
 static inline void User_PwmDuty_Set(uint32_t Duty_u,
-                                uint32_t Duty_v,
-                                uint32_t Duty_w){
-    /* Your code for Motor PWM_CH0~2 duty set */
-
-    // User profile is like:
-    // __HAL_TIM_SET_COMPARE(&htim1,TIM_CHANNEL_1,Duty_u);
-    // __HAL_TIM_SET_COMPARE(&htim1,TIM_CHANNEL_2,Duty_v);
-    // __HAL_TIM_SET_COMPARE(&htim1,TIM_CHANNEL_3,Duty_w);
+                                    uint32_t Duty_v,
+                                    uint32_t Duty_w)
+{
+    BoardFoc_SetPwmDuty(Duty_u, Duty_v, Duty_w);
 }
 
 /**
- * @description: 8.用户的驱动器母线电压读取接口
- * @reminder: (此方函数->填写驱动器母线电压滤波后的数值)
- * @return {*}
+ * @brief 读取母线电压。
+ * @return 母线电压，单位 V。
+ *
+ * 当前由 ADC2 regular + DMA 采集 PA0 / ADC2_IN1，并按硬件分压比换算。
+ * 分压比和 VDDA 默认值在 board_foc_port.c 中定义，上板后需要用万用表校准。
  */
-static inline float User_VBUS_DataGet(void){
-    // float VBUS_num = 0.0f;
-    /* Your code for motor VBUS_Voltage Data return if you use it */
-    
-    // 如果不使用电压功能，返回0xFF800000（正常数值不会是负无穷）
+static inline float User_VBUS_DataGet(void)
+{
+    return BoardFoc_GetVbusVoltage();
+}
+
+/**
+ * @brief 读取驱动器温度。
+ * @return 温度，单位 ℃；返回 0xFF800000 表示当前未启用温度检测。
+ */
+static inline float User_Temperature_DataGet(void)
+{
     return 0xFF800000;
 }
 
 /**
- * @description: 9.用户的驱动器温度读取接口
- * @reminder: (此方函数->填写驱动器温度滤波后的数值)
- * @return {*}
+ * @brief SguanFOC 调试通信发送接口。
+ * @param ch 待发送数据指针。
+ * @param size 待发送字节数。
+ *
+ * 当前项目尚未接入 UART/CAN 调试通道，因此这里暂时为空实现。
  */
-static inline float User_Temperature_DataGet(void){
-    // float Temp_num = 0.0f;
-    /* Your code for motor Temperature Data return if you use it */
-    
-    // 如果不使用温度功能，返回0xFF800000（正常数值不会是负无穷）
-    return 0xFF800000;
+static inline void User_CorrespondSet(uint8_t *ch, uint16_t size)
+{
+    (void)ch;
+    (void)size;
 }
 
-/**
- * @description: 10.用户的通信接口设计
- * @reminder: (此方函数->填写串口或者CAN的对应接口函数)
- * @param {unsigned char} *ch
- * @param {unsigned short int} size
- * @return {*}
- */
-static inline void User_CorrespondSet(uint8_t *ch, uint16_t size){
-    /* Your code for UART or CAN Signal Transmit Driver */
-
-    // User profile is like:
-    // HAL_UART_Transmit(&huart1, ch, size, 0xFFFF);
-}
-
-
-#endif // USERDATA_FUNCTION_H
+#endif /* __USERDATA_FUNCTION_H */

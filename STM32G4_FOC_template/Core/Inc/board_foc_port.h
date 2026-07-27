@@ -1,0 +1,60 @@
+/**
+ * @file board_foc_port.h
+ * @brief 当前 STM32G4 开发板的 SguanFOC 板级移植接口。
+ *
+ * 本接口是 SguanFOC 算法库与具体硬件之间的边界。
+ * SguanFOC 只需要调用 UserData_Function.h 中的 hook，
+ * hook 再转发到这里声明的板级函数。
+ */
+
+#ifndef BOARD_FOC_PORT_H
+#define BOARD_FOC_PORT_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * @brief 上电后执行一次的采样与触发链路初始化。
+ */
+void BoardFoc_InitialInit(void);
+
+/**
+ * @brief 收到启动命令后开启三相互补 PWM 输出。
+ */
+void BoardFoc_StartMotorInit(void);
+
+/**
+ * @brief 毫秒级阻塞延时。
+ * @param ms 延时时间，单位 ms。
+ */
+void BoardFoc_DelayMs(uint32_t ms);
+
+/**
+ * @brief 读取相电流 ADC 原始值。
+ * @param current_ch 电流通道编号：0 为 U/A 相，1 为 V/B 相。
+ * @return ADC 原始采样值。
+ */
+int32_t BoardFoc_ReadPhaseCurrentRaw(int32_t current_ch);
+
+/**
+ * @brief 设置三相 PWM 比较值。
+ * @param duty_u U/A 相 TIM1 CH1 比较值。
+ * @param duty_v V/B 相 TIM1 CH2 比较值。
+ * @param duty_w W/C 相 TIM1 CH3 比较值。
+ */
+void BoardFoc_SetPwmDuty(uint32_t duty_u, uint32_t duty_v, uint32_t duty_w);
+
+/**
+ * @brief 获取母线电压。
+ * @return 母线电压，单位 V。
+ */
+float BoardFoc_GetVbusVoltage(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* BOARD_FOC_PORT_H */

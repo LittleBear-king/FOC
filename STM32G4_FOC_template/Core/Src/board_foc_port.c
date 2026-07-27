@@ -1,0 +1,196 @@
+/**
+ * @file board_foc_port.c
+ * @brief 当前 STM32G4 开发板的 SguanFOC 硬件移植实现。
+ *
+ * 这里集中处理与硬件强相关的操作：
+ * - OPAMP 启动与校准
+ * - ADC 注入采样与 VBUS DMA 采样启动
+ * - TIM1 三相互补 PWM 输出
+ * - TIM1 CH4 电流采样触发和 TIM6 VBUS 采样触发
+ *
+ * 注意：本文件只做“板级硬件边界”，不放 FOC 算法逻辑。
+ */
+
+#include "board_foc_port.h"
+
+#include <stdbool.h>
+
+#include "adc.h"
+#include "main.h"
+#include "opamp.h"
+#include "tim.h"
+
+#define BOARD_FOC_ADC_FULL_SCALE       4095.0f
+#define BOARD_FOC_ADC_VREF             3.3f
+#define BOARD_FOC_VBUS_DIVIDER_RATIO   26.0f
+
+/**
+ * @brief ADC2 regular + DMA 写入的母线电压原始值。
+ *
+ * 该变量由 DMA 后台更新，主循环/控制逻辑只读取它。
+ * 目前 DMA 长度为 1，因此不需要半满/满缓冲切换。
+ */
+static volatile uint16_t vbus_adc_raw;
+
+/** @brief 防止基础采样链路重复启动。 */
+static bool initial_started;
+
+/** @brief 防止三相 PWM 输出重复启动。 */
+static bool motor_pwm_started;
+
+/**
+ * @brief 统一检查 HAL 返回值。
+ * @param status HAL 函数返回状态。
+ *
+ * 外设启动失败时直接进入 Error_Handler，避免在采样或 PWM 未正确启动时继续运行。
+ */
+static void BoardFoc_RequireHalOk(HAL_StatusTypeDef status)
+{
+    if (status != HAL_OK) {
+        Error_Handler();
+    }
+}
+
+/**
+ * @brief 将 PWM 比较值限制在 TIM1 ARR 范围内。
+ * @param duty SguanFOC 输出的比较值。
+ * @return 不超过当前 TIM1 ARR 的比较值。
+ */
+static uint32_t BoardFoc_ClampDuty(uint32_t duty)
+{
+    const uint32_t pwm_period = __HAL_TIM_GET_AUTORELOAD(&htim1);
+
+    if (duty > pwm_period) {
+        return pwm_period;
+    }
+
+    return duty;
+}
+
+/**
+ * @brief 启动 FOC 运行前必须先启动的采样/触发链路。
+ *
+ * 启动顺序：
+ * 1. OPAMP 自校准并启动，保证电流采样前端可用。
+ * 2. ADC1/ADC2 自校准。
+ * 3. ADC2 regular DMA 启动，用 TIM6_TRGO 周期采样母线电压。
+ * 4. ADC1/ADC2 injected 启动，等待 TIM1_CC4 触发采样相电流。
+ * 5. TIM1 CH4 启动，产生电流采样触发点。
+ * 6. TIM6 启动，产生 VBUS 采样触发点。
+ *
+ * 这里不启动 CH1/2/3/1N/2N/3N 功率 PWM 输出。
+ */
+void BoardFoc_InitialInit(void)
+{
+    if (initial_started) {
+        return;
+    }
+
+    BoardFoc_RequireHalOk(HAL_OPAMP_SelfCalibrate(&hopamp1));
+    BoardFoc_RequireHalOk(HAL_OPAMP_SelfCalibrate(&hopamp2));
+    BoardFoc_RequireHalOk(HAL_OPAMP_SelfCalibrate(&hopamp3));
+
+    BoardFoc_RequireHalOk(HAL_OPAMP_Start(&hopamp1));
+    BoardFoc_RequireHalOk(HAL_OPAMP_Start(&hopamp2));
+    BoardFoc_RequireHalOk(HAL_OPAMP_Start(&hopamp3));
+
+    BoardFoc_RequireHalOk(HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED));
+    BoardFoc_RequireHalOk(HAL_ADCEx_Calibration_Start(&hadc2, ADC_SINGLE_ENDED));
+
+    BoardFoc_RequireHalOk(HAL_ADC_Start_DMA(&hadc2, (uint32_t *)&vbus_adc_raw, 1));
+    BoardFoc_RequireHalOk(HAL_ADCEx_InjectedStart_IT(&hadc1));
+    BoardFoc_RequireHalOk(HAL_ADCEx_InjectedStart_IT(&hadc2));
+
+    BoardFoc_RequireHalOk(HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_4));
+    BoardFoc_RequireHalOk(HAL_TIM_Base_Start(&htim6));
+
+    initial_started = true;
+}
+
+/**
+ * @brief 启动三相互补 PWM 输出。
+ *
+ * 在开启输出前先写入三相 50% 占空比。对于中心对齐互补 PWM，
+ * 三相同占空比近似对应零矢量，能减少启动瞬间的相间电压冲击。
+ */
+void BoardFoc_StartMotorInit(void)
+{
+    if (motor_pwm_started) {
+        return;
+    }
+
+    const uint32_t zero_vector_duty = (__HAL_TIM_GET_AUTORELOAD(&htim1) + 1U) / 2U;
+    BoardFoc_SetPwmDuty(zero_vector_duty, zero_vector_duty, zero_vector_duty);
+
+    BoardFoc_RequireHalOk(HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1));
+    BoardFoc_RequireHalOk(HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2));
+    BoardFoc_RequireHalOk(HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_3));
+    BoardFoc_RequireHalOk(HAL_TIMEx_PWMN_Start(&htim1, TIM_CHANNEL_1));
+    BoardFoc_RequireHalOk(HAL_TIMEx_PWMN_Start(&htim1, TIM_CHANNEL_2));
+    BoardFoc_RequireHalOk(HAL_TIMEx_PWMN_Start(&htim1, TIM_CHANNEL_3));
+
+    motor_pwm_started = true;
+}
+
+/**
+ * @brief 毫秒级阻塞延时。
+ * @param ms 延时时间，单位 ms。
+ */
+void BoardFoc_DelayMs(uint32_t ms)
+{
+    HAL_Delay(ms);
+}
+
+/**
+ * @brief 读取两电阻采样使用的相电流 ADC 原始值。
+ * @param current_ch 0 为 U/A 相，1 为 V/B 相。
+ * @return ADC injected data register 原始值。
+ *
+ * 通道映射：
+ * - 0 -> ADC1 JDR1：PA2 / ADC1_IN3 / OPAMP1_OUT
+ * - 1 -> ADC2 JDR1：PA6 / ADC2_IN3 / OPAMP2_OUT
+ */
+int32_t BoardFoc_ReadPhaseCurrentRaw(int32_t current_ch)
+{
+    switch (current_ch) {
+    case 0:
+        return (int32_t)hadc1.Instance->JDR1;
+    case 1:
+        return (int32_t)hadc2.Instance->JDR1;
+    default:
+        return 0;
+    }
+}
+
+/**
+ * @brief 写入 TIM1 三相 PWM 比较寄存器。
+ * @param duty_u U/A 相 CCR1。
+ * @param duty_v V/B 相 CCR2。
+ * @param duty_w W/C 相 CCR3。
+ */
+void BoardFoc_SetPwmDuty(uint32_t duty_u, uint32_t duty_v, uint32_t duty_w)
+{
+    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, BoardFoc_ClampDuty(duty_u));
+    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_2, BoardFoc_ClampDuty(duty_v));
+    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_3, BoardFoc_ClampDuty(duty_w));
+}
+
+/**
+ * @brief 将 VBUS ADC 原始值换算成母线电压。
+ * @return 母线电压，单位 V。
+ *
+ * 当前默认：
+ * - ADC 满量程：4095
+ * - VDDA：3.3 V
+ * - 母线分压比：26:1
+ *
+ * 这些值来自当前硬件设计阶段的估算。正式上板后，应使用万用表测量实际母线电压，
+ * 再校准 BOARD_FOC_ADC_VREF 和 BOARD_FOC_VBUS_DIVIDER_RATIO。
+ */
+float BoardFoc_GetVbusVoltage(void)
+{
+    const float adc_voltage = ((float)vbus_adc_raw / BOARD_FOC_ADC_FULL_SCALE) *
+                              BOARD_FOC_ADC_VREF;
+
+    return adc_voltage * BOARD_FOC_VBUS_DIVIDER_RATIO;
+}
