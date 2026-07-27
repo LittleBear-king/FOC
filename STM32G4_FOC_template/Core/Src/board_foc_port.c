@@ -25,12 +25,17 @@
 #define BOARD_FOC_VBUS_DIVIDER_RATIO   26.0f
 
 /**
- * @brief ADC2 regular + DMA 写入的母线电压原始值。
+ * @brief ADC 调试观察变量。
  *
- * 该变量由 DMA 后台更新，主循环/控制逻辑只读取它。
- * 目前 DMA 长度为 1，因此不需要半满/满缓冲切换。
+ * 电流 raw 值在 HAL_ADCEx_InjectedConvCpltCallback() 中更新；
+ * VBUS raw 值由 ADC2 regular DMA 更新。
  */
-static volatile uint16_t vbus_adc_raw;
+volatile uint16_t BoardFoc_DebugCurrentU_Raw;
+volatile uint16_t BoardFoc_DebugCurrentV_Raw;
+volatile uint16_t BoardFoc_DebugCurrentW_Raw;
+volatile uint16_t BoardFoc_DebugVbus_Raw;
+volatile float BoardFoc_DebugVbus_Voltage;
+volatile uint32_t BoardFoc_DebugUpdateCount;
 
 /** @brief 防止基础采样链路重复启动。 */
 static bool initial_started;
@@ -97,10 +102,12 @@ void BoardFoc_InitialInit(void)
     BoardFoc_RequireHalOk(HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED));
     BoardFoc_RequireHalOk(HAL_ADCEx_Calibration_Start(&hadc2, ADC_SINGLE_ENDED));
 
-    BoardFoc_RequireHalOk(HAL_ADC_Start_DMA(&hadc2, (uint32_t *)&vbus_adc_raw, 1));
+    BoardFoc_RequireHalOk(HAL_ADC_Start_DMA(&hadc2, (uint32_t *)&BoardFoc_DebugVbus_Raw, 1));
     BoardFoc_RequireHalOk(HAL_ADCEx_InjectedStart_IT(&hadc1));
-    BoardFoc_RequireHalOk(HAL_ADCEx_InjectedStart_IT(&hadc2));
+    BoardFoc_RequireHalOk(HAL_ADCEx_InjectedStart(&hadc2));
 
+    TIM1->CCR4 = __HAL_TIM_GET_AUTORELOAD(&htim1) - 1U;
+    BoardFoc_RequireHalOk(HAL_TIM_Base_Start(&htim1));
     BoardFoc_RequireHalOk(HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_4));
     BoardFoc_RequireHalOk(HAL_TIM_Base_Start(&htim6));
 
@@ -142,6 +149,26 @@ void BoardFoc_DelayMs(uint32_t ms)
 }
 
 /**
+ * @brief ADC 注入组转换完成回调。
+ * @param hadc 触发回调的 ADC 句柄。
+ *
+ * 电流采样由 TIM1_CC4 触发，因此这里锁存到的 U/V/W 原始值来自 PWM 周期内的
+ * 正常采样点，而不是主循环中的异步读取。
+ */
+void HAL_ADCEx_InjectedConvCpltCallback(ADC_HandleTypeDef *hadc)
+{
+    if (hadc != &hadc1) {
+        return;
+    }
+
+    BoardFoc_DebugCurrentU_Raw = (uint16_t)hadc1.Instance->JDR1;
+    BoardFoc_DebugCurrentV_Raw = (uint16_t)hadc2.Instance->JDR1;
+    BoardFoc_DebugCurrentW_Raw = (uint16_t)hadc1.Instance->JDR2;
+    BoardFoc_DebugVbus_Voltage = BoardFoc_GetVbusVoltage();
+    BoardFoc_DebugUpdateCount++;
+}
+
+/**
  * @brief 读取两电阻采样使用的相电流 ADC 原始值。
  * @param current_ch 0 为 U/A 相，1 为 V/B 相。
  * @return ADC injected data register 原始值。
@@ -154,9 +181,9 @@ int32_t BoardFoc_ReadPhaseCurrentRaw(int32_t current_ch)
 {
     switch (current_ch) {
     case 0:
-        return (int32_t)hadc1.Instance->JDR1;
+        return (int32_t)BoardFoc_DebugCurrentU_Raw;
     case 1:
-        return (int32_t)hadc2.Instance->JDR1;
+        return (int32_t)BoardFoc_DebugCurrentV_Raw;
     default:
         return 0;
     }
@@ -189,7 +216,7 @@ void BoardFoc_SetPwmDuty(uint32_t duty_u, uint32_t duty_v, uint32_t duty_w)
  */
 float BoardFoc_GetVbusVoltage(void)
 {
-    const float adc_voltage = ((float)vbus_adc_raw / BOARD_FOC_ADC_FULL_SCALE) *
+    const float adc_voltage = ((float)BoardFoc_DebugVbus_Raw / BOARD_FOC_ADC_FULL_SCALE) *
                               BOARD_FOC_ADC_VREF;
 
     return adc_voltage * BOARD_FOC_VBUS_DIVIDER_RATIO;

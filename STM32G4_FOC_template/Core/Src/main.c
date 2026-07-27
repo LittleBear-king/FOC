@@ -29,6 +29,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "board_foc_port.h"
 
 /* USER CODE END Includes */
 
@@ -106,6 +107,7 @@ int main(void)
   MX_OPAMP3_Init();
   MX_TIM6_Init();
   /* USER CODE BEGIN 2 */
+  BoardFoc_InitialInit();
 
   /* USER CODE END 2 */
 

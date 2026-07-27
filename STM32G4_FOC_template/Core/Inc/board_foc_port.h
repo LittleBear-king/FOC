@@ -53,6 +53,36 @@ void BoardFoc_SetPwmDuty(uint32_t duty_u, uint32_t duty_v, uint32_t duty_w);
  */
 float BoardFoc_GetVbusVoltage(void);
 
+/**
+ * @brief ADC 调试观察变量：U/A 相电流原始值，来自 ADC1 JDR1。
+ */
+extern volatile uint16_t BoardFoc_DebugCurrentU_Raw;
+
+/**
+ * @brief ADC 调试观察变量：V/B 相电流原始值，来自 ADC2 JDR1。
+ */
+extern volatile uint16_t BoardFoc_DebugCurrentV_Raw;
+
+/**
+ * @brief ADC 调试观察变量：W/C 相电流原始值，来自 ADC1 JDR2。
+ */
+extern volatile uint16_t BoardFoc_DebugCurrentW_Raw;
+
+/**
+ * @brief ADC 调试观察变量：母线电压原始值，来自 ADC2 regular DMA。
+ */
+extern volatile uint16_t BoardFoc_DebugVbus_Raw;
+
+/**
+ * @brief ADC 调试观察变量：母线电压换算值，单位 V。
+ */
+extern volatile float BoardFoc_DebugVbus_Voltage;
+
+/**
+ * @brief ADC 调试观察变量：注入组采样完成计数，用于确认 PWM 触发采样正在运行。
+ */
+extern volatile uint32_t BoardFoc_DebugUpdateCount;
+
 #ifdef __cplusplus
 }
 #endif
