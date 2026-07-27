@@ -11,9 +11,6 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS ON)
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS ON)
 
 
 # Define the build type
@@ -31,8 +28,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 project(${CMAKE_PROJECT_NAME})
 message("Build type: " ${CMAKE_BUILD_TYPE})
 
-# Enable CMake support for ASM, C and C++ languages
-enable_language(C CXX ASM)
+# Enable CMake support for ASM and C languages
+enable_language(C ASM)
 
 # Create an executable object type
 add_executable(${CMAKE_PROJECT_NAME})
@@ -47,53 +44,17 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
-    Odriver/Drivers/STM32/stm32_gpio.cpp
-    Odriver/Drivers/STM32/stm32_spi_arbiter.cpp
-    Odriver/Drivers/STM32/stm32_system.cpp
-    Odriver/Drivers/KTH7824/kth7824.c
-    Odriver/Platform/Storage/nvm_flash.c
-    Odriver/Platform/CANopen/canopen.cpp
-    Odriver/Platform/CANopen/canopen_driver.c
-    Middlewares/Third_Party/CANopenNode/CANopen.c
-    Middlewares/Third_Party/CANopenNode/301/CO_NMT_Heartbeat.c
-    Middlewares/Third_Party/CANopenNode/301/CO_Emergency.c
-    Middlewares/Third_Party/CANopenNode/301/CO_SDOserver.c
-    Middlewares/Third_Party/CANopenNode/301/CO_PDO.c
-    Middlewares/Third_Party/CANopenNode/301/CO_ODinterface.c
-    Middlewares/Third_Party/CANopenNode/301/CO_fifo.c
-    Tools/CANopenOD/generated/OD.c
-    Odriver/MotorControl/axis.cpp
-    Odriver/MotorControl/controller.cpp
-    Odriver/MotorControl/encoder.cpp
-    Odriver/MotorControl/endstop.cpp
-    Odriver/MotorControl/foc.cpp
-    Odriver/MotorControl/mechanical_brake.cpp
-    Odriver/MotorControl/motor.cpp
-    Odriver/MotorControl/open_loop_controller.cpp
-    Odriver/MotorControl/sensorless_estimator.cpp
-    Odriver/MotorControl/thermistor.cpp
-    Odriver/MotorControl/trapTraj.cpp
-    Odriver/MotorControl/utils.cpp
-    Odriver/Platform/application.cpp
-    Odriver/Platform/stm32g431.cpp
+    # Add user sources here
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
-    Tools/CANopenOD/generated
-    Odriver/Drivers/KTH7824
-    Odriver
-    Odriver/Platform
-    Odriver/Platform/CANopen
-    Odriver/MotorControl
-    Middlewares/Third_Party/CANopenNode
+    # Add user defined include paths
 )
 
 # Add project symbols (macros)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
-    ARM_MATH_CM4
-    __FPU_PRESENT=1
-    __TARGET_FPU_VFP
+    # Add user defined symbols
 )
 
 # Remove wrong libob.a library dependency when using cpp files

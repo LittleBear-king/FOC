@@ -6,13 +6,12 @@
   ******************************************************************************
   * @attention
   *
-  * <h2><center>&copy; Copyright (c) 2019 STMicroelectronics.
-  * All rights reserved.</center></h2>
+  * Copyright (c) 2019 STMicroelectronics.
+  * All rights reserved.
   *
-  * This software component is licensed by ST under BSD 3-Clause license,
-  * the "License"; You may not use this file except in compliance with the
-  * License. You may obtain a copy of the License at:
-  *                        opensource.org/licenses/BSD-3-Clause
+  * This software is licensed under terms that can be found in the LICENSE file
+  * in the root directory of this software component.
+  * If no LICENSE file comes with this software, it is provided AS-IS.
   *
   ******************************************************************************
   */
@@ -263,11 +262,11 @@ typedef struct
   * @}
   */
 
-/** @defgroup OPAMP_LL_EC_INTERNAL_OUPUT_MODE OPAMP internal output mode
+/** @defgroup OPAMP_LL_EC_INTERNAL_OUTPUT_MODE OPAMP internal output mode
   * @{
   */
-#define LL_OPAMP_INTERNAL_OUPUT_DISABLED       (0x00000000UL)         /*!< OPAMP internal output to ADC disabled. */
-#define LL_OPAMP_INTERNAL_OUPUT_ENABLED        OPAMP_CSR_OPAMPINTEN   /*!< OPAMP internal output to ADC enabled.
+#define LL_OPAMP_INTERNAL_OUTPUT_DISABLED     (0x00000000UL)          /*!< OPAMP internal output to ADC disabled. */
+#define LL_OPAMP_INTERNAL_OUTPUT_ENABLED      OPAMP_CSR_OPAMPINTEN    /*!< OPAMP internal output to ADC enabled.
                                                                              - OPAMP1 internal output is connected to ADC1/Channel13
                                                                              - OPAMP2 internal output is connected to ADC2/Channel16
                                                                              - OPAMP3 internal output is connected to ADC2/Channel18 & ADC3/Channel13
@@ -275,6 +274,11 @@ typedef struct
                                                                              - OPAMP5 internal output is connected to ADC5/Channel3
                                                                              - OPAMP6 internal output is connected to ADC4/Channel17
                                                                            Note: On this STM32 series, all OPAMPx are not available on all devices. Refer to device datasheet for more details */
+
+/* Legacy definition kept for compatibility */
+#define LL_OPAMP_INTERNAL_OUPUT_DISABLED      LL_OPAMP_INTERNAL_OUTPUT_DISABLED
+#define LL_OPAMP_INTERNAL_OUPUT_ENABLED       LL_OPAMP_INTERNAL_OUTPUT_ENABLED
+
 /**
   * @}
   */
@@ -329,7 +333,7 @@ typedef struct
   */
 
 /** @defgroup OPAMP_LL_EC_HW_DELAYS  Definitions of OPAMP hardware constraints delays
-  * @note   Only OPAMP IP HW delays are defined in OPAMP LL driver driver,
+  * @note   Only OPAMP peripheral HW delays are defined in OPAMP LL driver driver,
   *         not timeout values.
   *         For details on delays values, refer to descriptions in source code
   *         above each literal definition.
@@ -520,7 +524,7 @@ __STATIC_INLINE uint32_t LL_OPAMP_GetPGAGain(OPAMP_TypeDef *OPAMPx)
   * @rmtoll CSR      HIGHSPEEDEN     LL_OPAMP_SetPowerMode
   * @param  OPAMPx OPAMP instance
   * @param  PowerMode This parameter can be one of the following values:
-  *         @arg @ref LL_OPAMP_POWERMODE_NORMAL
+  *         @arg @ref LL_OPAMP_POWERMODE_NORMALSPEED
   *         @arg @ref LL_OPAMP_POWERMODE_HIGHSPEED
   * @retval None
   */
@@ -535,7 +539,7 @@ __STATIC_INLINE void LL_OPAMP_SetPowerMode(OPAMP_TypeDef *OPAMPx, uint32_t Power
   * @rmtoll CSR      HIGHSPEEDEN     LL_OPAMP_GetPowerMode
   * @param  OPAMPx OPAMP instance
   * @retval Returned value can be one of the following values:
-  *         @arg @ref LL_OPAMP_POWERMODE_NORMAL
+  *         @arg @ref LL_OPAMP_POWERMODE_NORMALSPEED
   *         @arg @ref LL_OPAMP_POWERMODE_HIGHSPEED
   */
 __STATIC_INLINE uint32_t LL_OPAMP_GetPowerMode(OPAMP_TypeDef *OPAMPx)
@@ -730,8 +734,8 @@ __STATIC_INLINE uint32_t LL_OPAMP_GetInputsMuxMode(OPAMP_TypeDef *OPAMPx)
   * @rmtoll CSR      OPAMPINTEN     LL_OPAMP_SetInternalOutput
   * @param  OPAMPx OPAMP instance
   * @param  InternalOutput This parameter can be one of the following values:
-  *         @arg @ref LL_OPAMP_INTERNAL_OUPUT_DISABLED
-  *         @arg @ref LL_OPAMP_INTERNAL_OUPUT_ENABLED
+  *         @arg @ref LL_OPAMP_INTERNAL_OUTPUT_DISABLED
+  *         @arg @ref LL_OPAMP_INTERNAL_OUTPUT_ENABLED
   * @retval None
   */
 __STATIC_INLINE void LL_OPAMP_SetInternalOutput(OPAMP_TypeDef *OPAMPx, uint32_t InternalOutput)
@@ -744,8 +748,8 @@ __STATIC_INLINE void LL_OPAMP_SetInternalOutput(OPAMP_TypeDef *OPAMPx, uint32_t 
   * @rmtoll CSR      OPAMPINTEN     LL_OPAMP_GetInternalOutput
   * @param  OPAMPx OPAMP instance
   * @retval Returned value can be one of the following values:
-  *         @arg @ref LL_OPAMP_INTERNAL_OUPUT_DISABLED
-  *         @arg @ref LL_OPAMP_INTERNAL_OUPUT_ENABLED
+  *         @arg @ref LL_OPAMP_INTERNAL_OUTPUT_DISABLED
+  *         @arg @ref LL_OPAMP_INTERNAL_OUTPUT_ENABLED
   */
 __STATIC_INLINE uint32_t LL_OPAMP_GetInternalOutput(OPAMP_TypeDef *OPAMPx)
 {
@@ -998,7 +1002,7 @@ __STATIC_INLINE uint32_t LL_OPAMP_IsTimerMuxLocked(OPAMP_TypeDef *OPAMPx)
   */
 
 ErrorStatus LL_OPAMP_DeInit(OPAMP_TypeDef *OPAMPx);
-ErrorStatus LL_OPAMP_Init(OPAMP_TypeDef *OPAMPx, LL_OPAMP_InitTypeDef *OPAMP_InitStruct);
+ErrorStatus LL_OPAMP_Init(OPAMP_TypeDef *OPAMPx, const LL_OPAMP_InitTypeDef *OPAMP_InitStruct);
 void        LL_OPAMP_StructInit(LL_OPAMP_InitTypeDef *OPAMP_InitStruct);
 
 /**
@@ -1026,4 +1030,3 @@ void        LL_OPAMP_StructInit(LL_OPAMP_InitTypeDef *OPAMP_InitStruct);
 
 #endif /* STM32G4xx_LL_OPAMP_H */
 
-/************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/
