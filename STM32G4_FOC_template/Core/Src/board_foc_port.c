@@ -21,9 +21,7 @@
 #include "main.h"
 #include "opamp.h"
 #include "spi.h"
-/* FOC_BRINGUP_TEST BEGIN: temporary call path from ADC ISR to SguanFOC high loop. */
 #include "SguanFOC.h"
-/* FOC_BRINGUP_TEST END */
 #include "tim.h"
 
 #define BOARD_FOC_ADC_FULL_SCALE       4095.0f
@@ -31,7 +29,7 @@
 #define BOARD_FOC_VBUS_DIVIDER_RATIO   26.0f
 #define BOARD_FOC_MIN_VALID_VBUS       1.0f
 #define BOARD_FOC_ENCODER_SAMPLE_PERIOD_S  (5.0e-5f)
-#define BOARD_FOC_ENCODER_POLE_PAIRS       (7.0f)
+#define BOARD_FOC_ENCODER_POLE_PAIRS       (14.0f)
 #define BOARD_FOC_ENCODER_SPI_TIMEOUT_MS   (2U)
 
 /**
@@ -47,15 +45,6 @@ volatile uint16_t BoardFoc_DebugVbus_Raw;
 volatile float BoardFoc_DebugVbus_Voltage;
 volatile uint32_t BoardFoc_DebugUpdateCount;
 
-/* FOC_BRINGUP_TEST BEGIN: KTH7824 encoder debug observation, remove after encoder bring-up passes. */
-volatile uint16_t BoardFoc_DebugEncoderRawAngle;
-volatile float BoardFoc_DebugEncoderMechanicalRad;
-volatile float BoardFoc_DebugEncoderMechanicalSpeedRadS;
-volatile uint32_t BoardFoc_DebugEncoderSampleCount;
-volatile uint32_t BoardFoc_DebugEncoderErrorCount;
-volatile uint8_t BoardFoc_DebugEncoderValid;
-/* FOC_BRINGUP_TEST END */
-
 /** @brief 防止基础采样链路重复启动。 */
 static bool initial_started;
 
@@ -67,12 +56,6 @@ static kth7824_t board_foc_encoder;
 
 /** @brief Prevents repeated KTH7824 state initialization. */
 static bool board_foc_encoder_started;
-
-/* FOC_BRINGUP_TEST BEGIN: dry-run gates, remove after high-loop bring-up passes. */
-static bool motor_pwm_output_allowed;
-
-static bool high_loop_allowed;
-/* FOC_BRINGUP_TEST END */
 
 /**
  * @brief 统一检查 HAL 返回值。
@@ -211,23 +194,11 @@ static void BoardFoc_InitEncoder(void)
  */
 static bool BoardFoc_UpdateEncoder(float elapsed_s)
 {
-    bool ok;
-
     if (!board_foc_encoder_started) {
         BoardFoc_InitEncoder();
     }
 
-    ok = kth7824_update_elapsed_s(&board_foc_encoder, elapsed_s);
-
-    BoardFoc_DebugEncoderRawAngle = board_foc_encoder.raw_angle;
-    BoardFoc_DebugEncoderMechanicalRad = board_foc_encoder.mechanical_angle_rad;
-    BoardFoc_DebugEncoderMechanicalSpeedRadS =
-        board_foc_encoder.mechanical_speed_rad_s;
-    BoardFoc_DebugEncoderSampleCount = board_foc_encoder.sample_count;
-    BoardFoc_DebugEncoderErrorCount = board_foc_encoder.error_count;
-    BoardFoc_DebugEncoderValid = (ok && board_foc_encoder.valid) ? 1U : 0U;
-
-    return ok;
+    return kth7824_update_elapsed_s(&board_foc_encoder, elapsed_s);
 }
 
 /**
@@ -290,18 +261,6 @@ void BoardFoc_InitialInit(void)
     initial_started = true;
 }
 
-/* FOC_BRINGUP_TEST BEGIN: dry-run gate control, remove after high-loop bring-up passes. */
-void BoardFoc_SetMotorPwmOutputAllowed(uint8_t allowed)
-{
-    motor_pwm_output_allowed = (allowed != 0U);
-}
-
-void BoardFoc_SetHighLoopAllowed(uint8_t allowed)
-{
-    high_loop_allowed = (allowed != 0U);
-}
-/* FOC_BRINGUP_TEST END */
-
 /**
  * @brief 启动三相互补 PWM 输出。
  *
@@ -310,11 +269,6 @@ void BoardFoc_SetHighLoopAllowed(uint8_t allowed)
  */
 void BoardFoc_StartMotorInit(void)
 {
-    /* FOC_BRINGUP_TEST: keep power PWM outputs disabled during high-loop dry run. */
-    if (!motor_pwm_output_allowed) {
-        return;
-    }
-
     if (motor_pwm_started) {
         return;
     }
@@ -360,12 +314,10 @@ void HAL_ADCEx_InjectedConvCpltCallback(ADC_HandleTypeDef *hadc)
     BoardFoc_DebugVbus_Voltage = BoardFoc_GetVbusVoltage();
     BoardFoc_DebugUpdateCount++;
 
-    /* FOC_BRINGUP_TEST BEGIN: dry-run SguanFOC high loop from the PWM-triggered ADC ISR. */
     Sguan.foc.Real_VBUS = BoardFoc_DebugVbus_Voltage;
-    if (high_loop_allowed && (BoardFoc_DebugVbus_Voltage >= BOARD_FOC_MIN_VALID_VBUS)) {
+    if (BoardFoc_DebugVbus_Voltage >= BOARD_FOC_MIN_VALID_VBUS) {
         SguanFOC_High_Loop();
     }
-    /* FOC_BRINGUP_TEST END */
 }
 
 /**
@@ -431,10 +383,3 @@ float BoardFoc_ReadEncoderMechanicalRad(void)
     (void)BoardFoc_UpdateEncoder(BOARD_FOC_ENCODER_SAMPLE_PERIOD_S);
     return board_foc_encoder.mechanical_angle_rad;
 }
-
-/* FOC_BRINGUP_TEST BEGIN: KTH7824 encoder debug observation, remove after encoder bring-up passes. */
-void BoardFoc_UpdateEncoderDebug(void)
-{
-    (void)BoardFoc_UpdateEncoder(0.001f);
-}
-/* FOC_BRINGUP_TEST END */

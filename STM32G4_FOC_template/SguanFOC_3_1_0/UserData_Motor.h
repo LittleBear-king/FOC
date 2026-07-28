@@ -26,16 +26,16 @@ static inline void User_Motor_Init(SguanFOC_System_STRUCT *user){
     user->foc.Uq_in = 0.0f;                         // (float)实际输入的Q轴电压
 
     // 2.Sguan.motor参数设计(电机个性化配置)
-    user->motor.identify.Rs = 0.19067f;             // (float)相线电阻_默认参数
-    user->motor.identify.Ld = 0.0000519338f;        // (float)D轴电感_默认参数
-    user->motor.identify.Lq = 0.0000519338f;        // (float)Q轴电感_默认参数
+    user->motor.identify.Rs = 0.037f;               // (float)WGG6013-9 每相电阻，0.074Ω 相间 / 2
+    user->motor.identify.Ld = 0.000023f;            // (float)WGG6013-9 D轴初值，0.046mH 相间 / 2
+    user->motor.identify.Lq = 0.000023f;            // (float)WGG6013-9 Q轴初值，0.046mH 相间 / 2
     
-    user->motor.identify.Flux = 0.00028043f;        // (float)电机磁链_默认参数
-    user->motor.identify.B = 0.00028043f;           // (float)粘性阻尼_默认参数
-    user->motor.identify.J = 0.00028043f;           // (float)转动惯量_默认参数
+    user->motor.identify.Flux = 0.00353f;           // (float)由额定速度常数估算的电机侧磁链初值
+    user->motor.identify.B = 0.00028043f;           // (float)数据表未给出，保留为待辨识初值
+    user->motor.identify.J = 0.00028043f;           // (float)数据表未给出，保留为待辨识初值
     /* ====================================== 分割线 =================================== */
-    user->motor.Poles = 7;                          // (uint8_t)电机的极对数
-    user->motor.VBUS = 12.0f;                       // (float)标定的母线电压
+    user->motor.Poles = 14;                         // (uint8_t)WGG6013-9 极对数
+    user->motor.VBUS = 12.0f;                       // (float)当前低压调试母线电压
     
     user->motor.Motor_Dir = 1;                      // (int8_t)电机方向1->正向，负1->负向
     user->motor.Encoder_Dir = -1;                   // (int8_t)Q轴电感_默认参数
@@ -51,16 +51,16 @@ static inline void User_Motor_Init(SguanFOC_System_STRUCT *user){
     user->motor.Sampling_Rs = 0.005f;               // (float)采样电阻的大小
 
     // 3.Sguan.safe参数设计(维护驱动器安全)
-    user->safe.VBUS_MAX = 14.0f;                    // (float)母线电压值波动MAX阈值
-    user->safe.VBUS_MIM = 10.0f;                    // (float)母线电压值波动MIN阈值
+    user->safe.VBUS_MAX = 14.0f;                    // (float)12V 低压调试母线过压阈值
+    user->safe.VBUS_MIM = 8.0f;                     // (float)12V 低压调试母线欠压阈值
     user->safe.VBUS_watchdog_limit = 1000;          // (uint32_t)看门狗
 
-    user->safe.Temp_MAX = 60.0f;                    // (float)驱动器允许最大温度
+    user->safe.Temp_MAX = 65.0f;                    // (float)WGG6013-9 工作温度上限
     user->safe.Temp_MIN = -20.0f;                   // (float)驱动器允许最小温度
     user->safe.Temp_watchdog_limit = 1000;          // (uint32_t)看门狗
 
-    user->safe.Dcur_MAX = 60.0f;                    // (float)电机最大电流D轴限制
-    user->safe.Qcur_MAX = 60.0f;                    // (float)电机最大电流Q轴限制
+    user->safe.Dcur_MAX = 15.0f;                    // (float)按 13.8A 额定电流设置的初始D轴限制
+    user->safe.Qcur_MAX = 15.0f;                    // (float)按 13.8A 额定电流设置的初始Q轴限制
     user->safe.DQcur_watchdog_limit = 1000;         // (uint32_t)看门狗
 
     user->safe.Current_limit = 0.5f;                // (float)电机->电流状态机判断的电流范围

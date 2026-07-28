@@ -26,20 +26,6 @@ void BoardFoc_InitialInit(void);
  */
 void BoardFoc_StartMotorInit(void);
 
-/* FOC_BRINGUP_TEST BEGIN: dry-run gates, remove after high-loop bring-up passes. */
-/**
- * @brief Set whether BoardFoc_StartMotorInit() is allowed to enable TIM1 power PWM outputs.
- * @param allowed 0 keeps power PWM outputs blocked; non-zero allows them on a later start request.
- */
-void BoardFoc_SetMotorPwmOutputAllowed(uint8_t allowed);
-
-/**
- * @brief Set whether the ADC injected callback is allowed to run SguanFOC_High_Loop().
- * @param allowed 0 keeps the high loop blocked; non-zero runs it after each ADC1 injected sample.
- */
-void BoardFoc_SetHighLoopAllowed(uint8_t allowed);
-/* FOC_BRINGUP_TEST END */
-
 /**
  * @brief 毫秒级阻塞延时。
  * @param ms 延时时间，单位 ms。
@@ -72,16 +58,6 @@ float BoardFoc_GetVbusVoltage(void);
  * @return Mechanical angle in rad, wrapped to 0~2*pi when the encoder is valid.
  */
 float BoardFoc_ReadEncoderMechanicalRad(void);
-
-/* FOC_BRINGUP_TEST BEGIN: KTH7824 encoder debug observation, remove after encoder bring-up passes. */
-void BoardFoc_UpdateEncoderDebug(void);
-extern volatile uint16_t BoardFoc_DebugEncoderRawAngle;
-extern volatile float BoardFoc_DebugEncoderMechanicalRad;
-extern volatile float BoardFoc_DebugEncoderMechanicalSpeedRadS;
-extern volatile uint32_t BoardFoc_DebugEncoderSampleCount;
-extern volatile uint32_t BoardFoc_DebugEncoderErrorCount;
-extern volatile uint8_t BoardFoc_DebugEncoderValid;
-/* FOC_BRINGUP_TEST END */
 
 /**
  * @brief ADC 调试观察变量：U/A 相电流原始值，来自 ADC1 JDR1。

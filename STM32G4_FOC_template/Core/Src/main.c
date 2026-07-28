@@ -31,9 +31,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "board_foc_port.h"
-/* FOC_BRINGUP_TEST BEGIN: temporary SguanFOC bring-up entry points. */
 #include "SguanFOC.h"
-/* FOC_BRINGUP_TEST END */
 
 /* USER CODE END Includes */
 
@@ -49,28 +47,12 @@
 
 /* Private macro -------------------------------------------------------------*/
 /* USER CODE BEGIN PM */
-/* FOC_BRINGUP_TEST BEGIN: remove after phase-current direction bring-up passes. */
-#define FOC_BRINGUP_TEST_ROTATE        (0U)
-#define FOC_BRINGUP_TEST_ALPHA_VECTOR  (1U)
-#define FOC_BRINGUP_TEST_BETA_VECTOR   (2U)
-
-#define FOC_BRINGUP_TEST_MODE          FOC_BRINGUP_TEST_ALPHA_VECTOR
-
-#define FOC_BRINGUP_STATIC_VECTOR_V    (1.5f)
-#define FOC_BRINGUP_ROTATE_UQ_V        (2.0f)
-#define FOC_BRINGUP_ROTATE_SPEED_RAD_S (5.0f)
-#define FOC_BRINGUP_MIN_VBUS_TO_RUN_V  (999.0f) /* FOC_BRINGUP_TEST: keep torque disabled while checking encoder. */
-/* FOC_BRINGUP_TEST END */
 
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-/* FOC_BRINGUP_TEST BEGIN: remove after low-voltage PWM output bring-up passes. */
-static uint8_t foc_bringup_power_pwm_started;
-static uint32_t foc_bringup_encoder_last_update_ms;
-/* FOC_BRINGUP_TEST END */
 
 /* USER CODE END PV */
 
@@ -128,12 +110,8 @@ int main(void)
   MX_TIM6_Init();
   MX_SPI3_Init();
   /* USER CODE BEGIN 2 */
-  /* FOC_BRINGUP_TEST BEGIN: dry-run SguanFOC without enabling TIM1 power PWM outputs. */
-  BoardFoc_SetMotorPwmOutputAllowed(0U);
-  BoardFoc_SetHighLoopAllowed(0U);
   BoardFoc_InitialInit();
   Sguan.Func_Start();
-  /* FOC_BRINGUP_TEST END */
 
   /* USER CODE END 2 */
 
@@ -144,47 +122,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    /* FOC_BRINGUP_TEST BEGIN: low-voltage power PWM output bring-up. */
     SguanFOC_main_Loop();
-
-    if ((HAL_GetTick() - foc_bringup_encoder_last_update_ms) >= 1U) {
-      BoardFoc_UpdateEncoderDebug();
-      foc_bringup_encoder_last_update_ms = HAL_GetTick();
-    }
-
-    if (!foc_bringup_power_pwm_started &&
-        (Sguan.status >= MOTOR_STATUS_IDLE) &&
-        (Sguan.status < MOTOR_STATUS_ENCODER_ERROR) &&
-        (BoardFoc_GetVbusVoltage() >= FOC_BRINGUP_MIN_VBUS_TO_RUN_V)) {
-      Sguan.foc.Ud_in = 0.0f;
-      Sguan.foc.Uq_in = 0.0f;
-      Sguan.foc.Target_Id = 0.0f;
-      Sguan.foc.Target_Iq = 0.0f;
-      Sguan.foc.Real_VBUS = BoardFoc_GetVbusVoltage();
-      Sguan.foc.Target_Pos = 0.0f;
-
-#if FOC_BRINGUP_TEST_MODE == FOC_BRINGUP_TEST_ALPHA_VECTOR
-      Sguan.foc.Ud_in = FOC_BRINGUP_STATIC_VECTOR_V;
-      Sguan.foc.Target_VF_Uq = 0.0f;
-      Sguan.foc.Target_Speed = 0.0f;
-#elif FOC_BRINGUP_TEST_MODE == FOC_BRINGUP_TEST_BETA_VECTOR
-      Sguan.foc.Ud_in = 0.0f;
-      Sguan.foc.Target_VF_Uq = FOC_BRINGUP_STATIC_VECTOR_V;
-      Sguan.foc.Target_Speed = 0.0f;
-#elif FOC_BRINGUP_TEST_MODE == FOC_BRINGUP_TEST_ROTATE
-      Sguan.foc.Ud_in = 0.0f;
-      Sguan.foc.Target_VF_Uq = FOC_BRINGUP_ROTATE_UQ_V;
-      Sguan.foc.Target_Speed = FOC_BRINGUP_ROTATE_SPEED_RAD_S;
-#else
-#error "Unsupported FOC_BRINGUP_TEST_MODE"
-#endif
-
-      BoardFoc_SetMotorPwmOutputAllowed(1U);
-      BoardFoc_StartMotorInit();
-      BoardFoc_SetHighLoopAllowed(1U);
-      foc_bringup_power_pwm_started = 1U;
-    }
-    /* FOC_BRINGUP_TEST END */
   }
   /* USER CODE END 3 */
 }
