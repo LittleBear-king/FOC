@@ -68,6 +68,22 @@ void BoardFoc_SetPwmDuty(uint32_t duty_u, uint32_t duty_v, uint32_t duty_w);
 float BoardFoc_GetVbusVoltage(void);
 
 /**
+ * @brief Read the KTH7824 absolute encoder mechanical angle.
+ * @return Mechanical angle in rad, wrapped to 0~2*pi when the encoder is valid.
+ */
+float BoardFoc_ReadEncoderMechanicalRad(void);
+
+/* FOC_BRINGUP_TEST BEGIN: KTH7824 encoder debug observation, remove after encoder bring-up passes. */
+void BoardFoc_UpdateEncoderDebug(void);
+extern volatile uint16_t BoardFoc_DebugEncoderRawAngle;
+extern volatile float BoardFoc_DebugEncoderMechanicalRad;
+extern volatile float BoardFoc_DebugEncoderMechanicalSpeedRadS;
+extern volatile uint32_t BoardFoc_DebugEncoderSampleCount;
+extern volatile uint32_t BoardFoc_DebugEncoderErrorCount;
+extern volatile uint8_t BoardFoc_DebugEncoderValid;
+/* FOC_BRINGUP_TEST END */
+
+/**
  * @brief ADC 调试观察变量：U/A 相电流原始值，来自 ADC1 JDR1。
  */
 extern volatile uint16_t BoardFoc_DebugCurrentU_Raw;

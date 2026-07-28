@@ -77,7 +77,7 @@ static inline int32_t User_ReadADC_Raw(int32_t Current_CH)
  */
 static inline float User_Encoder_ReadRad(void)
 {
-    return 0.0f;
+    return BoardFoc_ReadEncoderMechanicalRad();
 }
 
 /**

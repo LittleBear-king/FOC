@@ -49,6 +49,7 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Src/board_foc_port.c
+    Core/Src/kth7824.c
     ${SGUAN_FOC_SOURCES}
 )
 

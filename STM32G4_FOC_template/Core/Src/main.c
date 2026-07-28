@@ -24,6 +24,7 @@
 #include "dma.h"
 #include "fmac.h"
 #include "opamp.h"
+#include "spi.h"
 #include "tim.h"
 #include "gpio.h"
 
@@ -58,7 +59,7 @@
 #define FOC_BRINGUP_STATIC_VECTOR_V    (1.5f)
 #define FOC_BRINGUP_ROTATE_UQ_V        (2.0f)
 #define FOC_BRINGUP_ROTATE_SPEED_RAD_S (5.0f)
-#define FOC_BRINGUP_MIN_VBUS_TO_RUN_V  (10.0f)
+#define FOC_BRINGUP_MIN_VBUS_TO_RUN_V  (999.0f) /* FOC_BRINGUP_TEST: keep torque disabled while checking encoder. */
 /* FOC_BRINGUP_TEST END */
 
 /* USER CODE END PM */
@@ -68,6 +69,7 @@
 /* USER CODE BEGIN PV */
 /* FOC_BRINGUP_TEST BEGIN: remove after low-voltage PWM output bring-up passes. */
 static uint8_t foc_bringup_power_pwm_started;
+static uint32_t foc_bringup_encoder_last_update_ms;
 /* FOC_BRINGUP_TEST END */
 
 /* USER CODE END PV */
@@ -124,6 +126,7 @@ int main(void)
   MX_OPAMP2_Init();
   MX_OPAMP3_Init();
   MX_TIM6_Init();
+  MX_SPI3_Init();
   /* USER CODE BEGIN 2 */
   /* FOC_BRINGUP_TEST BEGIN: dry-run SguanFOC without enabling TIM1 power PWM outputs. */
   BoardFoc_SetMotorPwmOutputAllowed(0U);
@@ -143,6 +146,11 @@ int main(void)
     /* USER CODE BEGIN 3 */
     /* FOC_BRINGUP_TEST BEGIN: low-voltage power PWM output bring-up. */
     SguanFOC_main_Loop();
+
+    if ((HAL_GetTick() - foc_bringup_encoder_last_update_ms) >= 1U) {
+      BoardFoc_UpdateEncoderDebug();
+      foc_bringup_encoder_last_update_ms = HAL_GetTick();
+    }
 
     if (!foc_bringup_power_pwm_started &&
         (Sguan.status >= MOTOR_STATUS_IDLE) &&
