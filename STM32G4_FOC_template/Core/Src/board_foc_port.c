@@ -18,11 +18,15 @@
 #include "adc.h"
 #include "main.h"
 #include "opamp.h"
+/* FOC_BRINGUP_TEST BEGIN: temporary call path from ADC ISR to SguanFOC high loop. */
+#include "SguanFOC.h"
+/* FOC_BRINGUP_TEST END */
 #include "tim.h"
 
 #define BOARD_FOC_ADC_FULL_SCALE       4095.0f
 #define BOARD_FOC_ADC_VREF             3.3f
 #define BOARD_FOC_VBUS_DIVIDER_RATIO   26.0f
+#define BOARD_FOC_MIN_VALID_VBUS       1.0f
 
 /**
  * @brief ADC 调试观察变量。
@@ -42,6 +46,12 @@ static bool initial_started;
 
 /** @brief 防止三相 PWM 输出重复启动。 */
 static bool motor_pwm_started;
+
+/* FOC_BRINGUP_TEST BEGIN: dry-run gates, remove after high-loop bring-up passes. */
+static bool motor_pwm_output_allowed;
+
+static bool high_loop_allowed;
+/* FOC_BRINGUP_TEST END */
 
 /**
  * @brief 统一检查 HAL 返回值。
@@ -114,6 +124,18 @@ void BoardFoc_InitialInit(void)
     initial_started = true;
 }
 
+/* FOC_BRINGUP_TEST BEGIN: dry-run gate control, remove after high-loop bring-up passes. */
+void BoardFoc_SetMotorPwmOutputAllowed(uint8_t allowed)
+{
+    motor_pwm_output_allowed = (allowed != 0U);
+}
+
+void BoardFoc_SetHighLoopAllowed(uint8_t allowed)
+{
+    high_loop_allowed = (allowed != 0U);
+}
+/* FOC_BRINGUP_TEST END */
+
 /**
  * @brief 启动三相互补 PWM 输出。
  *
@@ -122,6 +144,11 @@ void BoardFoc_InitialInit(void)
  */
 void BoardFoc_StartMotorInit(void)
 {
+    /* FOC_BRINGUP_TEST: keep power PWM outputs disabled during high-loop dry run. */
+    if (!motor_pwm_output_allowed) {
+        return;
+    }
+
     if (motor_pwm_started) {
         return;
     }
@@ -166,6 +193,13 @@ void HAL_ADCEx_InjectedConvCpltCallback(ADC_HandleTypeDef *hadc)
     BoardFoc_DebugCurrentW_Raw = (uint16_t)hadc1.Instance->JDR2;
     BoardFoc_DebugVbus_Voltage = BoardFoc_GetVbusVoltage();
     BoardFoc_DebugUpdateCount++;
+
+    /* FOC_BRINGUP_TEST BEGIN: dry-run SguanFOC high loop from the PWM-triggered ADC ISR. */
+    Sguan.foc.Real_VBUS = BoardFoc_DebugVbus_Voltage;
+    if (high_loop_allowed && (BoardFoc_DebugVbus_Voltage >= BOARD_FOC_MIN_VALID_VBUS)) {
+        SguanFOC_High_Loop();
+    }
+    /* FOC_BRINGUP_TEST END */
 }
 
 /**

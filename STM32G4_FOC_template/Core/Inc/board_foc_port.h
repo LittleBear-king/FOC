@@ -26,6 +26,20 @@ void BoardFoc_InitialInit(void);
  */
 void BoardFoc_StartMotorInit(void);
 
+/* FOC_BRINGUP_TEST BEGIN: dry-run gates, remove after high-loop bring-up passes. */
+/**
+ * @brief Set whether BoardFoc_StartMotorInit() is allowed to enable TIM1 power PWM outputs.
+ * @param allowed 0 keeps power PWM outputs blocked; non-zero allows them on a later start request.
+ */
+void BoardFoc_SetMotorPwmOutputAllowed(uint8_t allowed);
+
+/**
+ * @brief Set whether the ADC injected callback is allowed to run SguanFOC_High_Loop().
+ * @param allowed 0 keeps the high loop blocked; non-zero runs it after each ADC1 injected sample.
+ */
+void BoardFoc_SetHighLoopAllowed(uint8_t allowed);
+/* FOC_BRINGUP_TEST END */
+
 /**
  * @brief 毫秒级阻塞延时。
  * @param ms 延时时间，单位 ms。
