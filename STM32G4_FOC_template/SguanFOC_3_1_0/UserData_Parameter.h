@@ -1,6 +1,17 @@
 #ifndef __USERDATA_PARAMETER_H
 #define __USERDATA_PARAMETER_H
 #include "SguanFOC.h"
+
+/**
+ * @brief Encoder zero-alignment strength used during motor start.
+ *
+ * The original example uses 3.0 V for 1200 ms. That is too aggressive for
+ * the current 12 V low-resistance bring-up setup, so keep these values small
+ * until phase order, current direction and encoder offset are verified.
+ */
+#define USER_START_ALIGN_VOLTAGE_V          0.5f
+#define USER_START_ALIGN_HOLD_MS            500U
+#define USER_START_ALIGN_RELEASE_MS         300U
 /* 电机控制User用户设置，Sguan.transfer和Sguan.motor.identify.data数据 */
 
 /**

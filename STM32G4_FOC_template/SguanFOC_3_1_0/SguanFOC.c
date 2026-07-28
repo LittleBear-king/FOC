@@ -714,8 +714,8 @@ static void Offset_Current_Init(SguanFOC_System_STRUCT *sguan){
 // Offset读取编码器偏置
 static void Offset_Rad_Encoder(SguanFOC_System_STRUCT *sguan){
     // 1.电机强拖到D轴零位
-    sguan->foc.Ud_in = 3.0f;
-    User_Delay(1200);
+    sguan->foc.Ud_in = USER_START_ALIGN_VOLTAGE_V;
+    User_Delay(USER_START_ALIGN_HOLD_MS);
 
     // 2.读取高精度编码器的偏置
     for (uint8_t i = 0; i < 10; i++){
@@ -726,7 +726,7 @@ static void Offset_Rad_Encoder(SguanFOC_System_STRUCT *sguan){
 
     // 3.释放电机电压
     sguan->foc.Ud_in = 0.0f;
-    User_Delay(800);
+    User_Delay(USER_START_ALIGN_RELEASE_MS);
 }
 
 // Offset读取霍尔传感器偏置
@@ -2030,10 +2030,10 @@ static void Sguan_Calculate_main_Loop(SguanFOC_System_STRUCT *sguan){
             MODE_Debug_HN,0)](sguan);
 		
 		// 如果强拖，这里定位零点
-        sguan->foc.Ud_in = 3.0f;
-        User_Delay(1200);
+        sguan->foc.Ud_in = USER_START_ALIGN_VOLTAGE_V;
+        User_Delay(USER_START_ALIGN_HOLD_MS);
         sguan->foc.Ud_in = 0.0f;
-        User_Delay(800);
+        User_Delay(USER_START_ALIGN_RELEASE_MS);
 
         // 2.MOTOR_STATUS_INITIALIZING，部分权限开启
         // (SVPWM/SPWM使能，电流计算使能，编码器运算使能)
