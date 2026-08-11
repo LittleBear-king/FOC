@@ -21,7 +21,7 @@
 | 通信 | FDCAN（CANopen） | CAN1（阶段 G） |
 | LED | 板载 | ERROR=PC14，STATUS1=PC15（低有效） |
 
-## 2. 当前状态（阶段 A-C）
+## 2. 当前状态（阶段 A-E）
 
 ### 已完成
 
@@ -36,10 +36,22 @@
   - 时间/临界区/线程（FreeRTOS + TMR10 1MHz 微秒时基）
   - 调试串口 USART1 + `at32_debug_printf`
   - 过流：CMP1 + DAC1（50A 阈值）→ TMR1 Break ISR
+- **阶段 D（控制链闭合）**：
+  - `TMR1_OVF_TMR10_IRQHandler`（优先级 2）= 采样 ISR：`odrv.sampling_cb()` →
+    软件触发控制环
+  - `TMR1_CH_IRQHandler`（优先级 3）= 控制环 ISR：电流读取 →
+    `do_fast_checks` → `current_meas_cb` → `control_loop_cb` → `dc_calib_cb` →
+    `pwm_update_cb`，含 `ERROR_BAD_TIMING` / `ERROR_TIMER_UPDATE_MISSED` /
+    `ERROR_CONTROL_DEADLINE_MISSED` 路径
+  - `at32_main.cpp` 移植完整 `ODrive::sampling_cb` / `control_loop_cb` /
+    `axis_by_index`，`rtos_main` 对齐 STM32 装配流程（等待电流有效 → 启动轴线程）
+- **阶段 E（编码器）**：
+  - KTH7824 SPI2 同步读取（KTH7824 模式使用 `encoder_kth7824_read`，无需异步 SPI）
+  - 增量编码器 TMR3（PB4/PB5）
+  - Index：EXINT3（PB3）边沿回调 + `encoder_index_subscribe/unsubscribe`
+  - Hall：PB4/PB5/PB3 三线读取
 - **骨架主程序**：`Odriver/Platform/at32_main.cpp`
-  - 硬件 Bring-up：时钟 → GPIO → PWM → ADC → SPI → UART
-  - 串口每秒打印更新/控制环/ADC 计数与母线电压
-  - LED 闪烁
+  - 硬件 Bring-up + 轴状态机线程 + 串口周期报告（计数/电流/母线电压）+ LED
 - **构建**：`cmake/at32/CMakeLists.txt` + 预设 `Debug-AT32` / `Release-AT32`
 - **最小重构（共享代码）**：
   - `application.hpp` 改为通过 `board_config.hpp` 选择板卡头文件（平台中立化）
@@ -53,8 +65,8 @@
 cmake --preset Debug-AT32
 cmake --build build/Debug-AT32 --parallel
 # 产物：build/Debug-AT32/AT32M412_FOC.elf
-#   FLASH: 26788 B / 128 KB (20.4%)
-#   RAM:   10872 B / 16 KB  (66.4%)
+#   FLASH: 46404 B / 128 KB (35.4%)
+#   RAM:   10888 B / 16 KB  (66.5%)
 
 # STM32G4（回归，确保未破坏）
 cmake --preset Debug
@@ -68,32 +80,27 @@ cmake --build build/Debug --parallel
 AT32M412 支持 AT-Link / SWD。可用雅特力工具或 OpenOCD（如配置好 AT32 目标）烧录
 `AT32M412_FOC.elf`。当前工程未包含烧录脚本（STM32 侧 `Tools/flash_tool.py` 为 STM32 专用）。
 
-## 3. 待完成（阶段 D-G）
+## 3. 待完成（阶段 F-G）
 
 按 `docs/PORTING_GUIDE_CN.md` 的移植顺序：
 
-- **阶段 D（控制链闭合）**：在 `TMR1_OVF_TMR10_IRQHandler` 中接通
-  `odrv.sampling_cb()` / `odrv.do_fast_checks()` / `motors[0].current_meas_cb()`，
-  闭合 PWM 更新 ↔ ADC 注入 ↔ 控制 ISR 链路；验证 `ERROR_BAD_TIMING`、
-  `ERROR_TIMER_UPDATE_MISSED` 路径与每周期时间预算。
-- **阶段 E（编码器）**：
-  - KTH7824 SPI 联调（当前 SPI2 后端已就绪，需在板上验证读数）
-  - 增量编码器 TMR3 已初始化；Index（EXINT3）与 `gpio_subscribe` 尚未实现
-  - `encoder_spi_configure` / `encoder_spi_start` 异步 SPI 尚为占位
-- **阶段 F（电机校准与闭环）**：低电流相电阻/电感/编码器校准，当前环增益
-  （`ODRIVE_AT32_CURRENT_LSB_TO_AMP`）需在硬件上标定
-- **阶段 G（存储与通信）**：
+- **阶段 F（电机校准与闭环）**：上板验证。低电流相电阻/电感/编码器校准，
+  当前环增益（`ODRIVE_AT32_CURRENT_LSB_TO_AMP`）需在硬件上标定；
+  采样触发时序（TMR1 CH4 位置、双采样窗口）需在示波器上确认。
+- **阶段 G（存储与通信，暂缓）**：
   - NVM：`at32_main.cpp` 中 `save_configuration` 等为占位，需实现 AT32 Flash 双槽存储
   - CANopen：CAN1 驱动 + `Odriver/Platform/CANopen` 适配（当前 AT32 构建未包含）
 
-## 4. 硬件 Bring-up 检查表（阶段 A-C 验证）
+## 4. 硬件 Bring-up 检查表（阶段 A-E 验证）
 
 - [ ] 上电后 PC14 LED 闪烁（时钟正常）
-- [ ] 串口 115200 输出 bring-up 信息（USART1 正常）
+- [ ] 串口 115200 输出 boot 信息（USART1 正常）
 - [ ] 示波器观察六路 PWM：PA8/9/10 + PC13/PB8/PB9，10kHz、50% 占空、有死区
-- [ ] 断开功率级，观察 ADC 注入计数增长、`adc_bad_timing` 不增长
+- [ ] 断开功率级，观察 `upd`/`ctl` 计数稳定增长、`bad`/`miss` 不增长
+- [ ] 电流采样有效（串口报告 `cur=...A` 稳定，先为开环状态）
 - [ ] 母线电压读数（PA0 分压）合理
-- [ ] KTH7824 通过 SPI2 读到绝对角（阶段 E 细化）
+- [ ] KTH7824 通过 SPI2 读到绝对角（电机校准时验证）
+- [ ] 轴状态机：IDLE → 校准 → 闭环（阶段 F）
 
 ## 5. 关键配置（product_config_at32.h）
 

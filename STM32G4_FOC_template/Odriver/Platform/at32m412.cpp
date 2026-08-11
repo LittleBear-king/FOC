@@ -71,6 +71,10 @@ constexpr float current_sense_gain = 1.0f; /* 电压到电流换算在 Motor 层
 [[maybe_unused]] void* encoder_spi_context = nullptr;
 kth7824_t kth7824_encoder{};
 
+/* 编码器 Index（EXINT3/PB3）回调状态 */
+motorcontrol_platform::Callback encoder_index_callback = nullptr;
+void* encoder_index_context = nullptr;
+
 /* 普通模拟量采样缓存（索引 = ADC 通道号） */
 uint16_t analog_samples[analog_channel_count] = {};
 uint16_t latest_vbus_raw = 0U;
@@ -513,19 +517,55 @@ void encoder_incremental_write(int32_t count)
     tmr_counter_value_set(TMR3, static_cast<uint32_t>(count));
 }
 
-bool encoder_index_subscribe(Callback, void*)
+bool encoder_index_subscribe(Callback callback, void* context)
 {
-    return false; /* 骨架阶段未启用 Index 回调，阶段 E 实现 */
+    if (!callback) {
+        return false;
+    }
+
+    /* PB3 → EXINT 线 3（编码器 Index） */
+    crm_periph_clock_enable(CRM_SCFG_PERIPH_CLOCK, TRUE);
+    crm_periph_clock_enable(CRM_GPIOB_PERIPH_CLOCK, TRUE);
+    scfg_exint_line_config(SCFG_PORT_SOURCE_GPIOB, SCFG_PINS_SOURCE3);
+
+    gpio_init_type gpio_init_struct;
+    gpio_default_para_init(&gpio_init_struct);
+    gpio_init_struct.gpio_mode = GPIO_MODE_INPUT;
+    gpio_init_struct.gpio_out_type = GPIO_OUTPUT_OPEN_DRAIN;
+    gpio_init_struct.gpio_pull = GPIO_PULL_NONE;
+    gpio_init_struct.gpio_drive_strength = GPIO_DRIVE_STRENGTH_STRONGER;
+    gpio_init_struct.gpio_pins = GPIO_PINS_3;
+    gpio_init(GPIOB, &gpio_init_struct);
+
+    exint_init_type exint_struct;
+    exint_default_para_init(&exint_struct);
+    exint_struct.line_enable = TRUE;
+    exint_struct.line_mode = EXINT_LINE_INTERRUPT;
+    exint_struct.line_select = EXINT_LINE_3;
+    exint_struct.line_polarity = EXINT_TRIGGER_RISING_EDGE;
+    exint_init(&exint_struct);
+
+    encoder_index_callback = callback;
+    encoder_index_context = context;
+    nvic_irq_enable(EXINT3_IRQn, 4, 0);
+    return true;
 }
 
 void encoder_index_unsubscribe()
 {
+    NVIC_DisableIRQ(EXINT3_IRQn);
+    exint_interrupt_enable(EXINT_LINE_3, FALSE);
+    exint_flag_clear(EXINT_LINE_3);
+    encoder_index_callback = nullptr;
+    encoder_index_context = nullptr;
 }
 
 uint8_t encoder_hall_read()
 {
-    /* AT32 EV 板霍尔引脚：PB4/PB5/PB3（与增量编码器共用），未使用 */
-    return 0U;
+    /* AT32 EV 板霍尔引脚：PB4/PB5/PB3（与增量编码器共用） */
+    return (gpio_input_data_bit_read(GPIOB, GPIO_PINS_4) != RESET ? 1U : 0U)
+         | (gpio_input_data_bit_read(GPIOB, GPIO_PINS_5) != RESET ? 2U : 0U)
+         | (gpio_input_data_bit_read(GPIOB, GPIO_PINS_3) != RESET ? 4U : 0U);
 }
 
 float encoder_analog_read(uint16_t gpio_num)
@@ -1158,11 +1198,13 @@ bool board_init(void)
     /* 中断优先级：
        0  Break（最高）
        1  ADC 注入完成
-       2  PWM 周期（控制环）
+       2  PWM 周期（采样）
+       3  控制环（软件触发）
        5  SysTick（FreeRTOS） */
     nvic_irq_enable(TMR1_BRK_TMR9_IRQn, 0, 0);
     nvic_irq_enable(ADC1_2_IRQn, 1, 0);
     nvic_irq_enable(TMR1_OVF_TMR10_IRQn, 2, 0);
+    nvic_irq_enable(TMR1_CH_IRQn, 3, 0);
 
     if (!clear_hardware_fault()) {
         return false;
@@ -1233,6 +1275,17 @@ void ADC1_2_IRQHandler(void)
     odrive_board_adc_debug.injected_count++;
 }
 
+void EXINT3_IRQHandler(void)
+{
+    /* 编码器 Index（PB3）边沿回调 */
+    if (exint_flag_get(EXINT_LINE_3) != RESET) {
+        exint_flag_clear(EXINT_LINE_3);
+        if (encoder_index_callback) {
+            encoder_index_callback(encoder_index_context);
+        }
+    }
+}
+
 void TMR1_OVF_TMR10_IRQHandler(void)
 {
     if (tmr_flag_get(TMR1, TMR_OVF_FLAG) == RESET) {
@@ -1265,13 +1318,10 @@ void TMR1_OVF_TMR10_IRQHandler(void)
 #endif
 
     if (real_current_sample_half_cycle) {
-        /* 阶段 D：在此接入 odrv.sampling_cb() 与控制环回调。
-           当前仅读取电流并维护调试计数器，用于阶段 C 硬件验证。 */
-        std::optional<Iph_ABC_t> current0;
-        if (!fetch_and_reset_adcs(&current0)) {
-            odrive_board_adc_debug.adc_bad_timing_count++;
-        }
-        odrive_board_adc_debug.control_loop_count++;
+        TaskTimer::enabled = odrv.task_timers_armed_;
+        odrv.sampling_cb();
+        /* 软件触发控制环 ISR（TMR1_CH_IRQn，优先级低于采样 ISR） */
+        NVIC->STIR = static_cast<uint32_t>(TMR1_CH_IRQn) & 0x1FFUL;
     } else {
         tmr_channel_value_set(TMR1, TMR_SELECT_CHANNEL_1,
                               TIM_1_8_PERIOD_CLOCKS / 2U);
@@ -1284,6 +1334,63 @@ void TMR1_OVF_TMR10_IRQHandler(void)
         odrive_board_adc_debug.pwm_ccr[2] = TIM_1_8_PERIOD_CLOCKS / 2U;
         odrive_board_adc_debug.pwm_fallback_count++;
     }
+}
+
+/* 控制环 ISR：由 TMR1 溢出 ISR 软件触发，负责电流环与电机控制 */
+void TMR1_CH_IRQHandler(void)
+{
+    const uint32_t timestamp = timestamp_;
+    std::optional<Iph_ABC_t> current0;
+    std::optional<Iph_ABC_t> current1;
+
+    odrive_board_adc_debug.control_loop_count++;
+
+    if (!fetch_and_reset_adcs(&current0)) {
+        motors[0].disarm_with_error(Motor::ERROR_BAD_TIMING);
+        odrive_board_adc_debug.adc_bad_timing_count++;
+    }
+
+#if !ODRIVE_AT32_USE_SECOND_ADC_SAMPLE_FOR_CURRENT
+    if (!motorcontrol_platform::pwm_enabled()) {
+        current0 = Iph_ABC_t{0.0f, 0.0f, 0.0f};
+    }
+
+    odrv.do_fast_checks();
+    motors[0].current_meas_cb(timestamp, current0, odrv.vbus_voltage_);
+    odrv.control_loop_cb(timestamp);
+#endif
+
+    /* 等待下一轮注入转换完成，用于直流偏置校准 */
+    MEASURE_TIME(odrv.task_times_.dc_calib_wait) {
+        while (adc_flag_get(ADC2, ADC_PCCE_FLAG) == RESET) {
+        }
+    }
+
+    if (!fetch_and_reset_adcs(&current1)) {
+        motors[0].disarm_with_error(Motor::ERROR_BAD_TIMING);
+        odrive_board_adc_debug.adc_bad_timing_count++;
+    }
+
+#if ODRIVE_AT32_USE_SECOND_ADC_SAMPLE_FOR_CURRENT
+    if (!motorcontrol_platform::pwm_enabled()) {
+        current1 = Iph_ABC_t{0.0f, 0.0f, 0.0f};
+    }
+
+    odrv.do_fast_checks();
+    motors[0].current_meas_cb(timestamp, current1, odrv.vbus_voltage_);
+    odrv.control_loop_cb(timestamp);
+    motors[0].dc_calib_cb(timestamp, current0);
+#else
+    motors[0].dc_calib_cb(timestamp + kCurrentSampleTicks, current1);
+#endif
+    motors[0].pwm_update_cb(timestamp + 3U * kCurrentSampleTicks);
+
+    if (timestamp_ != timestamp + kCurrentSampleTicks) {
+        motors[0].disarm_with_error(Motor::ERROR_CONTROL_DEADLINE_MISSED);
+    }
+
+    odrv.task_timers_armed_ = odrv.task_timers_armed_ && !TaskTimer::enabled;
+    TaskTimer::enabled = false;
 }
 
 void at32_debug_printf(const char* format, ...)

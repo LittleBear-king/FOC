@@ -11,7 +11,9 @@
 #include <Platform/at32m412.hpp>
 #include <Platform/application.hpp>
 #include <Platform/platform.hpp>
+#include <task_timer.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 
@@ -76,6 +78,15 @@ std::array<Axis, AXIS_COUNT> axes{{{
 
 ODrive odrv{};
 
+namespace motorcontrol_platform {
+
+Axis* axis_by_index(int32_t index)
+{
+    return (index >= 0 && index < AXIS_COUNT) ? &axes[index] : nullptr;
+}
+
+} // namespace motorcontrol_platform
+
 /* ========================================================================== */
 /* ODrive 方法（平台无关部分；NVM/CANopen 相关留待阶段 G）                    */
 /* ========================================================================== */
@@ -109,8 +120,78 @@ void ODrive::disarm_with_error(Error error) {
 
 void ODrive::sampling_cb() {
     n_evt_sampling_++;
+    MEASURE_TIME(task_times_.sampling) {
+        for (auto& axis: axes) {
+            axis.encoder_.sample_now();
+        }
+    }
+}
+
+void ODrive::control_loop_cb(uint32_t timestamp) {
+    last_update_timestamp_ = timestamp;
+    n_evt_control_loop_++;
+
+    MEASURE_TIME(task_times_.control_loop_misc) {
+        for (auto& axis: axes) {
+            axis.controller_.torque_output_.reset();
+            axis.encoder_.phase_.reset();
+            axis.encoder_.phase_vel_.reset();
+            axis.encoder_.pos_estimate_.reset();
+            axis.encoder_.vel_estimate_.reset();
+            axis.encoder_.pos_circular_.reset();
+            axis.motor_.Vdq_setpoint_.reset();
+            axis.motor_.Idq_setpoint_.reset();
+            axis.open_loop_controller_.Idq_setpoint_.reset();
+            axis.open_loop_controller_.Vdq_setpoint_.reset();
+            axis.open_loop_controller_.phase_.reset();
+            axis.open_loop_controller_.phase_vel_.reset();
+            axis.open_loop_controller_.total_distance_.reset();
+            axis.sensorless_estimator_.phase_.reset();
+            axis.sensorless_estimator_.phase_vel_.reset();
+            axis.sensorless_estimator_.vel_estimate_.reset();
+        }
+    }
+
+    MEASURE_TIME(task_times_.control_loop_checks) {
+        for (auto& axis: axes) {
+            bool checks_ok = axis.do_checks(timestamp);
+            bool watchdog_ok = axis.watchdog_check();
+            if (!checks_ok || !watchdog_ok) {
+                axis.motor_.disarm();
+            }
+        }
+    }
+
     for (auto& axis: axes) {
-        axis.encoder_.sample_now();
+        MEASURE_TIME(axis.task_times_.encoder_update) {
+            axis.encoder_.update();
+        }
+    }
+
+    for (auto& axis: axes) {
+        MEASURE_TIME(axis.task_times_.sensorless_estimator_update)
+            axis.sensorless_estimator_.update();
+
+        MEASURE_TIME(axis.task_times_.controller_update) {
+            if (!axis.controller_.update()) {
+                axis.error_ |= Axis::ERROR_CONTROLLER_FAILED;
+            }
+        }
+
+        MEASURE_TIME(axis.task_times_.open_loop_controller_update)
+            axis.open_loop_controller_.update(timestamp);
+
+        MEASURE_TIME(axis.task_times_.motor_update)
+            axis.motor_.update(timestamp);
+
+        MEASURE_TIME(axis.task_times_.current_controller_update)
+            axis.motor_.current_control_.update(timestamp);
+    }
+
+    for (auto& axis: axes) {
+        if (axis.thread_id_) {
+            osSignalSet(static_cast<osThreadId>(axis.thread_id_), 0x0001);
+        }
     }
 }
 
@@ -220,7 +301,7 @@ void config_apply_defaults() {
 /* ========================================================================== */
 
 static void rtos_main(void const*) {
-    /* 电机与编码器装配（阶段 D：完整控制环） */
+    /* 电机与编码器装配 */
     for (auto& axis : axes) {
         axis.motor_.setup();
     }
@@ -231,9 +312,33 @@ static void rtos_main(void const*) {
     /* 阶段 B/C：启动 PWM（50% 占空）与 ADC 注入采样 */
     start_adc_pwm();
 
-    at32_debug_printf("AT32M412 FOC bring-up OK, vbus=%.2fV\r\n",
+    at32_debug_printf("AT32M412 FOC boot, vbus=%.2fV\r\n",
                       static_cast<double>(odrv.vbus_voltage_));
 
+    /* 等待电流采样有效（给传感器零偏标定收敛时间，最多 2s） */
+    for (size_t i = 0; i < 2000; ++i) {
+        bool motors_ready = std::all_of(axes.begin(), axes.end(),
+            [](auto& axis) { return axis.motor_.current_meas_.has_value(); });
+        if (motors_ready) {
+            break;
+        }
+        osDelay(1);
+    }
+    at32_debug_printf("current meas ready: %s\r\n",
+        axes[0].motor_.current_meas_.has_value() ? "yes" : "no");
+
+    for (auto& axis : axes) {
+        axis.sensorless_estimator_.error_ &=
+            ~SensorlessEstimator::ERROR_UNKNOWN_CURRENT_MEASUREMENT;
+    }
+
+    /* 启动轴状态机线程（阶段 D/F：校准与闭环） */
+    for (size_t i = 0; i < AXIS_COUNT; ++i) {
+        axes[i].start_thread();
+    }
+    odrv.system_stats_.fully_booted = true;
+
+    /* 后台调试任务：LED 闪烁 + 串口周期报告 */
     uint32_t last_blink = 0U;
     uint32_t last_report = 0U;
     bool led_on = false;
@@ -250,14 +355,17 @@ static void rtos_main(void const*) {
         if (now - last_report >= 1000U) {
             last_report = now;
             at32_debug_printf(
-                "upd=%lu ctl=%lu adc_bad=%lu miss=%lu rawA=%u rawB=%u vbus=%.2fV\r\n",
+                "upd=%lu ctl=%lu bad=%lu miss=%lu rawA=%u rawB=%u vbus=%.2fV cur=%.2fA\r\n",
                 static_cast<unsigned long>(odrive_board_adc_debug.timer_update_count),
                 static_cast<unsigned long>(odrive_board_adc_debug.control_loop_count),
                 static_cast<unsigned long>(odrive_board_adc_debug.adc_bad_timing_count),
                 static_cast<unsigned long>(odrive_board_adc_debug.timer_update_missed_count),
                 odrive_board_adc_debug.phase_raw[0],
                 odrive_board_adc_debug.phase_raw[1],
-                static_cast<double>(odrv.vbus_voltage_));
+                static_cast<double>(odrv.vbus_voltage_),
+                static_cast<double>(
+                    axes[0].motor_.current_meas_.has_value()
+                        ? axes[0].motor_.current_meas_->phA : 0.0f));
         }
 
         osDelay(10);
