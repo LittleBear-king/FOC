@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include <Platform/product_config.h>
+#include <MotorControl/odrive_types.hpp>
 
 class Axis;
 
@@ -63,6 +64,8 @@ uint32_t monotonic_millis();
 uint32_t monotonic_micros();
 uint32_t task_timer_sample();
 bool gpio_read(uint16_t pin);
+bool gpio_write(uint16_t pin, bool state);
+bool gpio_configure(uint16_t index, ODriveIntf::GpioMode mode);
 bool gpio_subscribe(uint16_t pin, bool rising, bool falling,
                     void (*callback)(void*), void* context);
 void gpio_unsubscribe(uint16_t pin);

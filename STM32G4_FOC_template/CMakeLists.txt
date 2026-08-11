@@ -22,7 +22,11 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # Set the project name
-set(CMAKE_PROJECT_NAME STM32G4_GPIO)
+if(ODRIVE_PLATFORM STREQUAL "AT32")
+    set(CMAKE_PROJECT_NAME AT32M412_FOC)
+else()
+    set(CMAKE_PROJECT_NAME STM32G4_GPIO)
+endif()
 
 # Enable compile command to ease indexing with e.g. clangd
 set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
@@ -30,6 +34,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 # Core project settings
 project(${CMAKE_PROJECT_NAME})
 message("Build type: " ${CMAKE_BUILD_TYPE})
+message("Platform:   " ${ODRIVE_PLATFORM})
 
 # Enable CMake support for ASM, C and C++ languages
 enable_language(C CXX ASM)
@@ -37,14 +42,19 @@ enable_language(C CXX ASM)
 # Create an executable object type
 add_executable(${CMAKE_PROJECT_NAME})
 
-# Add STM32CubeMX generated sources
-add_subdirectory(cmake/stm32cubemx)
+# Select the target platform
+if(ODRIVE_PLATFORM STREQUAL "AT32")
+    add_subdirectory(cmake/at32)
+else()
+    add_subdirectory(cmake/stm32cubemx)
+endif()
 
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined library search paths
 )
 
+if(NOT ODRIVE_PLATFORM STREQUAL "AT32")
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Odriver/Drivers/STM32/stm32_gpio.cpp
@@ -105,3 +115,4 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 
     # Add user defined libraries
 )
+endif()

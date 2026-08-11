@@ -14,6 +14,19 @@ Current verified Debug image:
 - RAM: 21,424 / 32,768 bytes
 - Flash: approximately 80.7 KB / 112 KB application region
 
+## AT32M412 port (branch: port/at32m412)
+
+```powershell
+cmake --preset Debug-AT32
+cmake --build build/Debug-AT32 --parallel
+```
+
+- AT32 build artifacts: `build/Debug-AT32/AT32M412_FOC.elf` (RAM ≈ 10.9 KB / 16 KB, Flash ≈ 26.8 KB)
+- AT32 platform: `Odriver/Platform/at32m412.cpp/.hpp`, board config `product_config_at32.h`
+- Vendored AT32 library: `ThirdParty/AT32/` (see `ThirdParty/AT32/README.md`)
+- Porting status and bring-up checklist: `docs/PORTING_AT32M412_CN.md`
+- Platform selection: `ODRIVE_PLATFORM=AT32` CMake cache variable (top-level `CMakeLists.txt`)
+
 ## Active architecture
 
 There is one active motor-control implementation. The removed `App/FOC` framework is not part of the repository or build.

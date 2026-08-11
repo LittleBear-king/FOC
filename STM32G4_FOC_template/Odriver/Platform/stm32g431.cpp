@@ -642,6 +642,120 @@ bool gpio_read(uint16_t pin)
     return pin < GPIO_COUNT ? gpios[pin].read() : false;
 }
 
+bool gpio_write(uint16_t pin, bool state)
+{
+    if (pin >= GPIO_COUNT) {
+        return false;
+    }
+    gpios[pin].write(state);
+    return true;
+}
+
+bool gpio_configure(uint16_t index, ODriveIntf::GpioMode mode)
+{
+    if (index >= GPIO_COUNT) {
+        return false;
+    }
+    Stm32Gpio gpio = gpios[index];
+    if (!gpio) {
+        return true; /* 引脚不可用，跳过（与旧行为一致） */
+    }
+
+    GPIO_InitTypeDef GPIO_InitStruct;
+    GPIO_InitStruct.Pin = gpio.pin_mask_;
+
+    // Set Alternate Function setting for this GPIO mode
+    if (mode == ODriveIntf::GPIO_MODE_DIGITAL ||
+        mode == ODriveIntf::GPIO_MODE_DIGITAL_PULL_UP ||
+        mode == ODriveIntf::GPIO_MODE_DIGITAL_PULL_DOWN ||
+        mode == ODriveIntf::GPIO_MODE_MECH_BRAKE ||
+        mode == ODriveIntf::GPIO_MODE_STATUS ||
+        mode == ODriveIntf::GPIO_MODE_ANALOG_IN) {
+        GPIO_InitStruct.Alternate = 0;
+    } else {
+        auto it = std::find_if(
+                alternate_functions[index].begin(),
+                alternate_functions[index].end(),
+                [mode](auto a) { return a.mode == mode; });
+
+        if (it == alternate_functions[index].end()) {
+            return false; // this GPIO doesn't support the selected mode
+        }
+        GPIO_InitStruct.Alternate = it->alternate_function;
+    }
+
+    switch (mode) {
+        case ODriveIntf::GPIO_MODE_DIGITAL: {
+            GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+            GPIO_InitStruct.Pull = GPIO_NOPULL;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        case ODriveIntf::GPIO_MODE_DIGITAL_PULL_UP: {
+            GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+            GPIO_InitStruct.Pull = GPIO_PULLUP;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        case ODriveIntf::GPIO_MODE_DIGITAL_PULL_DOWN: {
+            GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+            GPIO_InitStruct.Pull = GPIO_PULLDOWN;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        case ODriveIntf::GPIO_MODE_ANALOG_IN: {
+            GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
+            GPIO_InitStruct.Pull = GPIO_NOPULL;
+        } break;
+        case ODriveIntf::GPIO_MODE_UART_A: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+            GPIO_InitStruct.Pull = (index == 0) ? GPIO_PULLDOWN : GPIO_PULLUP;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+        } break;
+        case ODriveIntf::GPIO_MODE_UART_B: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+            GPIO_InitStruct.Pull = (index == 0) ? GPIO_PULLDOWN : GPIO_PULLUP;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+        } break;
+        case ODriveIntf::GPIO_MODE_UART_C: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+            GPIO_InitStruct.Pull = (index == 0) ? GPIO_PULLDOWN : GPIO_PULLUP;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+        } break;
+        case ODriveIntf::GPIO_MODE_CAN_A: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+            GPIO_InitStruct.Pull = GPIO_NOPULL;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+        } break;
+        case ODriveIntf::GPIO_MODE_I2C_A: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_OD;
+            GPIO_InitStruct.Pull = GPIO_PULLUP;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+        } break;
+        case ODriveIntf::GPIO_MODE_PWM: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+            GPIO_InitStruct.Pull = GPIO_PULLDOWN;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        case ODriveIntf::GPIO_MODE_ENC0:
+        case ODriveIntf::GPIO_MODE_ENC1:
+        case ODriveIntf::GPIO_MODE_ENC2: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+            GPIO_InitStruct.Pull = GPIO_NOPULL;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        case ODriveIntf::GPIO_MODE_MECH_BRAKE:
+        case ODriveIntf::GPIO_MODE_STATUS: {
+            GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+            GPIO_InitStruct.Pull = GPIO_NOPULL;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        default: {
+            return false;
+        }
+    }
+
+    HAL_GPIO_Init(gpio.port_, &GPIO_InitStruct);
+    return true;
+}
+
 bool gpio_subscribe(uint16_t pin, bool rising, bool falling,
                     void (*callback)(void*), void* context)
 {

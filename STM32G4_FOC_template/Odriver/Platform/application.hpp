@@ -2,7 +2,7 @@
 #define ODRIVE_APPLICATION_HPP
 
 // Hardware configuration
-#include <Platform/stm32g431.hpp>
+#include <Platform/board_config.hpp>
 
 #ifdef __cplusplus
 #include <cmath>
@@ -124,10 +124,6 @@ extern std::array<Axis, AXIS_COUNT> axes;
 extern Motor motors[AXIS_COUNT];
 extern OnboardThermistorCurrentLimiter fet_thermistors[AXIS_COUNT];
 extern Encoder encoders[AXIS_COUNT];
-
-inline Stm32Gpio get_gpio(size_t gpio_num) {
-    return (gpio_num < GPIO_COUNT) ? gpios[gpio_num] : GPIO_COUNT ? gpios[0] : Stm32Gpio::none;
-}
 
 // general system functions defined in main.cpp
 class ODrive {

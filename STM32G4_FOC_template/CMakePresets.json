@@ -23,6 +23,26 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release"
             }
+        },
+        {
+            "name": "Debug-AT32",
+            "inherits": "default",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "ODRIVE_PLATFORM": "AT32",
+                "ODRIVE_LINKER_SCRIPT": "${sourceDir}/ThirdParty/AT32/FirmwareLibrary/cmsis/cm4/device_support/startup/gcc/linker/AT32M412xB_FLASH.ld"
+            }
+        },
+        {
+            "name": "Release-AT32",
+            "inherits": "default",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "ODRIVE_PLATFORM": "AT32",
+                "ODRIVE_LINKER_SCRIPT": "${sourceDir}/ThirdParty/AT32/FirmwareLibrary/cmsis/cm4/device_support/startup/gcc/linker/AT32M412xB_FLASH.ld"
+            }
         }
     ],
     "buildPresets": [
@@ -33,6 +53,14 @@
         {
             "name": "Release",
             "configurePreset": "Release"
+        },
+        {
+            "name": "Debug-AT32",
+            "configurePreset": "Debug-AT32"
+        },
+        {
+            "name": "Release-AT32",
+            "configurePreset": "Release-AT32"
         }
     ]
 }

@@ -1,0 +1,302 @@
+/*
+ * AT32M412 骨架主程序（阶段 A-C 硬件 Bring-up）。
+ *
+ * 目标：验证时钟、GPIO、PWM(TMR1+Break)、ADC 注入电流采样、KTH7824(SPI2)
+ *      与调试串口，在示波器上观察六路互补 PWM，串口打印采样状态。
+ *
+ * 与 STM32 的 application.cpp 不同：暂不含 NVM 配置加载与 CANopen
+ * （阶段 G），装配从简。阶段 D 起接入完整 ODrive 控制环回调。
+ */
+
+#include <Platform/at32m412.hpp>
+#include <Platform/application.hpp>
+#include <Platform/platform.hpp>
+
+#include <cstdint>
+#include <cstdio>
+
+#include <cmsis_os.h>
+
+/* AT32 系列 UID 地址（需按 AT32M412 数据手册核对；AT32 系列惯例 0x1FFFF7E8） */
+#ifndef AT32_UID_BASE
+#define AT32_UID_BASE (0x1FFFF7E8UL)
+#endif
+
+/* ========================================================================== */
+/* 全局对象（与 application.cpp 的装配同构，供平台层引用）                    */
+/* ========================================================================== */
+
+namespace {
+
+constexpr float fet_thermistor_poly_coeffs[] = {
+    363.93910201f,
+    -462.15369634f,
+    307.55129571f,
+    -27.72569531f,
+};
+
+} // namespace
+
+OnboardThermistorCurrentLimiter fet_thermistors[AXIS_COUNT] = {{
+    11,
+    fet_thermistor_poly_coeffs,
+    sizeof(fet_thermistor_poly_coeffs) / sizeof(fet_thermistor_poly_coeffs[0]),
+}};
+
+OffboardThermistorCurrentLimiter motor_thermistors[AXIS_COUNT];
+
+Motor motors[AXIS_COUNT] = {{
+    0b111,
+    1.0f / SHUNT_RESISTANCE,
+    fet_thermistors[0],
+    motor_thermistors[0],
+}};
+
+Encoder encoders[AXIS_COUNT] = {};
+Endstop endstops[2 * AXIS_COUNT];
+MechanicalBrake mechanical_brakes[AXIS_COUNT];
+SensorlessEstimator sensorless_estimators[AXIS_COUNT];
+Controller controllers[AXIS_COUNT];
+TrapezoidalTrajectory trap[AXIS_COUNT];
+
+std::array<Axis, AXIS_COUNT> axes{{{
+    0,
+    1,
+    2,
+    osPriorityHigh,
+    encoders[0],
+    sensorless_estimators[0],
+    controllers[0],
+    motors[0],
+    trap[0],
+    endstops[0],
+    endstops[1],
+    mechanical_brakes[0],
+}}};
+
+ODrive odrv{};
+
+/* ========================================================================== */
+/* ODrive 方法（平台无关部分；NVM/CANopen 相关留待阶段 G）                    */
+/* ========================================================================== */
+
+ODrive::ODrive()
+    : otp_valid_(*(reinterpret_cast<const uint8_t*>(AT32_UID_BASE)) != 0xffU)
+{
+}
+
+void ODrive::reboot()
+{
+    NVIC_SystemReset();
+}
+
+void ODrive::do_fast_checks() {
+    if (!(vbus_voltage_ >= config_.dc_bus_undervoltage_trip_level))
+        disarm_with_error(ERROR_DC_BUS_UNDER_VOLTAGE);
+    if (!(vbus_voltage_ <= config_.dc_bus_overvoltage_trip_level))
+        disarm_with_error(ERROR_DC_BUS_OVER_VOLTAGE);
+}
+
+void ODrive::disarm_with_error(Error error) {
+    CRITICAL_SECTION() {
+        for (auto& axis: axes) {
+            axis.motor_.disarm_with_error(Motor::ERROR_SYSTEM_LEVEL);
+        }
+        safety_critical_disarm_brake_resistor();
+        error_ |= error;
+    }
+}
+
+void ODrive::sampling_cb() {
+    n_evt_sampling_++;
+    for (auto& axis: axes) {
+        axis.encoder_.sample_now();
+    }
+}
+
+bool ODrive::any_error() {
+    return error_ != ERROR_NONE;
+}
+
+void ODrive::clear_errors() {
+    for (auto& axis: axes) {
+        axis.motor_.error_ = Motor::ERROR_NONE;
+        axis.controller_.error_ = Controller::ERROR_NONE;
+        axis.sensorless_estimator_.error_ = SensorlessEstimator::ERROR_NONE;
+        axis.encoder_.error_ = Encoder::ERROR_NONE;
+        axis.encoder_.spi_error_rate_ = 0.0f;
+        axis.error_ = Axis::ERROR_NONE;
+    }
+    error_ = ERROR_NONE;
+    if (odrv.config_.enable_brake_resistor) {
+        safety_critical_arm_brake_resistor();
+    }
+}
+
+uint64_t ODrive::get_drv_fault() {
+    return 0U;
+}
+
+/* 阶段 G：NVM 存储与 CANopen 接入后再实现 */
+bool ODrive::save_configuration() { return false; }
+void ODrive::erase_configuration() {}
+void ODrive::enter_dfu_mode() {}
+
+/* ========================================================================== */
+/* 配置默认值（无 NVM；与 application.cpp 的 config_clear_all 对应）          */
+/* ========================================================================== */
+
+namespace {
+
+void config_apply_defaults() {
+    odrv.config_ = {};
+    odrv.config_.enable_uart_a = true;
+    odrv.config_.enable_brake_resistor = false;
+
+    for (size_t i = 0; i < AXIS_COUNT; ++i) {
+        encoders[i].config_ = {};
+#if ODRIVE_AT32_USE_KTH7824_ENCODER
+        encoders[i].config_.mode = Encoder::MODE_SPI_ABS_KTH7824;
+        encoders[i].config_.cpr = ODRIVE_AT32_KTH7824_ENCODER_CPR;
+        encoders[i].config_.calib_range = ODRIVE_AT32_KTH7824_CALIB_RANGE;
+        encoders[i].config_.bandwidth = ODRIVE_AT32_KTH7824_ENCODER_BANDWIDTH_RAD_S;
+        encoders[i].config_.use_index = false;
+        encoders[i].config_.pre_calibrated = false;
+        encoders[i].config_.direction = 0;
+        encoders[i].config_.enable_phase_interpolation = true;
+#endif
+        axes[i].sensorless_estimator_.config_ = {};
+        axes[i].controller_.config_ = {};
+        axes[i].controller_.config_.load_encoder_axis = static_cast<int32_t>(i);
+        axes[i].trap_traj_.config_ = {};
+        axes[i].min_endstop_.config_ = {};
+        axes[i].max_endstop_.config_ = {};
+        axes[i].mechanical_brake_.config_ = {};
+
+        motors[i].config_ = {};
+#if ODRIVE_AT32_USE_PRECALIBRATED_CONFIG
+        motors[i].config_.pre_calibrated = true;
+        motors[i].config_.pole_pairs = ODRIVE_AT32_MOTOR_POLE_PAIRS;
+        motors[i].config_.phase_resistance = ODRIVE_AT32_MOTOR_PHASE_RESISTANCE_OHM;
+        motors[i].config_.phase_inductance = ODRIVE_AT32_MOTOR_PHASE_INDUCTANCE_H;
+        motors[i].config_.torque_constant = ODRIVE_AT32_MOTOR_TORQUE_CONSTANT_NM_PER_A;
+        motors[i].config_.calibration_current = ODRIVE_AT32_MOTOR_CALIBRATION_CURRENT_A;
+        motors[i].config_.current_lim = ODRIVE_AT32_MOTOR_CURRENT_LIMIT_A;
+        motors[i].config_.requested_current_range = ODRIVE_AT32_MOTOR_REQUESTED_CURRENT_RANGE_A;
+        motors[i].config_.current_control_bandwidth = ODRIVE_AT32_CURRENT_CONTROL_BANDWIDTH_RAD_S;
+#endif
+        motors[i].fet_thermistor_.config_ = {};
+        motors[i].motor_thermistor_.config_ = {};
+        axes[i].clear_config();
+
+#if ODRIVE_AT32_USE_PRODUCT_LOCKIN_CONFIG
+#if ODRIVE_AT32_USE_KTH7824_ENCODER
+        axes[i].config_.calibration_lockin.current = ODRIVE_AT32_KTH7824_CALIBRATION_CURRENT_A;
+        axes[i].config_.calibration_lockin.ramp_time = 0.5f;
+        axes[i].config_.calibration_lockin.ramp_distance = 3.14159265359f;
+        axes[i].config_.calibration_lockin.accel = ODRIVE_AT32_KTH7824_CALIBRATION_ACCEL_RAD_S2;
+        axes[i].config_.calibration_lockin.vel = ODRIVE_AT32_KTH7824_CALIBRATION_VEL_RAD_S;
+        axes[i].config_.calibration_lockin.finish_on_vel = false;
+        axes[i].config_.calibration_lockin.finish_on_distance = false;
+        axes[i].config_.calibration_lockin.finish_on_enc_idx = false;
+#endif
+        axes[i].config_.general_lockin.current = ODRIVE_AT32_OPEN_LOOP_CURRENT_A;
+        axes[i].config_.general_lockin.ramp_time = 0.5f;
+        axes[i].config_.general_lockin.ramp_distance = 3.14159265359f;
+        axes[i].config_.general_lockin.accel = ODRIVE_AT32_OPEN_LOOP_ACCEL_RAD_S2;
+        axes[i].config_.general_lockin.vel = ODRIVE_AT32_OPEN_LOOP_VEL_RAD_S;
+        axes[i].config_.general_lockin.finish_distance = 62.8318530718f;
+        axes[i].config_.general_lockin.finish_on_vel = false;
+        axes[i].config_.general_lockin.finish_on_distance = false;
+        axes[i].config_.general_lockin.finish_on_enc_idx = false;
+#endif
+    }
+}
+
+} // namespace
+
+/* ========================================================================== */
+/* 任务                                                                       */
+/* ========================================================================== */
+
+static void rtos_main(void const*) {
+    /* 电机与编码器装配（阶段 D：完整控制环） */
+    for (auto& axis : axes) {
+        axis.motor_.setup();
+    }
+    for (auto& axis : axes) {
+        axis.encoder_.setup();
+    }
+
+    /* 阶段 B/C：启动 PWM（50% 占空）与 ADC 注入采样 */
+    start_adc_pwm();
+
+    at32_debug_printf("AT32M412 FOC bring-up OK, vbus=%.2fV\r\n",
+                      static_cast<double>(odrv.vbus_voltage_));
+
+    uint32_t last_blink = 0U;
+    uint32_t last_report = 0U;
+    bool led_on = false;
+
+    for (;;) {
+        const uint32_t now = motorcontrol_platform::monotonic_millis();
+
+        if (now - last_blink >= 500U) {
+            last_blink = now;
+            led_on = !led_on;
+            gpio_bits_write(GPIOC, GPIO_PINS_14, led_on ? TRUE : FALSE);
+        }
+
+        if (now - last_report >= 1000U) {
+            last_report = now;
+            at32_debug_printf(
+                "upd=%lu ctl=%lu adc_bad=%lu miss=%lu rawA=%u rawB=%u vbus=%.2fV\r\n",
+                static_cast<unsigned long>(odrive_board_adc_debug.timer_update_count),
+                static_cast<unsigned long>(odrive_board_adc_debug.control_loop_count),
+                static_cast<unsigned long>(odrive_board_adc_debug.adc_bad_timing_count),
+                static_cast<unsigned long>(odrive_board_adc_debug.timer_update_missed_count),
+                odrive_board_adc_debug.phase_raw[0],
+                odrive_board_adc_debug.phase_raw[1],
+                static_cast<double>(odrv.vbus_voltage_));
+        }
+
+        osDelay(10);
+    }
+}
+
+osThreadId defaultTaskHandle = nullptr;
+
+extern "C" int main(void) {
+    /* 序列号：读 AT32 UID */
+    uint32_t uuid0 = *(uint32_t *)(AT32_UID_BASE + 0);
+    uint32_t uuid1 = *(uint32_t *)(AT32_UID_BASE + 4);
+    uint32_t uuid2 = *(uint32_t *)(AT32_UID_BASE + 8);
+    uint32_t uuid_mixed_part = uuid0 + uuid2;
+    odrv.serial_number_ =
+        (static_cast<uint64_t>(uuid_mixed_part) << 16) |
+        static_cast<uint64_t>(uuid1 >> 16);
+
+    /* 时钟与周期计数器 */
+    system_init();
+
+    /* 默认配置（无 NVM，阶段 G 接入存储后改为加载） */
+    config_apply_defaults();
+
+    /* 板级外设初始化（GPIO/PWM/ADC/CMP/OPA/SPI/UART） */
+    if (!board_init()) {
+        for (;;) {
+            /* 硬件故障（如 Break 保持有效），红灯指示 */
+            gpio_bits_write(GPIOC, GPIO_PINS_14, TRUE);
+        }
+    }
+
+    /* 创建主任务并启动调度器 */
+    const osThreadDef_t default_task_definition = {
+        const_cast<char*>("defaultTask"), rtos_main, osPriorityNormal, 0,
+        1024U / sizeof(StackType_t)};
+    defaultTaskHandle = osThreadCreate(&default_task_definition, nullptr);
+
+    osKernelStart();
+
+    for (;;);
+}

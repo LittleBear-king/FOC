@@ -1,5 +1,16 @@
 #pragma once
 
+/*
+ * 平台配置选择器。
+ *  - STM32G4：本文件内的 ODRIVE_G4_* 配置（默认）。
+ *  - AT32M412：定义 ODRIVE_PLATFORM_AT32 后切换到 product_config_at32.h。
+ * 通过 CMake 编译宏选择平台，避免修改 MotorControl 代码。
+ */
+
+#ifdef ODRIVE_PLATFORM_AT32
+#include "product_config_at32.h"
+#else
+
 /* Task stack sizes (bytes) */
 #define ODRIVE_AXIS_THREAD_STACK_SIZE_BYTES       2048UL
 #define ODRIVE_STARTUP_THREAD_STACK_SIZE_BYTES    2048UL
@@ -153,3 +164,5 @@
 #if ((ODRIVE_PWM_REPETITION_COUNTER % 2UL) != 0UL)
 #error "ODRIVE_PWM_REPETITION_COUNTER must be even"
 #endif
+
+#endif /* ODRIVE_PLATFORM_AT32 */
