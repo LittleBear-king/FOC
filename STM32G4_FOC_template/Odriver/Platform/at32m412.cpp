@@ -1360,9 +1360,16 @@ void TMR1_CH_IRQHandler(void)
     odrv.control_loop_cb(timestamp);
 #endif
 
-    /* 等待下一轮注入转换完成，用于直流偏置校准 */
+    /* 等待下一轮注入转换完成，用于直流偏置校准。
+       带 1ms 超时：若第二次触发未到（时序错误），计数并继续，
+       避免固件在采样时序不对时永久挂死（无串口输出）。 */
     MEASURE_TIME(odrv.task_times_.dc_calib_wait) {
-        while (adc_flag_get(ADC2, ADC_PCCE_FLAG) == RESET) {
+        const uint32_t wait_start = TMR10->cval;
+        while ((adc_flag_get(ADC2, ADC_PCCE_FLAG) == RESET) &&
+               (static_cast<uint32_t>(TMR10->cval - wait_start) < 1000U)) {
+        }
+        if (adc_flag_get(ADC2, ADC_PCCE_FLAG) == RESET) {
+            odrive_board_adc_debug.adc_trigger_missed_count++;
         }
     }
 

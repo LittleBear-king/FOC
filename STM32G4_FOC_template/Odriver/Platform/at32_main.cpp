@@ -300,6 +300,59 @@ void config_apply_defaults() {
 /* 任务                                                                       */
 /* ========================================================================== */
 
+/*
+ * 启动自检：上电后打印各子系统状态，用于无示波器的上板调试。
+ * 在控制环运行后调用一次，逐项核对时钟/PWM/过流/ADC/编码器。
+ */
+static void at32_diagnostics() {
+    at32_debug_printf("=== AT32M412 diagnostics ===\r\n");
+
+    /* 时钟 */
+    at32_debug_printf("[clk] system_core_clock = %lu Hz\r\n",
+        static_cast<unsigned long>(system_core_clock));
+
+    /* TMR1 PWM */
+    const bool tmr_running = tmr_flag_get(TMR1, TMR_OVF_FLAG) != RESET ||
+                             (TMR1->cval != 0U);
+    at32_debug_printf(
+        "[pwm] ARR=%lu RCR=%lu OEN=%u AOE=%u running=%u\r\n",
+        static_cast<unsigned long>(TMR1->pr),
+        static_cast<unsigned long>(TMR1->rpr),
+        static_cast<unsigned>(TMR1->brk_bit.oen),
+        static_cast<unsigned>(TMR1->brk_bit.aoen),
+        static_cast<unsigned>(tmr_running));
+
+    /* 过流：CMP1 输出与 Break 标志 */
+    at32_debug_printf("[ocp] cmp1_out=%u brk_flag=%u\r\n",
+        static_cast<unsigned>(cmp_output_value_get(CMP1_SELECTION)),
+        static_cast<unsigned>(tmr_flag_get(TMR1, TMR_BRK_FLAG)));
+
+    /* ADC 注入原始值与母线电压 */
+    at32_debug_printf(
+        "[adc] rawA=%u rawB=%u vbus_raw=%u vbus=%.2fV\r\n",
+        odrive_board_adc_debug.phase_raw[0],
+        odrive_board_adc_debug.phase_raw[1],
+        odrive_board_adc_debug.vbus_raw,
+        static_cast<double>(odrv.vbus_voltage_));
+
+    /* 编码器 KTH7824 */
+    uint16_t angle = 0U;
+    const bool enc_ok = motorcontrol_platform::encoder_kth7824_read(&angle);
+    at32_debug_printf("[enc] kth7824=%s angle=%u\r\n",
+        enc_ok ? "OK" : "FAIL", static_cast<unsigned>(angle));
+
+    /* 控制环计数（bad/miss 应恒为 0） */
+    at32_debug_printf(
+        "[ctl] upd=%lu ctl=%lu bad=%lu miss=%lu trig_miss=%lu\r\n",
+        static_cast<unsigned long>(odrive_board_adc_debug.timer_update_count),
+        static_cast<unsigned long>(odrive_board_adc_debug.control_loop_count),
+        static_cast<unsigned long>(odrive_board_adc_debug.adc_bad_timing_count),
+        static_cast<unsigned long>(odrive_board_adc_debug.timer_update_missed_count),
+        static_cast<unsigned long>(odrive_board_adc_debug.adc_trigger_missed_count));
+
+    at32_debug_printf("=== diagnostics end ===\r\n");
+}
+
 static void rtos_main(void const*) {
     /* 电机与编码器装配 */
     for (auto& axis : axes) {
@@ -326,6 +379,10 @@ static void rtos_main(void const*) {
     }
     at32_debug_printf("current meas ready: %s\r\n",
         axes[0].motor_.current_meas_.has_value() ? "yes" : "no");
+
+    /* 等待 1 秒让控制环/编码器稳定，然后打印自检信息 */
+    osDelay(1000);
+    at32_diagnostics();
 
     for (auto& axis : axes) {
         axis.sensorless_estimator_.error_ &=
@@ -355,11 +412,12 @@ static void rtos_main(void const*) {
         if (now - last_report >= 1000U) {
             last_report = now;
             at32_debug_printf(
-                "upd=%lu ctl=%lu bad=%lu miss=%lu rawA=%u rawB=%u vbus=%.2fV cur=%.2fA\r\n",
+                "upd=%lu ctl=%lu bad=%lu miss=%lu trg=%lu rawA=%u rawB=%u vbus=%.2fV cur=%.2fA\r\n",
                 static_cast<unsigned long>(odrive_board_adc_debug.timer_update_count),
                 static_cast<unsigned long>(odrive_board_adc_debug.control_loop_count),
                 static_cast<unsigned long>(odrive_board_adc_debug.adc_bad_timing_count),
                 static_cast<unsigned long>(odrive_board_adc_debug.timer_update_missed_count),
+                static_cast<unsigned long>(odrive_board_adc_debug.adc_trigger_missed_count),
                 odrive_board_adc_debug.phase_raw[0],
                 odrive_board_adc_debug.phase_raw[1],
                 static_cast<double>(odrv.vbus_voltage_),

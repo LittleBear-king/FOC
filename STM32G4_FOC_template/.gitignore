@@ -1,3 +1,5 @@
 build
 mx.scratch
 !.settings
+# OpenOCD 运行产生的临时缓存
+._cache_openocd.exe

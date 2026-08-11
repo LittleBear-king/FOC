@@ -72,6 +72,34 @@ TMR1->cnt                                   （每次暂停值不同 → 定时�
 
 串口输出（115200）应与此对应：`upd=... ctl=... bad=0 miss=0 rawA=2048 rawB=2052 ...`
 
+### 步骤 3b：启动自检输出（无示波器首选）
+
+固件上电约 1 秒后会自动打印一次 **诊断转储**，一次给出所有子系统状态：
+
+```
+=== AT32M412 diagnostics ===
+[clk] system_core_clock = 180000000 Hz
+[pwm] ARR=9000 RCR=2 OEN=1 AOE=1 running=1
+[ocp] cmp1_out=0 brk_flag=0
+[adc] rawA=2047 rawB=2052 vbus_raw=... vbus=23.9V
+[enc] kth7824=OK angle=12345
+[ctl] upd=... ctl=... bad=0 miss=0 trig_miss=0
+=== diagnostics end ===
+```
+
+判读要点：
+| 行 | 期望 | 异常时 |
+|---|---|---|
+| `clk` | 180000000 | 晶振/PLL 问题 |
+| `pwm` | OEN=1 running=1 | 输出未使能/定时器没跑 |
+| `ocp` | cmp1_out=0 brk_flag=0 | 过流误触发（查 CMP1 阈值/输入） |
+| `adc` | rawA/B≈2048，vbus≈电源 | raw 偏离中点=零偏正常；vbus 异常查分压 |
+| `enc` | OK + 角度值 | FAIL=SPI2/接线 |
+| `ctl` | bad=0 miss=0 trig_miss=0 | 任一非 0 按"错误路径"一节排查 |
+
+> `trig_miss`（ADC 触发丢失）为新增计数器：控制环等待第二次 ADC 注入
+> 转换带 1ms 超时，超时则计数并继续——避免采样时序错误时固件挂死。
+
 ### 步骤 4：中断验证
 
 - 断点 `TMR1_OVF_TMR10_IRQHandler`（采样 ISR，优先级 2）：约 3333Hz 进入
