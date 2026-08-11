@@ -34,6 +34,36 @@
                 "kind": "build",
                 "isDefault": true
             }
+        },
+        {
+            "label": "CMake: configure Debug-AT32",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--preset",
+                "Debug-AT32"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: build Debug-AT32",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "--preset",
+                "Debug-AT32"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "CMake: configure Debug-AT32",
+            "problemMatcher": [
+                "$gcc"
+            ]
         }
     ]
 }

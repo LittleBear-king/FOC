@@ -80,6 +80,14 @@ cmake --build build/Debug --parallel
 AT32M412 支持 AT-Link / SWD。可用雅特力工具或 OpenOCD（如配置好 AT32 目标）烧录
 `AT32M412_FOC.elf`。当前工程未包含烧录脚本（STM32 侧 `Tools/flash_tool.py` 为 STM32 专用）。
 
+### 调试（AT-Link）
+
+VS Code 已配置 AT-Link 调试环境（`launch.json` "Debug/Attach AT32M412 (AT-Link)"）：
+- OpenOCD：`C:\Users\Admin\Downloads\OpenOCD_Windows_x86-64_V2.1.0`
+- 项目配置：`Tools/openocd/at32m412-atlink.cfg`
+- 寄存器视图：`ThirdParty/AT32/SVD/AT32M412xx_v2.svd`
+- 逐步验证流程（断点/单步/Watch）：见 **`docs/AT32_DEBUG_BRINGUP_CN.md`**
+
 ## 3. 待完成（阶段 F-G）
 
 按 `docs/PORTING_GUIDE_CN.md` 的移植顺序：
