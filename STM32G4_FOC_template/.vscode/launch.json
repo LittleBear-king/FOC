@@ -66,6 +66,9 @@
                 "Tools/openocd/at32m412-atlink.cfg"
             ],
             "serverpath": "C:/Users/Admin/Downloads/OpenOCD_Windows_x86-64_V2.1.0/bin/openocd.exe",
+            "env": {
+                "PATH": "C:/Users/Admin/Downloads/OpenOCD_Windows_x86-64_V2.1.0/bin;${env:PATH}"
+            },
             "svdFile": "${workspaceFolder}/ThirdParty/AT32/SVD/AT32M412xx_v2.svd",
             "runToEntryPoint": "main",
             "preLaunchTask": "CMake: build Debug-AT32",
@@ -87,6 +90,9 @@
                 "Tools/openocd/at32m412-atlink.cfg"
             ],
             "serverpath": "C:/Users/Admin/Downloads/OpenOCD_Windows_x86-64_V2.1.0/bin/openocd.exe",
+            "env": {
+                "PATH": "C:/Users/Admin/Downloads/OpenOCD_Windows_x86-64_V2.1.0/bin;${env:PATH}"
+            },
             "svdFile": "${workspaceFolder}/ThirdParty/AT32/SVD/AT32M412xx_v2.svd",
             "showDevDebugOutput": "none"
         }

@@ -154,3 +154,22 @@ step / next / continue
 | 运行即触发 Break | CMP1 误触发（阈值/输入），暂停读 `TMR1->brk_bit` 与 `cmp_output_value_get` |
 | `bad` 增长 | TMR1 CH4 触发时序，检查 `adc_trigger_position` |
 | 无法连接 | SWD 接线、供电、复位线 |
+| 弹窗 "由于找不到 libdl-1.dll" | AT32 OpenOCD 是"启动器+引擎"结构：`openocd.exe` 会在**当前目录**生成隐藏引擎 `._cache_openocd.exe` 并运行它。引擎需要 `bin` 目录下的 DLL，必须把 `C:\Users\Admin\Downloads\OpenOCD_Windows_x86-64_V2.1.0\bin` 加入 **PATH**（已持久化到用户 PATH；`launch.json` 的 AT32 配置也内置了 `env.PATH`）。重新打开终端或重启 VS Code 生效 |
+| OpenOCD 报 `Can't find ... atlink.cfg / swj-dp.tcl` | 配置文件内的 `source [find ...]` 依赖 scripts 搜索路径，未注册时找不到。`Tools/openocd/at32m412-atlink.cfg` 已用绝对路径 + `add_script_search_dir` 修复；若迁移 OpenOCD 安装位置，同步修改配置开头的 `AT32_OPENOCD_SCRIPTS` |
+
+### 4.1 手动验证连接/烧录（命令行）
+
+```powershell
+# 把 bin 加入 PATH（或直接用完整路径 + 引擎副本）
+$env:PATH = "C:\Users\Admin\Downloads\OpenOCD_Windows_x86-64_V2.1.0\bin;" + $env:PATH
+
+# 只测试连接 + halt
+openocd -f Tools/openocd/at32m412-atlink.cfg -c init -c halt -c "reg pc" -c shutdown
+
+# 烧录 + 校验 + 复位（等效 VS Code 调试会话的烧录动作）
+openocd -f Tools/openocd/at32m412-atlink.cfg -c "init" -c "halt" `
+  -c "program build/Debug-AT32/AT32M412_FOC.elf verify reset exit"
+```
+
+成功标志（连接）：`SWD DPIDR 0x2ba01477`、`Cortex-M4 r0p1 processor detected`、`target halted ... pc: 0x08xxxxxx`。
+成功标志（烧录）：`** Programming Finished **`、`** Verified OK **`、`** Resetting Target **`。
