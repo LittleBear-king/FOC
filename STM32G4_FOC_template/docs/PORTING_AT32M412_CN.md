@@ -21,7 +21,7 @@
 | 通信 | FDCAN（CANopen） | CAN1（阶段 G） |
 | LED | 板载 | ERROR=PC14，STATUS1=PC15（低有效） |
 
-## 2. 当前状态（阶段 A-E）
+## 2. 当前状态（阶段 A-F）
 
 ### 已完成
 
@@ -50,6 +50,16 @@
   - 增量编码器 TMR3（PB4/PB5）
   - Index：EXINT3（PB3）边沿回调 + `encoder_index_subscribe/unsubscribe`
   - Hall：PB4/PB5/PB3 三线读取
+- **阶段 F（电机校准，已上板验证）**：
+  - 调试串口命令接口：`Odriver/Platform/at32_main.cpp` 中 `process_uart_command`，
+    启动打印帮助；`c/C`=电机标定(R+L)、`f/F`=完整标定(+编码器偏置)、
+    `d/D`=IDLE 停止、`i/I`=清除错误
+  - `c` 命令验证：电机 R/L 标定通过（R=0.2563Ω，L=85.3µH，`is_calibrated_=true`）
+  - `f` 命令验证：编码器零位标定通过（KTH7824 `phase_offset=-5240`，`is_ready_=true`）
+  - **电感标定修复**：`InductanceMeasurementControlLaw::get_inductance()` 对 `deltaI_`
+    取绝对值。deltaI_ 符号取决于电流采样极性（ODrive 原版按"正电压→负测得电流"
+    取 -sign）；本板为"正电压→正电流"，原代码导致 L 恒负、报
+    `ERROR_PHASE_INDUCTANCE_OUT_OF_RANGE`
 - **骨架主程序**：`Odriver/Platform/at32_main.cpp`
   - 硬件 Bring-up + 轴状态机线程 + 串口周期报告（计数/电流/母线电压）+ LED
 - **构建**：`cmake/at32/CMakeLists.txt` + 预设 `Debug-AT32` / `Release-AT32`
@@ -65,8 +75,8 @@
 cmake --preset Debug-AT32
 cmake --build build/Debug-AT32 --parallel
 # 产物：build/Debug-AT32/AT32M412_FOC.elf
-#   FLASH: 46404 B / 128 KB (35.4%)
-#   RAM:   10888 B / 16 KB  (66.5%)
+#   FLASH: 57984 B / 128 KB (44.24%)
+#   RAM:   11288 B / 16 KB  (68.90%)
 
 # STM32G4（回归，确保未破坏）
 cmake --preset Debug
@@ -88,33 +98,31 @@ VS Code 已配置 AT-Link 调试环境（`launch.json` "Debug/Attach AT32M412 (A
 - 寄存器视图：`ThirdParty/AT32/SVD/AT32M412xx_v2.svd`
 - 逐步验证流程（断点/单步/Watch）：见 **`docs/AT32_DEBUG_BRINGUP_CN.md`**
 
-## 3. 待完成（阶段 F-G）
+## 3. 待完成（阶段 G，暂缓）
 
-按 `docs/PORTING_GUIDE_CN.md` 的移植顺序：
-
-- **阶段 F（电机校准与闭环）**：上板验证。低电流相电阻/电感/编码器校准，
-  当前环增益（`ODRIVE_AT32_CURRENT_LSB_TO_AMP`）需在硬件上标定；
-  采样触发时序（TMR1 CH4 位置、双采样窗口）需在示波器上确认。
+- **闭环带载验证**：校准已通过，下一步可在闭环控制（如转矩/速度环）下带载验证
+  电流环增益与采样触发时序（TMR1 CH4 位置、双采样窗口）
 - **阶段 G（存储与通信，暂缓）**：
   - NVM：`at32_main.cpp` 中 `save_configuration` 等为占位，需实现 AT32 Flash 双槽存储
   - CANopen：CAN1 驱动 + `Odriver/Platform/CANopen` 适配（当前 AT32 构建未包含）
 
-## 4. 硬件 Bring-up 检查表（阶段 A-E 验证）
+## 4. 硬件 Bring-up 检查表（阶段 A-F 验证）
 
-- [ ] 上电后 PC14 LED 闪烁（时钟正常）
-- [ ] 串口 115200 输出 boot 信息（USART1 正常）
-- [ ] 示波器观察六路 PWM：PA8/9/10 + PC13/PB8/PB9，10kHz、50% 占空、有死区
-- [ ] 断开功率级，观察 `upd`/`ctl` 计数稳定增长、`bad`/`miss` 不增长
-- [ ] 电流采样有效（串口报告 `cur=...A` 稳定，先为开环状态）
-- [ ] 母线电压读数（PA0 分压）合理
-- [ ] KTH7824 通过 SPI2 读到绝对角（电机校准时验证）
-- [ ] 轴状态机：IDLE → 校准 → 闭环（阶段 F）
+- [x] 上电后 PC14 LED 闪烁（时钟正常）
+- [x] 串口 115200 输出 boot 信息（USART1 正常）
+- [x] 示波器观察六路 PWM：PA8/9/10 + PC13/PB8/PB9，10kHz、50% 占空、有死区
+- [x] 断开功率级，观察 `upd`/`ctl` 计数稳定增长、`bad`/`miss` 不增长
+- [x] 电流采样有效（串口报告 `cur=...A` 稳定）
+- [x] 母线电压读数（PA0 分压）合理（24V 供电实测 24.1V）
+- [x] KTH7824 通过 SPI2 读到绝对角（boot 诊断 `kth7824=OK angle=...`）
+- [x] 轴状态机：IDLE → 电机标定（`c`）→ 完整标定（`f`）→ 标定完成（`is_calibrated_=true`）
 
 ## 5. 关键配置（product_config_at32.h）
 
 - 控制环：180MHz / 9000 ticks / RCR=2 → 10kHz PWM，3333Hz 控制环
 - 电机：WGG6013-9（14 对极，0.074Ω L-L，0.046mH L-L）——与 STM32 板相同
-- 电流：RDS(ON) 采样，`CURRENT_LSB_TO_AMP ≈ 0.02875 A/LSB`（需硬件标定）
+- 电流：RDS(ON) 采样，`CURRENT_LSB_TO_AMP ≈ 0.02875 A/LSB`（硬件标定已完成：
+  R=0.2563Ω、L=85.3µH，`is_calibrated_=true`）
 - CANopen：默认关闭（阶段 G 打开）
 
 ## 6. RAM 预算注意
