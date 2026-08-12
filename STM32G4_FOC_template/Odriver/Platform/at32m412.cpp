@@ -350,10 +350,14 @@ void poll_regular_channels()
     adc_flag_clear(ADC1, ADC_OCCE_FLAG);
     adc_ordinary_software_trigger_enable(ADC1, TRUE);
 
-    const uint32_t wait_start = TMR10->cval;
-    while ((adc_flag_get(ADC1, ADC_OCCE_FLAG) == RESET) &&
-           (static_cast<uint32_t>(TMR10->cval - wait_start) < 1000U)) {
-    }
+    /* 16 位强制回绕计算经过时间（TMR10 65.5ms 回绕），避免超时误判 */
+    const uint16_t wait_start = static_cast<uint16_t>(TMR10->cval);
+    uint16_t elapsed_ticks = 0U;
+    do {
+        elapsed_ticks = static_cast<uint16_t>(
+            static_cast<uint16_t>(TMR10->cval) - wait_start);
+    } while ((adc_flag_get(ADC1, ADC_OCCE_FLAG) == RESET) &&
+             (elapsed_ticks < 1000U));
 
     if (adc_flag_get(ADC1, ADC_OCCE_FLAG) != RESET) {
         adc_flag_clear(ADC1, ADC_OCCE_FLAG);
@@ -473,12 +477,15 @@ bool pwm_enabled()
 bool current_sense_configure(float requested_gain, float* actual_gain)
 {
     (void)requested_gain;
-    /* AT32 EV 板 RDS 采样：电压→电流换算由 Motor 层的
-       LSB_TO_AMP 配置完成（见 product_config_at32.h）。 */
-    constexpr float gain =
-        adc_ref_voltage / (adc_full_scale * ODRIVE_AT32_CURRENT_LSB_TO_AMP);
+    /* AT32 EV 板：RDS(2.6mΩ) 采样，OPA 固定放大 10.78 倍。
+       ODrive 换算链：current = amp_out_volt × rev_gain × shunt_conductance，
+       其中 rev_gain = 1/actual_gain，shunt_conductance = 1/RDS。
+       因此 actual_gain 必须返回 OPA 增益（10.78），
+       使 LSB 电流 = (3.3/4096)/(RDS×OPA_gain) ≈ 0.02875 A/LSB。
+       若返回 3.3/(4096×LSB_TO_AMP)=0.028，会把电流多乘 1/RDS ≈ 384 倍。 */
+    constexpr float opa_gain = 10.78f;
     if (actual_gain) {
-        *actual_gain = gain;
+        *actual_gain = opa_gain;
     }
     gate_driver_configured = true;
     return true;
@@ -1390,12 +1397,27 @@ void TMR1_CH_IRQHandler(void)
        带 1ms 超时：若第二次触发未到（时序错误），计数并继续，
        避免固件在采样时序不对时永久挂死（无串口输出）。 */
     MEASURE_TIME(odrv.task_times_.dc_calib_wait) {
-        const uint32_t wait_start = TMR10->cval;
-        while ((adc_flag_get(ADC2, ADC_PCCE_FLAG) == RESET) &&
-               (static_cast<uint32_t>(TMR10->cval - wait_start) < 1000U)) {
-        }
+        /* TMR10 为 16 位计数器（1MHz，65.5ms 回绕）。经过时间必须用
+           uint16_t 强制回绕计算（uint16-uint16 会被整型提升为有符号
+           int，回绕变负数后与 1000U 比较会误判超时）。 */
+        const uint16_t wait_start = static_cast<uint16_t>(TMR10->cval);
+        uint16_t elapsed_ticks = 0U;
+        do {
+            elapsed_ticks = static_cast<uint16_t>(
+                static_cast<uint16_t>(TMR10->cval) - wait_start);
+        } while ((adc_flag_get(ADC2, ADC_PCCE_FLAG) == RESET) &&
+                 (elapsed_ticks < 1000U));
         if (adc_flag_get(ADC2, ADC_PCCE_FLAG) == RESET) {
             odrive_board_adc_debug.adc_trigger_missed_count++;
+            /* 记录失败现场：实际等待时间与 ADC/TMR 状态 */
+            odrive_board_adc_debug.adc_miss_elapsed_ticks = elapsed_ticks;
+            odrive_board_adc_debug.adc_miss_adc2_sts = ADC2->sts;
+            odrive_board_adc_debug.adc_miss_adc1_sts = ADC1->sts;
+            odrive_board_adc_debug.adc_miss_tmr1_sts = TMR1->ists;
+            odrive_board_adc_debug.adc_miss_pcce_adc1 =
+                (adc_flag_get(ADC1, ADC_PCCE_FLAG) != RESET) ? 1U : 0U;
+            odrive_board_adc_debug.adc_miss_pcce_adc2 =
+                (adc_flag_get(ADC2, ADC_PCCE_FLAG) != RESET) ? 1U : 0U;
         }
     }
 
@@ -1418,7 +1440,10 @@ void TMR1_CH_IRQHandler(void)
 #endif
     motors[0].pwm_update_cb(timestamp + 3U * kCurrentSampleTicks);
 
-    if (timestamp_ != timestamp + kCurrentSampleTicks) {
+    /* 控制环截止期检查：仅在"真正落后"（执行期间超过一个采样周期，
+       即 ≥2 个 OVF 经过）时报 ERROR_CONTROL_DEADLINE_MISSED。
+       执行较快（0 或 1 个 OVF 经过）属正常，不再误报。 */
+    if ((timestamp_ - timestamp) > kCurrentSampleTicks) {
         motors[0].disarm_with_error(Motor::ERROR_CONTROL_DEADLINE_MISSED);
     }
 

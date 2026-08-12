@@ -116,6 +116,14 @@ typedef struct {
     uint32_t current_sample_count;
     uint32_t pwm_fallback_count;
 
+    /* dc_calib 等待超时现场（调试用） */
+    uint32_t adc_miss_elapsed_ticks;
+    uint32_t adc_miss_adc2_sts;
+    uint32_t adc_miss_adc1_sts;
+    uint32_t adc_miss_tmr1_sts;
+    uint32_t adc_miss_pcce_adc1;
+    uint32_t adc_miss_pcce_adc2;
+
     bool counting_down;
     uint32_t pwm_ccr[3];
 
