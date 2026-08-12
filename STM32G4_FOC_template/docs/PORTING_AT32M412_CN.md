@@ -50,16 +50,26 @@
   - 增量编码器 TMR3（PB4/PB5）
   - Index：EXINT3（PB3）边沿回调 + `encoder_index_subscribe/unsubscribe`
   - Hall：PB4/PB5/PB3 三线读取
-- **阶段 F（电机校准，已上板验证）**：
+- **阶段 F（电机校准 + 闭环，已上板验证）**：
   - 调试串口命令接口：`Odriver/Platform/at32_main.cpp` 中 `process_uart_command`，
     启动打印帮助；`c/C`=电机标定(R+L)、`f/F`=完整标定(+编码器偏置)、
+    `v/V`=闭环速度控制（2 turn/s 带载测试）、`s/S`=状态遥测（非侵入，不 halt）、
     `d/D`=IDLE 停止、`i/I`=清除错误
   - `c` 命令验证：电机 R/L 标定通过（R=0.2563Ω，L=85.3µH，`is_calibrated_=true`）
-  - `f` 命令验证：编码器零位标定通过（KTH7824 `phase_offset=-5240`，`is_ready_=true`）
+  - `f` 命令验证：编码器零位标定通过（KTH7824 `is_ready_=true`）
+  - `v` 命令验证：闭环速度控制 2 turn/s 正常运行，`vel_estimate≈+2.0`（目标一致）、
+    `Iq≈1.5A`（限幅 5A 的 30%）、`tq≈0.9Nm`、无错误
   - **电感标定修复**：`InductanceMeasurementControlLaw::get_inductance()` 对 `deltaI_`
     取绝对值。deltaI_ 符号取决于电流采样极性（ODrive 原版按"正电压→负测得电流"
     取 -sign）；本板为"正电压→正电流"，原代码导致 L 恒负、报
     `ERROR_PHASE_INDUCTANCE_OUT_OF_RANGE`
+  - **速度环修复（PLL 增益未初始化）**：AT32 启动流程此前从不调用
+    `Encoder::apply_config()` → `pll_kp_/pll_ki_=0` → `vel_estimate_` 恒为 0 →
+    速度环失明推满力矩、电机失控快转。修复：`at32_main.cpp` 新增
+    `config_apply_all()`（镜像 STM32 流程），在 `setup()` 后调用
+  - **电角度 180° 反相修复**：闭环正力矩曾导致电机反方向加速跑飞。电流环在反相
+    dq 系中仍稳定调节但真实 Iq 反号 → 转矩反向。修复：`encoder.cpp` 相位加 π
+    （纯旋转，不影响电流环稳定性与 `phase_vel_`）
 - **骨架主程序**：`Odriver/Platform/at32_main.cpp`
   - 硬件 Bring-up + 轴状态机线程 + 串口周期报告（计数/电流/母线电压）+ LED
 - **构建**：`cmake/at32/CMakeLists.txt` + 预设 `Debug-AT32` / `Release-AT32`
@@ -75,7 +85,7 @@
 cmake --preset Debug-AT32
 cmake --build build/Debug-AT32 --parallel
 # 产物：build/Debug-AT32/AT32M412_FOC.elf
-#   FLASH: 57984 B / 128 KB (44.24%)
+#   FLASH: 58856 B / 128 KB (44.90%)
 #   RAM:   11288 B / 16 KB  (68.90%)
 
 # STM32G4（回归，确保未破坏）
@@ -100,8 +110,9 @@ VS Code 已配置 AT-Link 调试环境（`launch.json` "Debug/Attach AT32M412 (A
 
 ## 3. 待完成（阶段 G，暂缓）
 
-- **闭环带载验证**：校准已通过，下一步可在闭环控制（如转矩/速度环）下带载验证
-  电流环增益与采样触发时序（TMR1 CH4 位置、双采样窗口）
+- **闭环带载优化**：速度环已闭环（2 turn/s 稳定），可在真实负载下验证力矩输出与
+  电流环增益；速度有小幅波动（1.7~2.6 turn/s）可微调速度环增益；采样触发时序
+  （TMR1 CH4 位置、双采样窗口）待示波器确认
 - **阶段 G（存储与通信，暂缓）**：
   - NVM：`at32_main.cpp` 中 `save_configuration` 等为占位，需实现 AT32 Flash 双槽存储
   - CANopen：CAN1 驱动 + `Odriver/Platform/CANopen` 适配（当前 AT32 构建未包含）
@@ -116,6 +127,8 @@ VS Code 已配置 AT-Link 调试环境（`launch.json` "Debug/Attach AT32M412 (A
 - [x] 母线电压读数（PA0 分压）合理（24V 供电实测 24.1V）
 - [x] KTH7824 通过 SPI2 读到绝对角（boot 诊断 `kth7824=OK angle=...`）
 - [x] 轴状态机：IDLE → 电机标定（`c`）→ 完整标定（`f`）→ 标定完成（`is_calibrated_=true`）
+- [x] 闭环速度控制（`v`）：电机按目标 2 turn/s 稳定旋转，`vel_estimate≈+2.0`、
+  `Iq≈1.5A`（远低于 5A 限幅）、无错误（`merr=0`）
 
 ## 5. 关键配置（product_config_at32.h）
 
