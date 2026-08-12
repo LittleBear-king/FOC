@@ -304,6 +304,44 @@ void config_apply_defaults() {
  * 启动自检：上电后打印各子系统状态，用于无示波器的上板调试。
  * 在控制环运行后调用一次，逐项核对时钟/PWM/过流/ADC/编码器。
  */
+/* ------------------------------------------------------------------ */
+/* 调试串口命令（USART1 RX）                                           */
+/*   c/C = 电机参数标定（相电阻+相电感）                               */
+/*   f/F = 完整标定（电机标定 + 编码器偏置）                           */
+/*   d/D = 停止（IDLE/disarm）                                         */
+/*   i/I = 清除错误                                                    */
+/* ------------------------------------------------------------------ */
+static void process_uart_command(uint8_t cmd) {
+    switch (cmd) {
+        case 'c':
+        case 'C':
+            odrv.clear_errors();
+            axes[0].requested_state_ = Axis::AXIS_STATE_MOTOR_CALIBRATION;
+            at32_debug_printf("[cmd] motor calibration (R+L)\r\n");
+            break;
+        case 'f':
+        case 'F':
+            odrv.clear_errors();
+            axes[0].requested_state_ = Axis::AXIS_STATE_FULL_CALIBRATION_SEQUENCE;
+            at32_debug_printf("[cmd] full calibration\r\n");
+            break;
+        case 'd':
+        case 'D':
+            axes[0].requested_state_ = Axis::AXIS_STATE_IDLE;
+            at32_debug_printf("[cmd] idle (disarm)\r\n");
+            break;
+        case 'i':
+        case 'I':
+            odrv.clear_errors();
+            at32_debug_printf("[cmd] errors cleared\r\n");
+            break;
+        default:
+            at32_debug_printf(
+                "[cmd] c=motor calib  f=full calib  d=idle  i=clear errors\r\n");
+            break;
+    }
+}
+
 static void at32_diagnostics() {
     at32_debug_printf("=== AT32M412 diagnostics ===\r\n");
 
@@ -374,6 +412,7 @@ static void rtos_main(void const*) {
 
     at32_debug_printf("AT32M412 FOC boot, vbus=%.2fV\r\n",
                       static_cast<double>(odrv.vbus_voltage_));
+    at32_debug_printf("[help] c=motor calib  f=full calib  d=idle  i=clear errors\r\n");
 
     /* 等待电流采样有效（给传感器零偏标定收敛时间，最多 2s） */
     for (size_t i = 0; i < 2000; ++i) {
@@ -408,6 +447,12 @@ static void rtos_main(void const*) {
     bool led_on = false;
 
     for (;;) {
+        /* 调试串口命令轮询 */
+        if (usart_flag_get(USART1, USART_RDBF_FLAG) != RESET) {
+            process_uart_command(
+                static_cast<uint8_t>(usart_data_receive(USART1)));
+        }
+
         /* 周期轮询普通 ADC 通道（母线电压等），与 G4 的 1ms 后台任务对应 */
         poll_regular_channels();
 
