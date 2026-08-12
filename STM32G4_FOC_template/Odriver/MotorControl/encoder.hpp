@@ -58,6 +58,7 @@ public:
                                     // state as soon as the index is found.
         int32_t direction = 0; // direction with respect to motor
         bool use_index_offset = true;
+        bool phase_offset_flip_180 = false; // 电角度 180° 反相修正（按平台接线约定开启）
         bool enable_phase_interpolation = true; // Use velocity to interpolate inside the count state
         bool find_idx_on_lockin_only = false; // Only be sensitive during lockin scan constant vel state
         bool ignore_illegal_hall_state = false; // dont error on bad states like 000 or 111

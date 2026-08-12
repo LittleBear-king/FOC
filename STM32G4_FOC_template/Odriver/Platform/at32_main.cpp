@@ -244,6 +244,9 @@ void config_apply_defaults() {
         encoders[i].config_.use_index = false;
         encoders[i].config_.pre_calibrated = false;
         encoders[i].config_.direction = 0;
+        /* AT32 EV 板接线约定：闭环需电角度 180° 反相修正（KTH7824 零位
+           与磁场方向反相，否则正力矩反向加速跑飞） */
+        encoders[i].config_.phase_offset_flip_180 = true;
         encoders[i].config_.enable_phase_interpolation = true;
 #endif
         axes[i].sensorless_estimator_.config_ = {};
