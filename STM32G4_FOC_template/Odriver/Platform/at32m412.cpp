@@ -98,7 +98,6 @@ bool kth7824_transfer16(void*, uint16_t tx_word, uint16_t* rx_word);
 
 void enable_cycle_counter();
 void set_status_led(bool on);
-void poll_regular_channels();
 bool hardware_fault_active();
 bool clear_hardware_fault();
 bool fetch_and_reset_adcs(std::optional<Iph_ABC_t>* current0);
@@ -264,23 +263,6 @@ void set_status_led(bool on)
     gpio_bits_write(GPIOC, GPIO_PINS_15, on ? FALSE : TRUE);
 }
 
-/* 软件触发 ADC1 普通通道，采样母线电压等普通模拟量 */
-void poll_regular_channels()
-{
-    constexpr uint16_t vbus_adc_channel = 0U; /* PA0, ADC_CHANNEL_0 */
-
-    /* 软件触发一次普通转换 */
-    adc_flag_clear(ADC1, ADC_OCCE_FLAG);
-    adc_ordinary_software_trigger_enable(ADC1, TRUE);
-    if (adc_flag_get(ADC1, ADC_OCCE_FLAG) != RESET) {
-        adc_flag_clear(ADC1, ADC_OCCE_FLAG);
-        latest_vbus_raw = adc_ordinary_conversion_data_get(ADC1);
-        motorcontrol_platform::store_analog_sample(
-            vbus_adc_channel, latest_vbus_raw);
-        vbus_sense_adc_cb(latest_vbus_raw);
-    }
-}
-
 bool hardware_fault_active()
 {
     return tmr_flag_get(TMR1, TMR_BRK_FLAG) != RESET;
@@ -338,13 +320,40 @@ bool fetch_and_reset_adcs(std::optional<Iph_ABC_t>* current0)
         }
     }
 
-    adc_flag_clear(ADC1, ADC_PCCE_FLAG | ADC_PCCS_FLAG | ADC_OCCE_FLAG);
-    adc_flag_clear(ADC2, ADC_PCCE_FLAG | ADC_PCCS_FLAG | ADC_OCCE_FLAG);
+    adc_flag_clear(ADC1, ADC_PCCE_FLAG | ADC_PCCS_FLAG);
+    adc_flag_clear(ADC2, ADC_PCCE_FLAG | ADC_PCCS_FLAG);
 
     return true;
 }
 
 } // namespace
+
+/* ------------------------------------------------------------------ */
+/* 平台实现：普通 ADC 通道轮询（母线电压等）                          */
+/* ------------------------------------------------------------------ */
+
+/* 软件触发 ADC1 普通通道，采样母线电压等普通模拟量（供应用层周期调用）
+   注入采样（TMR1CH4）会抢占普通转换，故等待其在一个注入间隙内完成。 */
+void poll_regular_channels()
+{
+    constexpr uint16_t vbus_adc_channel = 0U; /* PA0, ADC_CHANNEL_0 */
+
+    adc_flag_clear(ADC1, ADC_OCCE_FLAG);
+    adc_ordinary_software_trigger_enable(ADC1, TRUE);
+
+    const uint32_t wait_start = TMR10->cval;
+    while ((adc_flag_get(ADC1, ADC_OCCE_FLAG) == RESET) &&
+           (static_cast<uint32_t>(TMR10->cval - wait_start) < 1000U)) {
+    }
+
+    if (adc_flag_get(ADC1, ADC_OCCE_FLAG) != RESET) {
+        adc_flag_clear(ADC1, ADC_OCCE_FLAG);
+        latest_vbus_raw = adc_ordinary_conversion_data_get(ADC1);
+        motorcontrol_platform::store_analog_sample(
+            vbus_adc_channel, latest_vbus_raw);
+        vbus_sense_adc_cb(latest_vbus_raw);
+    }
+}
 
 /* ------------------------------------------------------------------ */
 /* 平台实现：时间 / 临界区 / 线程                                      */
@@ -436,9 +445,15 @@ void pwm_set(const uint16_t timings[3], bool enable_on_update)
 
 void pwm_disable()
 {
-    /* 关闭自动输出使能并强制关闭输出 */
+    /* AT32 硬件约束：TMR1CH4 触发 ADC 注入采样依赖主输出使能（ocmen）。
+       软件"关断"改为零电压安全态（三相 50% 占空，净电压为 0），
+       保持 ocmen=1 以维持电流采样；硬件过流仍由 CMP1 → Break 切断。 */
     TMR1->brk_bit.aoen = FALSE;
-    tmr_output_enable(TMR1, FALSE);
+    const uint16_t half_period =
+        static_cast<uint16_t>(TIM_1_8_PERIOD_CLOCKS / 2U);
+    tmr_channel_value_set(TMR1, TMR_SELECT_CHANNEL_1, half_period);
+    tmr_channel_value_set(TMR1, TMR_SELECT_CHANNEL_2, half_period);
+    tmr_channel_value_set(TMR1, TMR_SELECT_CHANNEL_3, half_period);
 }
 
 bool pwm_enabled()
@@ -925,13 +940,14 @@ void adc_ordinary_config()
     adc_base_struct.sequence_mode = TRUE;
     adc_base_struct.repeat_mode = FALSE;
     adc_base_struct.data_align = ADC_RIGHT_ALIGNMENT;
-    adc_base_struct.ordinary_channel_length = 3;
+    /* 仅母线电压一个普通通道：多通道序列结束后数据寄存器只保留最后
+       一个通道的结果（CH24 温度/CH26 电位器会覆盖 vbus），
+       需要多路普通采样时改用 DMA。 */
+    adc_base_struct.ordinary_channel_length = 1;
     adc_base_config(ADC1, &adc_base_struct);
     adc_resolution_set(ADC1, ADC_RESOLUTION_12B);
 
     adc_ordinary_channel_set(ADC1, ADC_CHANNEL_0, 1, ADC_SAMPLETIME_1_5);   /* 母线电压 */
-    adc_ordinary_channel_set(ADC1, ADC_CHANNEL_24, 2, ADC_SAMPLETIME_1_5);  /* MOS温度 */
-    adc_ordinary_channel_set(ADC1, ADC_CHANNEL_26, 3, ADC_SAMPLETIME_1_5);  /* 电位器 */
 
     /* 普通通道软件触发（无硬件触发源） */
     adc_ordinary_conversion_trigger_set(
@@ -978,12 +994,12 @@ void adc_preempt_init()
     adc_common_struct.tempervintrv_state = FALSE;
     adc_common_config(&adc_common_struct);
 
-    /* ADC1：注入通道1 = A相(PB12, ch12) */
+    /* ADC1：注入通道1 = A相(PB12, ch12)。保留普通通道序列（3通道，vbus/温度/电位器） */
     adc_base_default_para_init(&adc_base_struct);
     adc_base_struct.sequence_mode = TRUE;
     adc_base_struct.repeat_mode = FALSE;
     adc_base_struct.data_align = ADC_RIGHT_ALIGNMENT;
-    adc_base_struct.ordinary_channel_length = 0;
+    adc_base_struct.ordinary_channel_length = 3;
     adc_base_config(ADC1, &adc_base_struct);
     adc_resolution_set(ADC1, ADC_RESOLUTION_12B);
 
@@ -1199,12 +1215,13 @@ bool board_init(void)
        0  Break（最高）
        1  ADC 注入完成
        2  PWM 周期（采样）
-       3  控制环（软件触发）
-       5  SysTick（FreeRTOS） */
+       5  控制环（软件触发；osSignalSet 通知轴线程，
+          必须 ≥ configMAX_SYSCALL_INTERRUPT_PRIORITY=5 才能调用 FromISR API）
+       15 SysTick（FreeRTOS） */
     nvic_irq_enable(TMR1_BRK_TMR9_IRQn, 0, 0);
     nvic_irq_enable(ADC1_2_IRQn, 1, 0);
     nvic_irq_enable(TMR1_OVF_TMR10_IRQn, 2, 0);
-    nvic_irq_enable(TMR1_CH_IRQn, 3, 0);
+    nvic_irq_enable(TMR1_CH_IRQn, 5, 0);
 
     if (!clear_hardware_fault()) {
         return false;
@@ -1295,7 +1312,7 @@ void TMR1_OVF_TMR10_IRQHandler(void)
     tmr_flag_clear(TMR1, TMR_OVF_FLAG);
     odrive_board_adc_debug.timer_update_count++;
 
-    const bool counting_down = (TMR1->ctrl1_bit.cnt_dir != 0U);
+    const bool counting_down = (tmr_cnt_dir_get(TMR1) != 0U);
     const bool timer_update_missed =
         counting_direction_valid && (counting_down_ == counting_down);
 

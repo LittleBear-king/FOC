@@ -111,4 +111,7 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
     ${TOOLCHAIN_LINK_LIBRARIES}
 )
 
+# newlib-nano 默认不包含浮点格式化；强制链接 %f/%g 支持（串口调试打印需要）
+target_link_options(${CMAKE_PROJECT_NAME} PRIVATE "-u" "_printf_float")
+
 list(REMOVE_ITEM CMAKE_C_IMPLICIT_LINK_LIBRARIES ob)

@@ -146,6 +146,7 @@ void system_init(void);
 bool board_init(void);
 void start_timers(void);
 void start_adc_pwm(void);
+void poll_regular_channels(void);
 void odrive_tim1_update_irqhandler(void);
 void odrive_tim1_break_irqhandler(void);
 void odrive_adc_irqhandler(void);

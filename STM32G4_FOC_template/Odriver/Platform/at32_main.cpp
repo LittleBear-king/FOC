@@ -365,6 +365,13 @@ static void rtos_main(void const*) {
     /* 阶段 B/C：启动 PWM（50% 占空）与 ADC 注入采样 */
     start_adc_pwm();
 
+    /* 尽早采样母线电压（普通 ADC 会被注入采样抢占，需重试），
+       避免控制环首拍 do_fast_checks 因 vbus=0 误判欠压 */
+    for (int i = 0; i < 20 && odrv.vbus_voltage_ <= 0.0f; ++i) {
+        poll_regular_channels();
+        osDelay(1);
+    }
+
     at32_debug_printf("AT32M412 FOC boot, vbus=%.2fV\r\n",
                       static_cast<double>(odrv.vbus_voltage_));
 
@@ -401,6 +408,9 @@ static void rtos_main(void const*) {
     bool led_on = false;
 
     for (;;) {
+        /* 周期轮询普通 ADC 通道（母线电压等），与 G4 的 1ms 后台任务对应 */
+        poll_regular_channels();
+
         const uint32_t now = motorcontrol_platform::monotonic_millis();
 
         if (now - last_blink >= 500U) {
