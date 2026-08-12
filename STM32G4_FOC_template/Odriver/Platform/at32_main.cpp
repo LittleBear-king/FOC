@@ -294,6 +294,27 @@ void config_apply_defaults() {
     }
 }
 
+/* 应用配置到各组件（必须在 config_apply_defaults 之后调用）。
+   对应 STM32 流程的 config_apply_all()：
+   - 编码器 apply_config → update_pll_gains()：初始化 PLL 增益
+     （pll_kp_/pll_ki_）。此前 AT32 流程从未调用它，导致
+     vel_estimate_ 恒为 0、速度环失效、电机失控快转。 */
+static bool config_apply_all() {
+    bool success = true;
+    for (size_t i = 0; (i < AXIS_COUNT) && success; ++i) {
+        motors[i].fet_thermistor_.config_.enabled = false;
+        motors[i].motor_thermistor_.config_.enabled = false;
+        success = encoders[i].apply_config(motors[i].config_.motor_type)
+               && axes[i].controller_.apply_config()
+               && axes[i].min_endstop_.apply_config()
+               && axes[i].max_endstop_.apply_config()
+               && motors[i].apply_config()
+               && motors[i].motor_thermistor_.apply_config()
+               && axes[i].apply_config();
+    }
+    return success;
+}
+
 } // namespace
 
 /* ========================================================================== */
@@ -308,6 +329,7 @@ void config_apply_defaults() {
 /* 调试串口命令（USART1 RX）                                           */
 /*   c/C = 电机参数标定（相电阻+相电感）                               */
 /*   f/F = 完整标定（电机标定 + 编码器偏置）                           */
+/*   v/V = 闭环速度控制（带载测试，目标 ODRIVE_AT32_CLOSED_LOOP_TEST_VEL_TURN_S）*/
 /*   d/D = 停止（IDLE/disarm）                                         */
 /*   i/I = 清除错误                                                    */
 /* ------------------------------------------------------------------ */
@@ -325,6 +347,57 @@ static void process_uart_command(uint8_t cmd) {
             axes[0].requested_state_ = Axis::AXIS_STATE_FULL_CALIBRATION_SEQUENCE;
             at32_debug_printf("[cmd] full calibration\r\n");
             break;
+        case 'v':
+        case 'V':
+            odrv.clear_errors();
+            axes[0].controller_.config_.control_mode =
+                Controller::CONTROL_MODE_VELOCITY_CONTROL;
+            axes[0].controller_.config_.input_mode =
+                Controller::INPUT_MODE_VEL_RAMP;
+            axes[0].controller_.input_vel_ =
+                ODRIVE_AT32_CLOSED_LOOP_TEST_VEL_TURN_S;
+            axes[0].requested_state_ = Axis::AXIS_STATE_CLOSED_LOOP_CONTROL;
+            at32_debug_printf(
+                "[cmd] closed-loop velocity %.1f turn/s\r\n",
+                static_cast<double>(ODRIVE_AT32_CLOSED_LOOP_TEST_VEL_TURN_S));
+            break;
+        case 's':
+        case 'S': {
+            /* 非侵入式状态查询：后台循环读取闭环遥测，不 halt、不影响控制环 */
+            const bool armed = motors[0].is_armed_;
+            const bool calib = motors[0].is_calibrated_;
+            const unsigned long merr =
+                static_cast<unsigned long>(motors[0].error_);
+            const bool eready = encoders[0].is_ready_;
+            const int32_t edir = encoders[0].config_.direction;
+            const int32_t eoff = encoders[0].config_.phase_offset;
+            const float epos = static_cast<float>(encoders[0].pos_abs_);
+            const float ephase = encoders[0].phase_.any().value_or(0.0f);
+            const float evel = encoders[0].vel_estimate_.any().value_or(0.0f);
+            const float iq = motors[0].current_control_.Iq_measured_;
+            const float id = motors[0].current_control_.Id_measured_;
+            const float vsp = controllers[0].vel_setpoint_;
+            const float vint = controllers[0].vel_integrator_torque_;
+            const float tq =
+                controllers[0].torque_output_.any().value_or(0.0f);
+            const float pha = axes[0].motor_.current_meas_.has_value()
+                                  ? axes[0].motor_.current_meas_->phA
+                                  : 0.0f;
+            at32_debug_printf(
+                "[st] arm=%d cal=%d merr=%lu enc=%d dir=%d off=%d\r\n",
+                armed ? 1 : 0, calib ? 1 : 0, merr, eready ? 1 : 0, edir,
+                eoff);
+            at32_debug_printf(
+                "[st] pos=%.0f phase=%.3f vel=%.3f\r\n",
+                static_cast<double>(epos), static_cast<double>(ephase),
+                static_cast<double>(evel));
+            at32_debug_printf(
+                "[st] Iq=%.2f Id=%.2f vel_sp=%.2f intg=%.2f tq=%.3f "
+                "phA=%.2f\r\n",
+                static_cast<double>(iq), static_cast<double>(id),
+                static_cast<double>(vsp), static_cast<double>(vint),
+                static_cast<double>(tq), static_cast<double>(pha));
+        } break;
         case 'd':
         case 'D':
             axes[0].requested_state_ = Axis::AXIS_STATE_IDLE;
@@ -337,7 +410,8 @@ static void process_uart_command(uint8_t cmd) {
             break;
         default:
             at32_debug_printf(
-                "[cmd] c=motor calib  f=full calib  d=idle  i=clear errors\r\n");
+                "[cmd] c=motor calib  f=full calib  v=closed-loop vel  "
+                "s=status  d=idle  i=clear errors\r\n");
             break;
     }
 }
@@ -400,6 +474,9 @@ static void rtos_main(void const*) {
         axis.encoder_.setup();
     }
 
+    /* 应用配置：初始化编码器 PLL 增益等运行时参数（对应 STM32 config_apply_all） */
+    (void)config_apply_all();
+
     /* 阶段 B/C：启动 PWM（50% 占空）与 ADC 注入采样 */
     start_adc_pwm();
 
@@ -412,7 +489,7 @@ static void rtos_main(void const*) {
 
     at32_debug_printf("AT32M412 FOC boot, vbus=%.2fV\r\n",
                       static_cast<double>(odrv.vbus_voltage_));
-    at32_debug_printf("[help] c=motor calib  f=full calib  d=idle  i=clear errors\r\n");
+    at32_debug_printf("[help] c=motor calib  f=full calib  v=closed-loop vel  s=status  d=idle  i=clear errors\r\n");
 
     /* 等待电流采样有效（给传感器零偏标定收敛时间，最多 2s） */
     for (size_t i = 0; i < 2000; ++i) {

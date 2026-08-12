@@ -40,14 +40,15 @@
 
 
 /* ========================================================================== */
-/* 电机参数：WGG6013-9（与 STM32G4 板相同）                                   */
+/* 电机参数：上板实测标定值（2026-08，R=0.2563Ω/相，L=85.3µH/相）            */
+/* 注：与 WGG6013-9 数据手册值不同，以串口 'f' 实测为准                      */
 /* ========================================================================== */
 
 #define ODRIVE_AT32_MOTOR_PROFILE_WGG6013_9         1
 #define ODRIVE_AT32_MOTOR_POLE_PAIRS                (14)
 
-#define ODRIVE_AT32_MOTOR_PHASE_TO_PHASE_RESISTANCE_OHM  (0.074f)
-#define ODRIVE_AT32_MOTOR_PHASE_TO_PHASE_INDUCTANCE_H    (0.000046f)
+#define ODRIVE_AT32_MOTOR_PHASE_TO_PHASE_RESISTANCE_OHM  (0.5126f)
+#define ODRIVE_AT32_MOTOR_PHASE_TO_PHASE_INDUCTANCE_H    (0.0001706f)
 
 #define ODRIVE_AT32_MOTOR_PHASE_RESISTANCE_OHM \
     (ODRIVE_AT32_MOTOR_PHASE_TO_PHASE_RESISTANCE_OHM * 0.5f)
@@ -58,6 +59,9 @@
 #define ODRIVE_AT32_MOTOR_CALIBRATION_CURRENT_A     (2.0f)
 #define ODRIVE_AT32_MOTOR_CURRENT_LIMIT_A           (5.0f)
 #define ODRIVE_AT32_MOTOR_REQUESTED_CURRENT_RANGE_A (30.0f)
+
+/* 闭环带载测试速度（串口 'v' 命令）[turn/s] */
+#define ODRIVE_AT32_CLOSED_LOOP_TEST_VEL_TURN_S     (2.0f)
 
 
 /* ========================================================================== */

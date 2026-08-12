@@ -839,7 +839,11 @@ bool Encoder::update() {
     float ph = elec_rad_per_enc * (interpolated_enc - config_.phase_offset_float);
 
     if (is_ready_) {
-        phase_     = wrap_pm_pi(ph) * config_.direction;
+        /* 电角度加 180°：修正磁场方向与编码器零位的反相。
+           现象：闭环正力矩 → 电机反方向加速（vel_estimate 与目标反号），
+           电流环在反相 dq 系中仍稳定调节但真实 Iq 反号 → 转矩反向 → 跑飞。
+           加 π 为纯旋转，电流环稳定性与 phase_vel_ 不受影响。 */
+        phase_     = wrap_pm_pi(ph + M_PI) * config_.direction;
         phase_vel_ = (2 * M_PI) * *vel_estimate_.present() *
                       axis_->motor_.config_.pole_pairs * config_.direction;
     }
