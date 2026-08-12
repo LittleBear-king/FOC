@@ -201,13 +201,10 @@ struct InductanceMeasurementControlLaw : AlphaBetaFrameController {
      *
      * deltaI_ += -sign(V) × (I_current - I_previous)
      *
-     * 当电压从 +V 跳到 -V (sign = -1):
-     *   电流应该从正到负下降 → -(-1) × (I_new - I_old) = +(I_old - I_new) > 0
-     *   这个正的 deltaI 累积起来
-     *
-     * 当电压从 -V 跳到 +V (sign = +1):
-     *   电流应该从负到正上升 → -(1) × (I_new - I_old) = -(I_new - I_old) < 0
-     *   但因为 deltaI_ 符号设计，最终 get_inductance 用绝对值
+     * 注意: 累积结果的符号取决于电流采样极性（不同硬件约定不同）。
+     *       ODrive 原始代码按"正电压 → 负测得电流"的约定取 -sign；
+     *       本板电流为"正电压 → 正测得电流"（电阻标定已验证），累积为负。
+     *       get_inductance() 对 deltaI_ 取绝对值，故无需在此处区分极性。
      *
      * 第一次调用时 (attached_ == false):
      *   记录 start_timestamp_ 作为测量起点
@@ -274,12 +271,15 @@ struct InductanceMeasurementControlLaw : AlphaBetaFrameController {
     /**
      * @brief 返回测量到的相电感 [H]。
      *
-     * L = |V| / (ΔI / Δt) = |test_voltage_| × dt / deltaI_
+     * L = |V| / (|ΔI| / Δt) = |test_voltage_| × dt / |deltaI_|
      *
      * 其中:
      *   dt      = last_input_timestamp - start_timestamp  → 总测量时间 [s]
-     *   deltaI_ = Σ(-sign × ΔIα)                          → 累积电流变化 [A]
+     *   deltaI_ = Σ(±sign × ΔIα)                          → 累积电流变化 [A]
      *   V       = |test_voltage_|                          → 方波幅值 [V]
+     *
+     * deltaI_ 的符号取决于电流采样极性与注入电压的关系（不同硬件约定不同），
+     * 因此取绝对值：|deltaI_| 即电流摆幅的累积，与极性约定无关。
      *
      * 注意: 这是在 1.25 秒的测量周期内所有电流变化的累积值。
      *       如果测试电压太小（相对电感太大），deltaI_ 可能非常小，
@@ -292,7 +292,7 @@ struct InductanceMeasurementControlLaw : AlphaBetaFrameController {
         // 理论上应该考虑离散时间步长修正。
         // 但实际上 FOC 电流环的离散化会抵消同样的误差，所以简化公式可用。
         float dt = (float)(last_input_timestamp_ - start_timestamp_) / (float)control_timer_clock_hz;
-        return std::abs(test_voltage_) / (deltaI_ / dt);
+        return std::abs(test_voltage_) / (std::abs(deltaI_) / dt);
     }
 
     // ── 配置参数 ──────────────────────────────────────────────────────────
