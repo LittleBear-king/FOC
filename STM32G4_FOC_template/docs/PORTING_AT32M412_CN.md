@@ -68,8 +68,9 @@
     速度环失明推满力矩、电机失控快转。修复：`at32_main.cpp` 新增
     `config_apply_all()`（镜像 STM32 流程），在 `setup()` 后调用
   - **电角度 180° 反相修复**：闭环正力矩曾导致电机反方向加速跑飞。电流环在反相
-    dq 系中仍稳定调节但真实 Iq 反号 → 转矩反向。修复：`encoder.cpp` 相位加 π
-    （纯旋转，不影响电流环稳定性与 `phase_vel_`）
+    dq 系中仍稳定调节但真实 Iq 反号 → 转矩反向。修复：`Encoder::Config_t` 新增
+    `phase_offset_flip_180` 配置项（默认 false），AT32 配置开启后相位加 π
+    （纯旋转，不影响电流环稳定性与 `phase_vel_`）——平台相关，不影响 G4
 - **骨架主程序**：`Odriver/Platform/at32_main.cpp`
   - 硬件 Bring-up + 轴状态机线程 + 串口周期报告（计数/电流/母线电压）+ LED
 - **构建**：`cmake/at32/CMakeLists.txt` + 预设 `Debug-AT32` / `Release-AT32`
