@@ -222,14 +222,23 @@ void kth7824_delay_ms(void*, uint32_t delay_ms) {
 
 bool kth7824_transfer16(void*, uint16_t tx_word, uint16_t* rx_word) {
     uint16_t rx = 0U;
-    /* 轮询等待 TDBE（发送缓冲空） */
-    if (spi_i2s_flag_get(SPI2, SPI_I2S_TDBE_FLAG) == RESET) {
-        return false;
+    uint8_t retry = 0U;
+
+    /* 等待发送缓冲空（TDBE） */
+    while (spi_i2s_flag_get(SPI2, SPI_I2S_TDBE_FLAG) == RESET) {
+        if (++retry > 200U) {
+            return false;
+        }
     }
     spi_i2s_data_transmit(SPI2, tx_word);
-    /* 轮询等待 RDBF（接收缓冲满） */
-    if (spi_i2s_flag_get(SPI2, SPI_I2S_RDBF_FLAG) == RESET) {
-        return false;
+
+    /* 等待接收缓冲满（RDBF）——16 位帧传输需要数个 μs，
+       必须等待完成再读，否则读到上一帧的陈旧数据。 */
+    retry = 0U;
+    while (spi_i2s_flag_get(SPI2, SPI_I2S_RDBF_FLAG) == RESET) {
+        if (++retry > 200U) {
+            return false;
+        }
     }
     rx = spi_i2s_data_receive(SPI2);
     if (rx_word) {
