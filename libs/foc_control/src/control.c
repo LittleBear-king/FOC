@@ -43,15 +43,61 @@ bool foc_dpcc_configure(foc_dpcc *p,foc_motor m,float fraction){
     if(!p||!isfinite(fraction)||fraction<=0||fraction>1||!isfinite(m.rs)||!isfinite(m.ld)||!isfinite(m.lq)||!isfinite(m.flux)||m.rs<=0||m.ld<=0||m.lq<=0||m.flux<=0)return false;
     *p=(foc_dpcc){m,fraction};return true;
 }
-static bool dpcc_step(void *ctx,const foc_control_input *i,foc_dq *v){
-    const foc_dpcc *p=ctx;
+static bool dpcc_raw(const foc_dpcc *p,const foc_control_input *i,foc_dq *v){
     if(!p||!i||!v||!isfinite(i->dt)||i->dt<=0||!isfinite(i->omega)||!isfinite(i->voltage_limit)||i->voltage_limit<=0||
        !foc_finite_dq(i->measured)||!foc_finite_dq(i->reference))return false;
     foc_motor m=p->motor;float gain=p->target_fraction/i->dt;
     foc_dq raw={m.rs*i->measured.d+m.ld*gain*(i->reference.d-i->measured.d)-i->omega*m.lq*i->measured.q,
       m.rs*i->measured.q+m.lq*gain*(i->reference.q-i->measured.q)+i->omega*(m.ld*i->measured.d+m.flux)};
     if(!foc_finite_dq(raw))return false;
-    float mag=hypotf(raw.d,raw.q),scale=mag>i->voltage_limit?i->voltage_limit/mag:1.0f;
+    *v=raw;return true;
+}
+static bool limit_dq(foc_dq raw,float limit,foc_dq *v){
+    if(!foc_finite_dq(raw))return false;
+    float mag=hypotf(raw.d,raw.q);
+    if(!isfinite(mag))return false;
+    float scale=mag>limit?limit/mag:1.0f;
     *v=(foc_dq){raw.d*scale,raw.q*scale};return true;
 }
+static bool dpcc_step(void *ctx,const foc_control_input *i,foc_dq *v){
+    foc_dq raw;return v&&dpcc_raw(ctx,i,&raw)&&limit_dq(raw,i->voltage_limit,v);
+}
 const foc_control_ops FOC_DPCC_CONTROL={"fractional_deadbeat_current_predictor",0,dpcc_step};
+
+bool foc_dpcc_dob_configure(foc_dpcc_dob *p,foc_motor m,float fraction,float bw,float cap){
+    foc_dpcc predictor;
+    if(!p||!foc_dpcc_configure(&predictor,m,fraction)||!isfinite(bw)||bw<=0||!isfinite(cap)||cap<=0)return false;
+    *p=(foc_dpcc_dob){.predictor=predictor,.observer_bw=bw,.bias_limit=cap};return true;
+}
+static void dob_reset(void *ctx){
+    foc_dpcc_dob *p=ctx;p->have_previous=false;p->bias=(foc_dq){0,0};
+}
+static bool dob_step(void *ctx,const foc_control_input *i,foc_dq *v){
+    foc_dpcc_dob *p=ctx;foc_dq raw;
+    if(!p||!v||!dpcc_raw(&p->predictor,i,&raw)||!foc_finite_ab(i->applied_previous)||
+       !isfinite(i->sine)||!isfinite(i->cosine)||fabsf(i->sine*i->sine+i->cosine*i->cosine-1)>.01f||
+       fabsf(i->omega*i->dt)>.25f)return false;
+    float w=p->observer_bw*i->dt;
+    if(!isfinite(w)||w>1.0f)return false;
+    foc_dq bias=p->bias;
+    if(p->have_previous){
+        /* Trapezoidal model terms and endpoint-average Park projection.
+         * Correct only from the interval ACTUALLY applied, not staged output. */
+        float sn=.5f*(p->previous_sine+i->sine),cs=.5f*(p->previous_cosine+i->cosine);
+        if(sn*sn+cs*cs<.98f)return false;
+        foc_dq applied=foc_park(i->applied_previous,sn,cs);
+        foc_dq avg={.5f*(p->previous_current.d+i->measured.d),.5f*(p->previous_current.q+i->measured.q)};
+        float omega=.5f*(p->previous_omega+i->omega);
+        foc_motor m=p->predictor.motor;
+        foc_dq residual={applied.d-m.rs*avg.d+omega*m.lq*avg.q-m.ld*(i->measured.d-p->previous_current.d)/i->dt,
+            applied.q-m.rs*avg.q-omega*(m.ld*avg.d+m.flux)-m.lq*(i->measured.q-p->previous_current.q)/i->dt};
+        if(!foc_finite_dq(residual))return false;
+        float alpha=w/(1+w);
+        foc_dq next={bias.d+alpha*(residual.d-bias.d),bias.q+alpha*(residual.q-bias.q)};
+        if(!limit_dq(next,p->bias_limit,&bias))return false;
+    }
+    if(!limit_dq((foc_dq){raw.d+bias.d,raw.q+bias.q},i->voltage_limit,v))return false;
+    p->bias=bias;p->have_previous=true;p->previous_current=i->measured;p->previous_omega=i->omega;
+    p->previous_sine=i->sine;p->previous_cosine=i->cosine;return true;
+}
+const foc_control_ops FOC_DPCC_DOB_CONTROL={"fractional_dpcc_voltage_residual_observer",dob_reset,dob_step};

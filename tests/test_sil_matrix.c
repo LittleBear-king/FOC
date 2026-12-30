@@ -5,6 +5,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 static const foc_motor NOM={.rs=.2f,.ld=.00015f,.lq=.00015f,.flux=.012f,.inertia=.003f,.friction=.0002f,.pole_pairs=7};
 enum {N=8000,STEP=2000};
@@ -37,16 +38,17 @@ static foc_abc quantize(foc_abc i,float q){
 static void enqueue(foc_spsc *q,foc_command_kind kind,uint32_t seq,uint32_t k,float iq){
     foc_command c={seq,k,150,kind,{0,iq},0};assert(foc_spsc_push(q,&c));
 }
-static result run(const scenario *c,bool predictive){
-    foc_axis axis;foc_pi pi;foc_dpcc dpcc;foc_spsc cmd;foc_command queue[8];
+static result run(const scenario *c,unsigned strategy){
+    foc_axis axis;foc_pi pi;foc_dpcc dpcc;foc_dpcc_dob dob;foc_spsc cmd;foc_command queue[8];
     assert(foc_spsc_init(&cmd,queue,sizeof queue[0],8));
     assert(foc_pi_configure(&pi,NOM,2000,2000));
     assert(foc_dpcc_configure(&dpcc,NOM,.18f));
+    assert(foc_dpcc_dob_configure(&dob,NOM,.18f,800,2));
     foc_axis_config cfg={.min_bus=8,.max_bus=32,.current_limit=12,.dt_min=.000045f,.dt_max=.000055f,
       .margin=.02f,.min_confidence=.7f,.max_elec_speed=4000,.max_ttl_ticks=300,.telemetry_decimation=1,
       .modulation=FOC_SVPWM,.modulate=foc_modulate,.sincos=foc_libm_sincos,
       .primary={&FOC_SENSOR_OBSERVER,NULL},
-      .controller={predictive?&FOC_DPCC_CONTROL:&FOC_PI_CONTROL,predictive?(void*)&dpcc:(void*)&pi}};
+      .controller={strategy==2u?&FOC_DPCC_DOB_CONTROL:strategy==1u?&FOC_DPCC_CONTROL:&FOC_PI_CONTROL,strategy==2u?(void*)&dob:strategy==1u?(void*)&dpcc:(void*)&pi}};
     assert(foc_axis_init(&axis,&cfg,&cmd,NULL));
     pmsm p={.motor=NOM,.omega_mech=c->start_we/NOM.pole_pairs};
     foc_abc duties[3]={{.5f,.5f,.5f},{.5f,.5f,.5f},{.5f,.5f,.5f}};
@@ -92,12 +94,14 @@ static result run(const scenario *c,bool predictive){
     }
     return r;
 }
-int main(void){
+int main(int argc,char **argv){
+    assert(argc==1||(argc==2&&!strcmp(argv[1],"--compare-dob")));
+    unsigned strategies=argc==2?3u:2u;
     puts("scenario,control,completed,faults,scored,iq_rms_A,id_rms_A,iq_peak_A,vector_peak_A,near_limit_ticks");
-    for(size_t i=0;i<sizeof cases/sizeof cases[0];i++)for(int p=0;p<2;p++){
-        result r=run(&cases[i],p!=0);
+    for(size_t i=0;i<sizeof cases/sizeof cases[0];i++)for(unsigned p=0;p<strategies;p++){
+        result r=run(&cases[i],p);
         double q=r.scored?sqrt(r.square_q/r.scored):NAN,d=r.scored?sqrt(r.square_d/r.scored):NAN;
-        printf("%s,%s,%u,%u,%u,%.6f,%.6f,%.6f,%.6f,%u\n",cases[i].name,p?"DPCC":"PI",
+        printf("%s,%s,%u,%u,%u,%.6f,%.6f,%.6f,%.6f,%u\n",cases[i].name,p==2?"DPCC_DOB":p==1?"DPCC":"PI",
             r.completed,r.faults,r.scored,q,d,r.q_peak,r.current_peak,r.limited);
         if(!cases[i].unreachable){
             assert(r.completed==N-1&&r.faults==0&&r.scored>5000);

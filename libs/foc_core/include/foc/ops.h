@@ -15,7 +15,13 @@ typedef struct {
     bool (*step)(void *ctx,const foc_observation *in,foc_estimate *out);
 } foc_observer_ops;
 typedef struct {const foc_observer_ops *ops;void *ctx;} foc_observer_slot;
-typedef struct {foc_dq reference,measured;float dt,omega,voltage_limit;} foc_control_input;
+typedef struct {
+    foc_dq reference,measured;float dt,omega,voltage_limit;
+    /* Stationary-frame average applied voltage over the preceding interval.
+     * Sine/cosine correspond to the current measurement. */
+    foc_ab applied_previous;
+    float sine,cosine;
+} foc_control_input;
 typedef struct {
     const char *name;
     void (*reset)(void *ctx);

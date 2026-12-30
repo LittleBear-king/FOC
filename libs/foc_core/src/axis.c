@@ -109,7 +109,7 @@ foc_output foc_axis_step(foc_axis *a,const foc_sample *s){
                 }
             }
             if(a->state==FOC_AXIS_RUN||a->state==FOC_AXIS_MUSIC){
-                foc_control_input ci={a->reference,t.measured,s->dt,t.primary.omega,s->bus*FOC_INV_SQRT3*(1-2*a->cfg.margin)};
+                foc_control_input ci={a->reference,t.measured,s->dt,t.primary.omega,s->bus*FOC_INV_SQRT3*(1-2*a->cfg.margin),s->applied_voltage,sn,cs};
                 foc_dq v;foc_modulation_result mod;
                 if(!isfinite(sn)||!isfinite(cs)||fabsf(sn*sn+cs*cs-1)>.01f||!foc_finite_dq(t.measured)||!a->cfg.controller.ops->step(a->cfg.controller.ctx,&ci,&v)||
                    !foc_finite_dq(v)||!a->cfg.modulate(foc_inverse_park(v,sn,cs),s->bus,a->cfg.margin,a->cfg.modulation,&mod)||
