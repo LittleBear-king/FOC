@@ -35,7 +35,7 @@ static foc_abc quantize(foc_abc i,float q){
     return(foc_abc){roundf(i.u/q)*q,roundf(i.v/q)*q,roundf(i.w/q)*q};
 }
 static void enqueue(foc_spsc *q,foc_command_kind kind,uint32_t seq,uint32_t k,float iq){
-    foc_command c={seq,k,150,kind,{0,iq}};assert(foc_spsc_push(q,&c));
+    foc_command c={seq,k,150,kind,{0,iq},0};assert(foc_spsc_push(q,&c));
 }
 static result run(const scenario *c,bool predictive){
     foc_axis axis;foc_pi pi;foc_dpcc dpcc;foc_spsc cmd;foc_command queue[8];

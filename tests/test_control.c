@@ -25,7 +25,7 @@ static void init_policy(fixture *f,bool predictive){
 }
 static void init(fixture *f){init_policy(f,false);}
 static void command(fixture *f,foc_command_kind kind,uint32_t seq,uint32_t tick,float q,uint32_t ttl){
-    foc_command c={seq,tick,ttl,kind,{0,q}};assert(foc_spsc_push(&f->cmd,&c));
+    foc_command c={seq,tick,ttl,kind,{0,q},f->axis.command_epoch};assert(foc_spsc_push(&f->cmd,&c));
 }
 static foc_sample sample(uint32_t tick){return (foc_sample){.tick=tick,.capture_tick=tick,.angle_tick=tick,.dt=.00005f,.bus=24,.sensor_valid=true,.sample_valid=true};}
 static void modulation(void){
@@ -80,6 +80,77 @@ static void sample_age(void){
     assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.faults&FOC_FAULT_TIME);
     puts("capture/angle epoch guard and tick wrap PASS");
 }
+/* A STOP must invalidate queued commands, not merely turn off this tick. */
+static void queued_stop(void){
+    fixture f;init(&f);
+    foc_sample s=sample(0);command(&f,FOC_CMD_ARM,1,0,0,20);
+    assert(!foc_axis_step(&f.axis,&s).enable);
+    s=sample(1);command(&f,FOC_CMD_RUN,2,1,1,20);
+    assert(foc_axis_step(&f.axis,&s).enable);
+    command(&f,FOC_CMD_STOP,3,2,0,20);
+    command(&f,FOC_CMD_ARM,4,2,0,20);
+    command(&f,FOC_CMD_RUN,5,2,1,20);
+    s=sample(2);assert(!foc_axis_step(&f.axis,&s).enable);
+    s=sample(3);assert(!foc_axis_step(&f.axis,&s).enable);
+    s=sample(4);assert(!foc_axis_step(&f.axis,&s).enable);
+    assert(f.axis.state==FOC_AXIS_IDLE);
+}
+static foc_telemetry latest(fixture *f){
+    foc_telemetry t={0};bool got=false;
+    while(foc_spsc_pop(&f->tele,&t))got=true;
+    assert(got);return t;
+}
+static void command_epoch(void){
+    fixture f;init(&f);
+    f.axis.cfg.telemetry_decimation=1; /* fixture before execution */
+    foc_sample s=sample(0);assert(!foc_axis_step(&f.axis,&s).enable);
+    foc_telemetry t=latest(&f);
+    assert(t.command_epoch==0&&!t.command_seq_valid);
+    command(&f,FOC_CMD_ARM,UINT32_MAX,1,0,20);s=sample(1);
+    assert(!foc_axis_step(&f.axis,&s).enable);
+    command(&f,FOC_CMD_RUN,0,2,1,20);s=sample(2);
+    assert(foc_axis_step(&f.axis,&s).enable);
+    t=latest(&f);assert(t.command_seq_valid&&t.command_seq==0);
+    /* Old CLEAR, ARM, RUN queued prior to fault must all be rejected. */
+    command(&f,FOC_CMD_CLEAR,1,3,0,20);
+    command(&f,FOC_CMD_ARM,2,3,0,20);
+    command(&f,FOC_CMD_RUN,3,3,1,20);
+    s=sample(3);s.hardware_break=true;assert(!foc_axis_step(&f.axis,&s).enable);
+    t=latest(&f);assert(t.command_epoch==1&&t.state==FOC_AXIS_FAULT&&!t.command_seq_valid);
+    for(uint32_t k=4;k<=5;k++){s=sample(k);assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.state==FOC_AXIS_FAULT);}
+    /* These all have the observed fault epoch. CLEAR creates another fence. */
+    command(&f,FOC_CMD_CLEAR,4,6,0,20);
+    command(&f,FOC_CMD_ARM,5,6,0,20);
+    command(&f,FOC_CMD_RUN,6,6,1,20);
+    s=sample(6);assert(!foc_axis_step(&f.axis,&s).enable);
+    t=latest(&f);assert(t.command_epoch==2&&t.state==FOC_AXIS_IDLE&&!t.command_seq_valid);
+    for(uint32_t k=7;k<=8;k++){s=sample(k);assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.state==FOC_AXIS_IDLE);}
+    /* Stale high sequence number must not poison fresh sequence space. */
+    foc_command old={UINT32_MAX/2,9,20,FOC_CMD_ARM,{0,0},1};assert(foc_spsc_push(&f.cmd,&old));
+    s=sample(9);assert(!foc_axis_step(&f.axis,&s).enable);
+    foc_command arm={1,10,20,FOC_CMD_ARM,{0,0},t.command_epoch};
+    assert(foc_spsc_push(&f.cmd,&arm));s=sample(10);
+    assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.state==FOC_AXIS_ARMED);
+    foc_command run={2,11,20,FOC_CMD_RUN,{0,1},t.command_epoch};
+    assert(foc_spsc_push(&f.cmd,&run));s=sample(11);assert(foc_axis_step(&f.axis,&s).enable);
+    old.kind=FOC_CMD_STOP;old.ttl_ticks=0;old.issue_tick=0;
+    assert(foc_spsc_push(&f.cmd,&old));s=sample(12);assert(!foc_axis_step(&f.axis,&s).enable);
+    t=latest(&f);assert(t.command_epoch==3&&t.state==FOC_AXIS_IDLE);
+    /* Owner-only synthetic near-overflow fixture, never drive code. */
+    f.axis.command_epoch=UINT32_MAX-1u;
+    assert(foc_spsc_push(&f.cmd,&old));s=sample(13);assert(!foc_axis_step(&f.axis,&s).enable);
+    t=latest(&f);assert(t.command_epoch==UINT32_MAX&&t.faults&FOC_FAULT_EPOCH);
+    command(&f,FOC_CMD_CLEAR,1,14,0,20);s=sample(14);
+    assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.state==FOC_AXIS_FAULT);
+    assert(foc_spsc_push(&f.cmd,&old));s=sample(15);assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.command_epoch==UINT32_MAX);
+    /* A fresh boot cannot adopt an already pending queue. A boot/session
+     * fence outside this object is still required for late arriving writers. */
+    foc_axis a;foc_axis_config cfg=f.axis.cfg;
+    assert(foc_spsc_push(&f.cmd,&arm));assert(!foc_axis_init(&a,&cfg,&f.cmd,&f.tele));
+    assert(foc_spsc_pop(&f.cmd,&arm));assert(!foc_axis_init(&a,&cfg,&f.cmd,&f.tele));
+    (void)latest(&f);assert(foc_axis_init(&a,&cfg,&f.cmd,&f.tele));
+    puts("STOP/fault/CLEAR/epoch exhaustion/reinit isolation PASS");
+}
 static void sil(bool predictive){
     fixture f;init_policy(&f,predictive);pmsm p={.motor=MOTOR};foc_ab applied={0,0};
     float square=0,peak=0;unsigned count=0,valid_shadow=0;
@@ -124,4 +195,4 @@ static void observer_rotating(void){
     printf("synthetic flux observer settled valid=%u, RMS phase %.5f rad\n",n,rms);
     assert(n>7000&&rms<.08f);
 }
-int main(void){modulation();faults();sample_age();observer_standstill();observer_rotating();sil(false);sil(true);puts("control PASS");return 0;}
+int main(void){modulation();faults();sample_age();queued_stop();command_epoch();observer_standstill();observer_rotating();sil(false);sil(true);puts("control PASS");return 0;}

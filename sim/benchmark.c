@@ -18,7 +18,7 @@ static void run(bool shadow){
     foc_axis a;if(!foc_axis_init(&a,&c,&cmd,NULL))exit(2);uint32_t seq=1;
     for(uint32_t k=0;k<N+2000;k++){
         if(k==0||k==1||k%64==0){
-            foc_command co={seq++,k,200,k?FOC_CMD_RUN:FOC_CMD_ARM,{0,1}};
+            foc_command co={seq++,k,200,k?FOC_CMD_RUN:FOC_CMD_ARM,{0,1},0};
             if(!foc_spsc_push(&cmd,&co))exit(2);
         }
         foc_sample s={.tick=k,.capture_tick=k,.angle_tick=k,.dt=.00005f,.bus=24,.sensor_valid=true,.sample_valid=true,.theta=.5f,.omega=100};

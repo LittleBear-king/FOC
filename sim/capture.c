@@ -23,7 +23,7 @@ int main(int argc,char **argv){
     for(uint32_t k=0;k<12000;k++){
         if(k==0||k==1||k%100==0){
             float iq=k<3000?2:k<7000?-1:1.5f;
-            foc_command co={seq++,k,200,k?FOC_CMD_RUN:FOC_CMD_ARM,{0,iq}};
+            foc_command co={seq++,k,200,k?FOC_CMD_RUN:FOC_CMD_ARM,{0,iq},0};
             if(!foc_spsc_push(&cmd,&co)){fclose(out);return 2;}
         }
         foc_sample s={.tick=k,.capture_tick=k,.angle_tick=k,.dt=.00005f,.bus=24,.sensor_valid=true,.sample_valid=true,.theta=p.theta_elec,.omega=p.omega_mech*m.pole_pairs,.current=pmsm_current(&p),.applied_voltage=applied};

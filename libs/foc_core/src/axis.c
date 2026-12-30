@@ -3,6 +3,11 @@
 static const foc_output OFF={false,{.5f,.5f,.5f},{0,0}};
 static bool finite_positive(float x){return isfinite(x)&&x>0;}
 static bool forward(uint32_t a,uint32_t b){uint32_t d=a-b;return d&&d<0x80000000u;}
+/* Only used with both ends quiescent, before publishing the owner. */
+static bool empty(const foc_spsc *q){
+    return atomic_load_explicit(&q->read_index,memory_order_relaxed)==
+           atomic_load_explicit(&q->write_index,memory_order_relaxed);
+}
 static void reset(foc_axis *a){
     if(a->cfg.primary.ops->reset)a->cfg.primary.ops->reset(a->cfg.primary.ctx);
     if(a->cfg.shadow.ops&&a->cfg.shadow.ops->reset)a->cfg.shadow.ops->reset(a->cfg.shadow.ctx);
@@ -11,7 +16,8 @@ static void reset(foc_axis *a){
     if(a->cfg.music)foc_music_stop(a->cfg.music);
 }
 bool foc_axis_init(foc_axis *a,const foc_axis_config *c,foc_spsc *cmd,foc_spsc *telemetry){
-    if(!a||!c||!cmd||cmd->item_size!=sizeof(foc_command)||(telemetry&&telemetry->item_size!=sizeof(foc_telemetry))||
+    if(!a||!c||!cmd||cmd->item_size!=sizeof(foc_command)||!empty(cmd)||
+       (telemetry&&(telemetry->item_size!=sizeof(foc_telemetry)||!empty(telemetry)))||
        !c->primary.ops||!c->primary.ops->step||!c->controller.ops||!c->controller.ops->step||!c->sincos||!c->modulate||
        (c->shadow.ops&&(!c->shadow.ops->step||(c->shadow.ctx&&c->shadow.ctx==c->primary.ctx)))||
        !finite_positive(c->min_bus)||!finite_positive(c->max_bus)||c->max_bus<=c->min_bus||
@@ -33,23 +39,31 @@ static uint32_t sample_fault(const foc_axis *a,const foc_sample *s){
     if(a->have_tick&&s->tick!=a->last_tick+1u)f|=FOC_FAULT_SEQUENCE;
     return f;
 }
+/* Owner-only command fence. The reserved maximum epoch permanently disables
+ * this instance rather than making an old generation valid after wrap. */
+static void fence(foc_axis *a){
+    reset(a);a->have_seq=false;a->last_seq=0;
+    if(a->command_epoch<UINT32_MAX)++a->command_epoch;
+    if(a->command_epoch==UINT32_MAX){a->faults|=FOC_FAULT_EPOCH;a->state=FOC_AXIS_FAULT;}
+}
 static void latch(foc_axis *a,uint32_t fault){
-    if(a->state!=FOC_AXIS_FAULT)reset(a);
+    if(a->state!=FOC_AXIS_FAULT)fence(a);
     a->faults|=fault;a->state=FOC_AXIS_FAULT;
 }
 void foc_axis_trip(foc_axis *a,uint32_t faults){if(a&&faults)latch(a,faults);}
 static void apply_command(foc_axis *a,const foc_sample *s,uint32_t fault){
     foc_command c;if(!foc_spsc_pop(a->commands,&c))return; /* bounded one command per control tick */
     if(c.kind==FOC_CMD_STOP){
-        if(!a->have_seq||forward(c.seq,a->last_seq)){a->last_seq=c.seq;a->have_seq=true;}
-        if(a->state!=FOC_AXIS_FAULT){a->state=FOC_AXIS_IDLE;reset(a);}
-        return;
+        /* STOP is intentionally independent of epoch, sequence and lease. */
+        if(a->state!=FOC_AXIS_FAULT)a->state=FOC_AXIS_IDLE;
+        fence(a);return;
     }
-    if((a->have_seq&&!forward(c.seq,a->last_seq))||!c.ttl_ticks||c.ttl_ticks>a->cfg.max_ttl_ticks||
+    if(c.epoch!=a->command_epoch||a->command_epoch==UINT32_MAX||
+       (a->have_seq&&!forward(c.seq,a->last_seq))||!c.ttl_ticks||c.ttl_ticks>a->cfg.max_ttl_ticks||
        s->tick-c.issue_tick>=c.ttl_ticks)return;
     a->last_seq=c.seq;a->have_seq=true;
     if(fault)return;
-    if(c.kind==FOC_CMD_CLEAR&&a->state==FOC_AXIS_FAULT){a->faults=0;a->state=FOC_AXIS_IDLE;reset(a);return;}
+    if(c.kind==FOC_CMD_CLEAR&&a->state==FOC_AXIS_FAULT){a->faults=0;a->state=FOC_AXIS_IDLE;fence(a);return;}
     if(c.kind==FOC_CMD_ARM&&a->state==FOC_AXIS_IDLE){a->state=FOC_AXIS_ARMED;a->deadline=c.issue_tick+c.ttl_ticks;reset(a);return;}
     if(c.kind==FOC_CMD_MUSIC&&a->cfg.music){
         if(a->state==FOC_AXIS_ARMED){
@@ -74,7 +88,7 @@ foc_output foc_axis_step(foc_axis *a,const foc_sample *s){
     uint32_t f=sample_fault(a,s);a->last_tick=s->tick;a->have_tick=true;
     if(f)latch(a,f);
     apply_command(a,s,f);
-    foc_telemetry t={.tick=s->tick,.command_seq=a->last_seq,.output=OFF};
+    foc_telemetry t={.tick=s->tick,.output=OFF};
     if((a->state==FOC_AXIS_RUN||a->state==FOC_AXIS_ARMED||a->state==FOC_AXIS_MUSIC)&&!forward(a->deadline,s->tick))latch(a,FOC_FAULT_TIMEOUT);
     if(!f&&a->state!=FOC_AXIS_FAULT){
         foc_observation in={.applied_voltage=s->applied_voltage,.current=foc_clarke(s->current),.dt=s->dt,.bus=s->bus,.sensor_theta=s->theta,.sensor_omega=s->omega,.sensor_valid=s->sensor_valid};
@@ -90,7 +104,7 @@ foc_output foc_axis_step(foc_axis *a,const foc_sample *s){
                    !foc_music_guard(a->cfg.music,s->theta,s->omega,t.measured.q,s->music_permit))latch(a,FOC_FAULT_MUSIC);
                 else{
                     foc_music_status st=foc_music_next(a->cfg.music,s->dt,&a->reference);
-                    if(st==FOC_MUSIC_DONE){a->state=FOC_AXIS_IDLE;reset(a);}
+                    if(st==FOC_MUSIC_DONE){a->state=FOC_AXIS_IDLE;fence(a);}
                     else if(st==FOC_MUSIC_INVALID)latch(a,FOC_FAULT_MUSIC);
                 }
             }
@@ -107,6 +121,7 @@ foc_output foc_axis_step(foc_axis *a,const foc_sample *s){
         }else if(a->state==FOC_AXIS_RUN||a->state==FOC_AXIS_MUSIC)latch(a,FOC_FAULT_ANGLE);
     }
     t.state=a->state;t.faults=a->faults;t.reference=a->reference;
+    t.command_epoch=a->command_epoch;t.command_seq=a->last_seq;t.command_seq_valid=a->have_seq;
     if(a->telemetry&&++a->decim>=a->cfg.telemetry_decimation){a->decim=0;t.telemetry_rejected=foc_spsc_rejected(a->telemetry);(void)foc_spsc_push(a->telemetry,&t);}
     return t.output;
 }
