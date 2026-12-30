@@ -1,0 +1,8 @@
+synthetic omega=300 configured max=100; flux_valid=7999 omega=100.000; smo_valid=7999 omega=100.000
+music measured_d=1A ref_cap=.12A enable=1 faults=0
+expired_arm_deadline=2 enable=1 faults=0 epoch=0
+expired_run_deadline=3 enable=1 faults=0 epoch=0
+port_stage_failed: snapshot_enable=1 state=2 faults=0; owner_state=3 faults=256 disables=3
+port_read_failed: published_snapshot=0
+phase_sum=30A dq_norm=0.000 enable=1 faults=0
+telemetry_rejected=1 frame_seq=0,1 second_size=35
