@@ -9,19 +9,21 @@
 static const foc_motor MOTOR={.rs=.2f,.ld=.00015f,.lq=.00015f,.flux=.012f,.inertia=.003f,.friction=.0002f,.pole_pairs=7};
 enum{CMD_CAP=8,TELE_CAP=64};
 typedef struct{
-    foc_axis axis;foc_pi pi;foc_flux_observer observer;foc_spsc cmd,tele;
+    foc_axis axis;foc_pi pi;foc_dpcc dpcc;foc_flux_observer observer;foc_spsc cmd,tele;
     foc_command cs[CMD_CAP];foc_telemetry ts[TELE_CAP];
 } fixture;
-static void init(fixture *f){
+static void init_policy(fixture *f,bool predictive){
     assert(foc_spsc_init(&f->cmd,f->cs,sizeof f->cs[0],CMD_CAP));
     assert(foc_spsc_init(&f->tele,f->ts,sizeof f->ts[0],TELE_CAP));
     assert(foc_pi_configure(&f->pi,MOTOR,2000.0f,2000.0f));
+    assert(foc_dpcc_configure(&f->dpcc,MOTOR,.18f));
     assert(foc_flux_configure(&f->observer,MOTOR,4e6f,80,1,4000));
     foc_axis_config c={.min_bus=8,.max_bus=32,.current_limit=12,.dt_min=.000045f,.dt_max=.000055f,.margin=.02f,.min_confidence=.7f,.max_elec_speed=4000,
         .max_ttl_ticks=300,.telemetry_decimation=4,.modulation=FOC_SVPWM,.modulate=foc_modulate,.sincos=foc_libm_sincos,
-        .primary={&FOC_SENSOR_OBSERVER,NULL},.shadow={&FOC_FLUX_OBSERVER,&f->observer},.controller={&FOC_PI_CONTROL,&f->pi}};
+        .primary={&FOC_SENSOR_OBSERVER,NULL},.shadow={&FOC_FLUX_OBSERVER,&f->observer},.controller={predictive?&FOC_DPCC_CONTROL:&FOC_PI_CONTROL,predictive?(void*)&f->dpcc:(void*)&f->pi}};
     assert(foc_axis_init(&f->axis,&c,&f->cmd,&f->tele));
 }
+static void init(fixture *f){init_policy(f,false);}
 static void command(fixture *f,foc_command_kind kind,uint32_t seq,uint32_t tick,float q,uint32_t ttl){
     foc_command c={seq,tick,ttl,kind,{0,q}};assert(foc_spsc_push(&f->cmd,&c));
 }
@@ -60,8 +62,8 @@ static void faults(void){
     s.tick++;s.bus=24;s.current.u=13;assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.faults&FOC_FAULT_CURRENT);
     s.tick+=2;s.current.u=0;assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.faults&FOC_FAULT_SEQUENCE);
 }
-static void sil(void){
-    fixture f;init(&f);pmsm p={.motor=MOTOR};foc_ab applied={0,0};
+static void sil(bool predictive){
+    fixture f;init_policy(&f,predictive);pmsm p={.motor=MOTOR};foc_ab applied={0,0};
     float square=0,peak=0;unsigned count=0,valid_shadow=0;
     command(&f,FOC_CMD_ARM,1,0,0,200);uint32_t seq=2;
     for(uint32_t k=0;k<12000;k++){
@@ -82,8 +84,8 @@ static void sil(void){
         }
         foc_telemetry t;while(foc_spsc_pop(&f.tele,&t))if(t.shadow.valid)valid_shadow++;
     }
-    float rms=sqrtf(square/(float)count);printf("SIL 12000 samples, settled iq RMS %.6f A peak %.6f A, shadow valid records %u\n",rms,peak,valid_shadow);
-    assert(rms<.08f&&peak<.2f);assert(foc_spsc_rejected(&f.tele)==0);
+    float rms=sqrtf(square/(float)count);printf("SIL %s 12000 samples, settled iq RMS %.6f A peak %.6f A, shadow valid records %u\n",predictive?"DPCC":"PI",rms,peak,valid_shadow);
+    assert(rms<(predictive?.12f:.08f)&&peak<.2f);assert(foc_spsc_rejected(&f.tele)==0);
 }
 static void observer_standstill(void){
     foc_flux_observer o;assert(foc_flux_configure(&o,MOTOR,4e6f,80,.5f,4000));
@@ -104,4 +106,4 @@ static void observer_rotating(void){
     printf("synthetic flux observer settled valid=%u, RMS phase %.5f rad\n",n,rms);
     assert(n>7000&&rms<.08f);
 }
-int main(void){modulation();faults();observer_standstill();observer_rotating();sil();puts("control PASS");return 0;}
+int main(void){modulation();faults();observer_standstill();observer_rotating();sil(false);sil(true);puts("control PASS");return 0;}

@@ -39,3 +39,19 @@ bool foc_modulate(foc_ab v,float bus,float margin,foc_modulation method,foc_modu
     foc_ab applied=foc_clarke((foc_abc){bus*d.u,bus*d.v,bus*d.w});
     *out=(foc_modulation_result){d,applied,sat};return foc_finite_ab(applied);
 }
+bool foc_dpcc_configure(foc_dpcc *p,foc_motor m,float fraction){
+    if(!p||!isfinite(fraction)||fraction<=0||fraction>1||!isfinite(m.rs)||!isfinite(m.ld)||!isfinite(m.lq)||!isfinite(m.flux)||m.rs<=0||m.ld<=0||m.lq<=0||m.flux<=0)return false;
+    *p=(foc_dpcc){m,fraction};return true;
+}
+static bool dpcc_step(void *ctx,const foc_control_input *i,foc_dq *v){
+    const foc_dpcc *p=ctx;
+    if(!p||!i||!v||!isfinite(i->dt)||i->dt<=0||!isfinite(i->omega)||!isfinite(i->voltage_limit)||i->voltage_limit<=0||
+       !foc_finite_dq(i->measured)||!foc_finite_dq(i->reference))return false;
+    foc_motor m=p->motor;float gain=p->target_fraction/i->dt;
+    foc_dq raw={m.rs*i->measured.d+m.ld*gain*(i->reference.d-i->measured.d)-i->omega*m.lq*i->measured.q,
+      m.rs*i->measured.q+m.lq*gain*(i->reference.q-i->measured.q)+i->omega*(m.ld*i->measured.d+m.flux)};
+    if(!foc_finite_dq(raw))return false;
+    float mag=hypotf(raw.d,raw.q),scale=mag>i->voltage_limit?i->voltage_limit/mag:1.0f;
+    *v=(foc_dq){raw.d*scale,raw.q*scale};return true;
+}
+const foc_control_ops FOC_DPCC_CONTROL={"fractional_deadbeat_current_predictor",0,dpcc_step};
