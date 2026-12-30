@@ -40,3 +40,6 @@ PYTHONPATH=tools python3 -m pyfoc.replay build-host/sil.focbin build-host/sil.cs
 
 ## 低速无感研究
 新增 [HFI / IPD 增量电感离线可观性](docs/saliency-identification.md)；返回模 π 轴向及质量指标，绝不输出磁极方向或直接驱动硬件。
+
+## 多工况软件在环
+`./build-host/test_sil_matrix` 输出可机器解析的 PI/DPCC 对照 CSV；9×2 工况，[矩阵与证据边界](docs/sil-matrix.md)。
