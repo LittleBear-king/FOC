@@ -24,6 +24,7 @@ bool foc_axis_init(foc_axis *a,const foc_axis_config *c,foc_spsc *cmd,foc_spsc *
 }
 static uint32_t sample_fault(const foc_axis *a,const foc_sample *s){
     uint32_t f=0;const foc_axis_config *c=&a->cfg;
+    if(s->capture_tick!=s->tick||(s->sensor_valid&&s->angle_tick!=s->capture_tick))f|=FOC_FAULT_TIME;
     if(!s->sample_valid||!isfinite(s->dt)||s->dt<c->dt_min||s->dt>c->dt_max||!foc_finite_ab(s->applied_voltage))f|=FOC_FAULT_SAMPLE;
     if(!isfinite(s->bus)||s->bus<c->min_bus||s->bus>c->max_bus)f|=FOC_FAULT_BUS;
     if(!isfinite(s->current.u)||!isfinite(s->current.v)||!isfinite(s->current.w)||

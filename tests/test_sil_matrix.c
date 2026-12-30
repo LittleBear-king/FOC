@@ -60,13 +60,14 @@ static result run(const scenario *c,bool predictive){
         if(k>=STEP)p.load_torque=c->load;
         float bus=c->unreachable?c->bus_final:(k>=2*STEP?c->bus_final:24);
         const float dt=.00005f;
-        foc_sample fresh={.tick=k,.dt=dt,.bus=bus,.current=quantize(pmsm_current(&p),c->quantum),
+        foc_sample fresh={.tick=k,.capture_tick=k,.angle_tick=k,.dt=dt,.bus=bus,.current=quantize(pmsm_current(&p),c->quantum),
             .applied_voltage=actual_previous,.theta=foc_wrap_pi(p.theta_elec+c->angle_bias),
             .omega=p.omega_mech*NOM.pole_pairs,.sensor_valid=true,.sample_valid=true};
         foc_sample obs=(c->adc_delay&&k)?prev:fresh;
         /* Deliberate stale-content witness: arrival tick is current, but ADC/angle
-           were sampled one tick before. Current axis cannot detect that alone. */
-        obs.tick=k;obs.dt=dt;obs.bus=bus;prev=fresh;
+           were sampled one tick before. Deliberate falsified metadata witness;
+           new time gate cannot detect a producer that forges every field. */
+        obs.tick=k;obs.capture_tick=obs.angle_tick=k;obs.dt=dt;obs.bus=bus;prev=fresh;
         foc_output out=foc_axis_step(&axis,&obs);
         if(k==0){assert(!out.enable&&axis.state==FOC_AXIS_ARMED);continue;}
         if(!out.enable){

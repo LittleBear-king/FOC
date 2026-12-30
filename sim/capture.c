@@ -26,7 +26,7 @@ int main(int argc,char **argv){
             foc_command co={seq++,k,200,k?FOC_CMD_RUN:FOC_CMD_ARM,{0,iq}};
             if(!foc_spsc_push(&cmd,&co)){fclose(out);return 2;}
         }
-        foc_sample s={.tick=k,.dt=.00005f,.bus=24,.sensor_valid=true,.sample_valid=true,.theta=p.theta_elec,.omega=p.omega_mech*m.pole_pairs,.current=pmsm_current(&p),.applied_voltage=applied};
+        foc_sample s={.tick=k,.capture_tick=k,.angle_tick=k,.dt=.00005f,.bus=24,.sensor_valid=true,.sample_valid=true,.theta=p.theta_elec,.omega=p.omega_mech*m.pole_pairs,.current=pmsm_current(&p),.applied_voltage=applied};
         foc_output o=foc_axis_step(&axis,&s);if(k&&!o.enable){fclose(out);return 3;}
         applied=o.voltage_model;pmsm_step(&p,applied,s.dt);
         if(k%24==23){foc_frame f;if(foc_service_stream(&service,&f)&&!write_frame(out,&f)){fclose(out);return 2;}}

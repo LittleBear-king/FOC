@@ -27,7 +27,7 @@ static void init(fixture *f){init_policy(f,false);}
 static void command(fixture *f,foc_command_kind kind,uint32_t seq,uint32_t tick,float q,uint32_t ttl){
     foc_command c={seq,tick,ttl,kind,{0,q}};assert(foc_spsc_push(&f->cmd,&c));
 }
-static foc_sample sample(uint32_t tick){return (foc_sample){.tick=tick,.dt=.00005f,.bus=24,.sensor_valid=true,.sample_valid=true};}
+static foc_sample sample(uint32_t tick){return (foc_sample){.tick=tick,.capture_tick=tick,.angle_tick=tick,.dt=.00005f,.bus=24,.sensor_valid=true,.sample_valid=true};}
 static void modulation(void){
     for(unsigned i=0;i<360;i++){
         float t=(float)i*FOC_PI/180;foc_ab v={10*cosf(t),10*sinf(t)};
@@ -45,22 +45,40 @@ static void modulation(void){
 static void faults(void){
     fixture f;init(&f);foc_sample s=sample(UINT32_MAX-1u);
     assert(!foc_axis_step(&f.axis,&s).enable);
-    command(&f,FOC_CMD_ARM,1,s.tick+1u,0,5);s.tick++;
+    command(&f,FOC_CMD_ARM,1,s.tick+1u,0,5);s.tick++;s.capture_tick=s.angle_tick=s.tick;
     assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.state==FOC_AXIS_ARMED);
-    command(&f,FOC_CMD_RUN,2,s.tick+1u,1,5);s.tick++;
+    command(&f,FOC_CMD_RUN,2,s.tick+1u,1,5);s.tick++;s.capture_tick=s.angle_tick=s.tick;
     assert(foc_axis_step(&f.axis,&s).enable);
-    s.tick++;s.hardware_break=true;assert(!foc_axis_step(&f.axis,&s).enable);assert(f.axis.faults&FOC_FAULT_BREAK);
-    s.tick++;s.hardware_break=false;command(&f,FOC_CMD_RUN,3,s.tick,1,5);assert(!foc_axis_step(&f.axis,&s).enable);
-    s.tick++;command(&f,FOC_CMD_CLEAR,4,s.tick,0,5);assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.state==FOC_AXIS_IDLE);
-    s.tick++;command(&f,FOC_CMD_ARM,5,s.tick,0,5);assert(!foc_axis_step(&f.axis,&s).enable);
-    s.tick++;command(&f,FOC_CMD_RUN,6,s.tick,1,2);assert(foc_axis_step(&f.axis,&s).enable);
-    s.tick++;assert(foc_axis_step(&f.axis,&s).enable);s.tick++;assert(!foc_axis_step(&f.axis,&s).enable);assert(f.axis.faults&FOC_FAULT_TIMEOUT);
-    s.tick++;command(&f,FOC_CMD_CLEAR,7,s.tick,0,5);assert(!foc_axis_step(&f.axis,&s).enable);
-    s.tick++;command(&f,FOC_CMD_ARM,8,s.tick,0,5);assert(!foc_axis_step(&f.axis,&s).enable);
-    s.tick++;command(&f,FOC_CMD_RUN,9,s.tick,1,5);s.sensor_valid=false;assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.faults&FOC_FAULT_ANGLE);
-    s.tick++;s.sensor_valid=true;s.bus=NAN;assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.faults&FOC_FAULT_BUS);
-    s.tick++;s.bus=24;s.current.u=13;assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.faults&FOC_FAULT_CURRENT);
-    s.tick+=2;s.current.u=0;assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.faults&FOC_FAULT_SEQUENCE);
+    s.tick++;s.capture_tick=s.angle_tick=s.tick;s.hardware_break=true;assert(!foc_axis_step(&f.axis,&s).enable);assert(f.axis.faults&FOC_FAULT_BREAK);
+    s.tick++;s.capture_tick=s.angle_tick=s.tick;s.hardware_break=false;command(&f,FOC_CMD_RUN,3,s.tick,1,5);assert(!foc_axis_step(&f.axis,&s).enable);
+    s.tick++;s.capture_tick=s.angle_tick=s.tick;command(&f,FOC_CMD_CLEAR,4,s.tick,0,5);assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.state==FOC_AXIS_IDLE);
+    s.tick++;s.capture_tick=s.angle_tick=s.tick;command(&f,FOC_CMD_ARM,5,s.tick,0,5);assert(!foc_axis_step(&f.axis,&s).enable);
+    s.tick++;s.capture_tick=s.angle_tick=s.tick;command(&f,FOC_CMD_RUN,6,s.tick,1,2);assert(foc_axis_step(&f.axis,&s).enable);
+    s.tick++;s.capture_tick=s.angle_tick=s.tick;assert(foc_axis_step(&f.axis,&s).enable);s.tick++;s.capture_tick=s.angle_tick=s.tick;assert(!foc_axis_step(&f.axis,&s).enable);assert(f.axis.faults&FOC_FAULT_TIMEOUT);
+    s.tick++;s.capture_tick=s.angle_tick=s.tick;command(&f,FOC_CMD_CLEAR,7,s.tick,0,5);assert(!foc_axis_step(&f.axis,&s).enable);
+    s.tick++;s.capture_tick=s.angle_tick=s.tick;command(&f,FOC_CMD_ARM,8,s.tick,0,5);assert(!foc_axis_step(&f.axis,&s).enable);
+    s.tick++;s.capture_tick=s.angle_tick=s.tick;command(&f,FOC_CMD_RUN,9,s.tick,1,5);s.sensor_valid=false;assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.faults&FOC_FAULT_ANGLE);
+    s.tick++;s.capture_tick=s.angle_tick=s.tick;s.sensor_valid=true;s.bus=NAN;assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.faults&FOC_FAULT_BUS);
+    s.tick++;s.capture_tick=s.angle_tick=s.tick;s.bus=24;s.current.u=13;assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.faults&FOC_FAULT_CURRENT);
+    s.tick+=2;s.capture_tick=s.angle_tick=s.tick;s.current.u=0;assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.faults&FOC_FAULT_SEQUENCE);
+}
+static void sample_age(void){
+    fixture f;init(&f);uint32_t tick=UINT32_MAX-2u;
+    foc_sample s=sample(tick);command(&f,FOC_CMD_ARM,1,tick,0,20);
+    assert(!foc_axis_step(&f.axis,&s).enable);
+    s=sample(++tick);command(&f,FOC_CMD_RUN,2,tick,1,20);
+    assert(foc_axis_step(&f.axis,&s).enable);
+    s=sample(++tick);s.capture_tick=tick-1u;
+    assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.faults&FOC_FAULT_TIME);
+    s=sample(++tick);command(&f,FOC_CMD_CLEAR,3,tick,0,20);
+    assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.state==FOC_AXIS_IDLE);
+    s=sample(++tick);command(&f,FOC_CMD_ARM,4,tick,0,20);
+    assert(!foc_axis_step(&f.axis,&s).enable);
+    s=sample(++tick);command(&f,FOC_CMD_RUN,5,tick,1,20);
+    assert(foc_axis_step(&f.axis,&s).enable);
+    s=sample(++tick);s.angle_tick=tick+1u;
+    assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.faults&FOC_FAULT_TIME);
+    puts("capture/angle epoch guard and tick wrap PASS");
 }
 static void sil(bool predictive){
     fixture f;init_policy(&f,predictive);pmsm p={.motor=MOTOR};foc_ab applied={0,0};
@@ -106,4 +124,4 @@ static void observer_rotating(void){
     printf("synthetic flux observer settled valid=%u, RMS phase %.5f rad\n",n,rms);
     assert(n>7000&&rms<.08f);
 }
-int main(void){modulation();faults();observer_standstill();observer_rotating();sil(false);sil(true);puts("control PASS");return 0;}
+int main(void){modulation();faults();sample_age();observer_standstill();observer_rotating();sil(false);sil(true);puts("control PASS");return 0;}

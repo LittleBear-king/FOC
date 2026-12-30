@@ -6,12 +6,15 @@
 typedef enum {FOC_AXIS_IDLE,FOC_AXIS_ARMED,FOC_AXIS_RUN,FOC_AXIS_FAULT,FOC_AXIS_MUSIC} foc_axis_state;
 typedef enum {FOC_CMD_STOP,FOC_CMD_ARM,FOC_CMD_RUN,FOC_CMD_CLEAR,FOC_CMD_MUSIC} foc_command_kind;
 enum {FOC_FAULT_SAMPLE=1u,FOC_FAULT_BUS=2u,FOC_FAULT_CURRENT=4u,FOC_FAULT_BREAK=8u,
-      FOC_FAULT_TIMEOUT=16u,FOC_FAULT_ANGLE=32u,FOC_FAULT_CONTROL=64u,FOC_FAULT_SEQUENCE=128u,FOC_FAULT_PORT=256u,FOC_FAULT_MUSIC=512u};
+      FOC_FAULT_TIMEOUT=16u,FOC_FAULT_ANGLE=32u,FOC_FAULT_CONTROL=64u,FOC_FAULT_SEQUENCE=128u,FOC_FAULT_PORT=256u,FOC_FAULT_MUSIC=512u,FOC_FAULT_TIME=1024u};
 typedef struct {
     uint32_t seq,issue_tick,ttl_ticks;foc_command_kind kind;foc_dq reference;
 } foc_command;
 typedef struct {
-    uint32_t tick;float dt,bus;foc_abc current;foc_ab applied_voltage;
+    /* tick: control event; capture_tick: actual ADC/bus sample event;
+     * angle_tick: independently qualified angle estimate event, if sensor_valid.
+     * Must share the event counter epoch; do not relabel stale values. */
+    uint32_t tick,capture_tick,angle_tick;float dt,bus;foc_abc current;foc_ab applied_voltage;
     float theta,omega;bool sensor_valid,sample_valid,hardware_break,music_permit;
 } foc_sample;
 typedef struct {bool enable;foc_abc duty;foc_ab voltage_model;} foc_output;
