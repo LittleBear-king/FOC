@@ -45,3 +45,36 @@ float foc_angle_blend(float a,float b,float w,bool *valid){
     if(hypotf(x,y)<.1f)return 0;
     *valid=true;return atan2f(y,x);
 }
+
+static void smo_reset(void *ctx){
+    foc_smo *s=ctx;s->estimated_i=(foc_ab){0,0};s->filtered_emf=(foc_ab){0,0};s->last_emf_angle=0;s->omega=0;s->samples=0;
+}
+bool foc_smo_configure(foc_smo *s,foc_motor m,float k,float phi,float hz,float emf,float omega){
+    if(!s||!isfinite(m.rs)||!isfinite(m.ld)||!isfinite(m.lq)||m.rs<=0||m.ld<=0||fabsf(m.ld-m.lq)>.05f*m.ld||
+       !isfinite(k)||k<=0||!isfinite(phi)||phi<=0||!isfinite(hz)||hz<=0||!isfinite(emf)||emf<=0||!isfinite(omega)||omega<=0)return false;
+    *s=(foc_smo){.rs=m.rs,.l=m.ld,.k=k,.phi=phi,.cutoff_hz=hz,.min_emf=emf,.max_omega=omega};return true;
+}
+static bool smo_step(void *ctx,const foc_observation *i,foc_estimate *o){
+    foc_smo *s=ctx;
+    if(!s||!i||!o||!foc_finite_ab(i->current)||!foc_finite_ab(i->applied_voltage)||!isfinite(i->dt)||i->dt<=0||
+        i->dt*(s->rs+s->k/s->phi)/s->l>=1.95f)return false;
+    foc_ab error={s->estimated_i.alpha-i->current.alpha,s->estimated_i.beta-i->current.beta};
+    foc_ab z={s->k*foc_clip(error.alpha/s->phi,-1,1),s->k*foc_clip(error.beta/s->phi,-1,1)};
+    s->estimated_i.alpha+=i->dt/s->l*(i->applied_voltage.alpha-s->rs*s->estimated_i.alpha-z.alpha);
+    s->estimated_i.beta+=i->dt/s->l*(i->applied_voltage.beta-s->rs*s->estimated_i.beta-z.beta);
+    float gain=1-expf(-FOC_TAU*s->cutoff_hz*i->dt);
+    s->filtered_emf.alpha+=gain*(z.alpha-s->filtered_emf.alpha);
+    s->filtered_emf.beta+=gain*(z.beta-s->filtered_emf.beta);
+    if(!foc_finite_ab(s->estimated_i)||!foc_finite_ab(s->filtered_emf)){smo_reset(s);return false;}
+    float angle=atan2f(s->filtered_emf.beta,s->filtered_emf.alpha);
+    float instantaneous=s->samples?foc_wrap_pi(angle-s->last_emf_angle)/i->dt:0;
+    s->omega+=foc_clip(FOC_TAU*80*i->dt,0,1)*(foc_clip(instantaneous,-s->max_omega,s->max_omega)-s->omega);
+    s->last_emf_angle=angle;if(s->samples<1000)s->samples++;
+    float mag=hypotf(s->filtered_emf.alpha,s->filtered_emf.beta);
+    float conf=foc_clip((mag-s->min_emf)/s->min_emf,0,1);
+    /* atan phase lead is an approximation; discrete-time delay remains. */
+    float theta=foc_wrap_pi(angle-copysignf(.5f*FOC_PI,s->omega)+atanf(s->omega/(FOC_TAU*s->cutoff_hz)));
+    *o=(foc_estimate){theta,s->omega,conf,s->samples>=64&&fabsf(s->omega)>5&&conf>.6f};
+    return true;
+}
+const foc_observer_ops FOC_SMO_OBSERVER={"boundary_layer_smo_experimental",smo_reset,smo_step};

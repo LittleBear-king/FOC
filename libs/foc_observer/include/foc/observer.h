@@ -12,4 +12,12 @@ typedef struct {
 bool foc_flux_configure(foc_flux_observer *s,foc_motor m,float gamma,float filter_hz,float min_emf,float max_omega);
 extern const foc_observer_ops FOC_FLUX_OBSERVER;
 float foc_angle_blend(float a,float b,float weight,bool *valid);
+/* Boundary-layer sliding-mode current observer; experimental benchmark. */
+typedef struct{
+    float rs,l,k,phi,cutoff_hz,min_emf,max_omega;
+    foc_ab estimated_i,filtered_emf;
+    float last_emf_angle,omega;unsigned samples;
+} foc_smo;
+bool foc_smo_configure(foc_smo *s,foc_motor m,float k,float phi,float cutoff_hz,float min_emf,float max_omega);
+extern const foc_observer_ops FOC_SMO_OBSERVER;
 #endif
