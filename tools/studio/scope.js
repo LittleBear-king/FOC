@@ -2,25 +2,32 @@
 (function(root){
   "use strict";
   const names=["tick","faults","state","flags","id","iq","id_ref","iq_ref","theta_primary","theta_shadow"];
+  const namesV2=names.concat(["session_id","decimation","sample_seq","telemetry_rejected","command_epoch","command_seq","execution","identity_flags"]);
   function parseCSV(text){
     const lines=text.trim().split(/\r?\n/);
-    if(lines.shift()!==names.join(","))throw Error("CSV schema mismatch");
+    const header=lines.shift(),fields=header===names.join(",")?names:header===namesV2.join(",")?namesV2:null;
+    if(!fields)throw Error("CSV schema mismatch");const v2=fields===namesV2;
     if(lines.length>1000000)throw Error("File exceeds offline scope limit");
     let previous=null;const rows=[];
     for(const line of lines){
       const cells=line.split(",");
-      if(cells.length!==names.length||cells.some(x=>!x.trim()))throw Error("Invalid CSV row");
+      if(cells.length!==fields.length||cells.some(x=>!x.trim()))throw Error("Invalid CSV row");
       const a=cells.map(Number);
       if(a.some(x=>!Number.isFinite(x))||!a.slice(0,4).every(x=>Number.isInteger(x)&&x>=0&&x<=0xffffffff))throw Error("Invalid numeric value");
       let tick=a[0];
       if(previous!==null){const d=(a[0]-(previous>>>0))>>>0;if(!d||d>=0x80000000)throw Error("Nonmonotonic tick");tick=previous+d;}
-      previous=tick;rows.push({...Object.fromEntries(names.map((n,i)=>[n,a[i]])),tick});
+      if(v2){
+        if(!a.slice(10).every(x=>Number.isInteger(x)&&x>=0&&x<=0xffffffff)||!a[10]||!a[11]||a[16]>4||a[17]>3)throw Error("Invalid v2 metadata");
+        if(rows.length&&(rows[0].session_id!==a[10]||rows[0].decimation!==a[11]))throw Error("Multiple sessions or decimations; split capture before plotting");
+      }
+      previous=tick;rows.push({...Object.fromEntries(fields.map((n,i)=>[n,a[i]])),tick});
     }
     if(rows.length<2)throw Error("At least two records required");
     return rows;
   }
   function uniform(rows){
     if(rows.length<2)return null;const d=rows[1].tick-rows[0].tick;
+    if(rows[0].session_id!==undefined&&(d!==rows[0].decimation||rows.some((r,i)=>i&&(((r.sample_seq-rows[i-1].sample_seq)>>>0)!==1||r.telemetry_rejected!==rows[i-1].telemetry_rejected))))return null;
     return rows.every((r,i)=>!i||r.tick-rows[i-1].tick===d)?d:null;
   }
   function fft(x,fs){

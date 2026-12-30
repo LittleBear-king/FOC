@@ -52,7 +52,7 @@ function draw(){
      if(Number.isFinite(lo)){let x=X(series[begin][0]);c.moveTo(x,Y(lo));c.lineTo(x,Y(hi));}}
  }else for(const [x,y] of series){if(y===null){first=true;continue;}if(first){c.moveTo(X(x),Y(y));first=false;}else c.lineTo(X(x),Y(y));}c.stroke();});
  el("legend").replaceChildren(...labels.map((s,i)=>{const t=document.createElement("span");t.style.color=colors[i];t.style.marginRight="12px";t.textContent=s;return t;}));
- el("status").textContent="当前区间 "+a.length+" 条记录，tick "+a[0].tick+"–"+a.at(-1).tick;
+ el("status").textContent="当前区间 "+a.length+" 条记录，tick "+a[0].tick+"–"+a.at(-1).tick+(a[0].session_id!==undefined?"；会话 "+a[0].session_id+" / 队列拒绝累计 "+a.at(-1).telemetry_rejected+"（非实际门极证据）":"；v1 未携带源端丢样计数");
 }
 function safeDraw(){try{el("error").textContent="";draw();}catch(e){el("error").textContent=e.message;}}
 el("file").addEventListener("change",async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>100*1024*1024)throw Error("文件过大");rows=FOCScope.parseCSV(await f.text());

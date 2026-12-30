@@ -43,3 +43,6 @@ PYTHONPATH=tools python3 -m pyfoc.replay build-host/sil.focbin build-host/sil.cs
 
 ## 多工况软件在环
 `./build-host/test_sil_matrix` 输出可机器解析的 PI/DPCC 对照 CSV；9×2 工况，[矩阵与证据边界](docs/sil-matrix.md)。
+
+## 工程审查与修复
+[2026-12-30 全库审计](docs/audit/2026-12-30/README.md)，含已复现的 P0/P1、覆盖率、复现附件和修复状态。后续加入 [只读遥测 v2 与安全录波导出](docs/telemetry-v2.md)。实际板型、物理保护、WCET与低速无感启动仍未完成验收。

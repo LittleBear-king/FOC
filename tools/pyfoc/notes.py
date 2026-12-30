@@ -7,6 +7,7 @@ import argparse
 import csv
 import math
 from pathlib import Path
+from .output import SafeText
 
 def convert(source, rate, current_cap, max_frequency, attack_ticks, max_total_ticks):
     if not 1000<=rate<=100000 or not math.isfinite(current_cap) or current_cap<=0 or not math.isfinite(max_frequency) or not 0<max_frequency<=rate/10 or not 1<=attack_ticks<2**31 or not 1<=max_total_ticks<2**32:
@@ -36,5 +37,8 @@ def main():
     p.add_argument("--attack-ticks",type=int,required=True);p.add_argument("--max-total-ticks",type=int,required=True);a=p.parse_args()
     try:code=convert(a.csv,a.rate,a.peak_a,a.max_hz,a.attack_ticks,a.max_total_ticks)
     except (ValueError,OSError) as e:p.error(str(e))
-    a.output.write_text(code,encoding="utf-8")
+    try:
+        with SafeText(a.output) as output:
+            output.stream.write(code);output.publish()
+    except OSError as e:p.error(str(e))
 if __name__=="__main__":main()

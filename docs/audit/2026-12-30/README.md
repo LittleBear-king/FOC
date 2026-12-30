@@ -154,3 +154,11 @@ PYTHONPATH=tools python3 -B docs/audit/2026-12-30/witness_replay.py
 ```
 
 C 附件 [witness.c](witness.c) 复用合成测试 fixture，正常与消毒器两轨输出一致；固定输出见 [witness.txt](witness.txt)。Python 附件 [witness_replay.py](witness_replay.py) 仅在自行创建的临时目录内验证数据生命周期，不会接触调用者的录波。覆盖命令使用独立 build 目录 + GCC --coverage 与 `gcov -b -n`，无需改原工具链配置。
+
+## 后续修复状态（2026-12-30）
+本报告中的复现文件固定针对首节的审查基线；若需复现旧问题，使用另一个隔离 checkout 的基线 SHA，不要在当前修复分支上以旧 ABI 编译。后续修复已将主要反例转为正常 CTest 断言：
+- F01/F02：[`397d431`](https://github.com/LittleBear-king/FOC/commit/397d43178c61d13c2457be5bef7b20d590ac1d38)，租约截止提前、观测速度不过限裁剪后误报有效。
+- F03/F04/F05：[`2d56d5c`](https://github.com/LittleBear-king/FOC/commit/2d56d5c369d489307f075a2ad7e4157ab563cffd)，端口后置遥测、显式三相一致性及独立音乐实测电流合同。
+- F06/F07/F08：扩展只读遥测 v2、捕获完整性与不可覆盖导出，详见 [v2 协议](../../telemetry-v2.md)。
+
+8 个问题在明确的本地软件/合成模型边界上已有修复；本次未建立任何实机上电资格。报告旧覆盖率与数值是基线，不自动替换为后续测试数据。板型、实时闭环、低速启动完整性和物理保护等发布阻塞继续保留。

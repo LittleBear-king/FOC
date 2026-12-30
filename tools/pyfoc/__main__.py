@@ -4,26 +4,29 @@ import csv
 import json
 import sys
 import time
-from .wire import Frame, StreamDecoder, RPC, REPLY, STREAM, records
+from .wire import Frame, StreamDecoder, RPC, REPLY, STREAM, TelemetryAudit, decode_health
+from .output import SafeText
 
 def capture(port, baud, seconds, dest):
     import serial
-    dec = StreamDecoder()
-    n = gaps = 0
-    last_seq = None
-    with serial.Serial(port, baud, timeout=.1) as uart, open(dest, "w", newline="") as out:
-        wr = csv.writer(out)
-        wr.writerow(["tick","faults","state","flags","id","iq","id_ref","iq_ref","theta_primary","theta_shadow"])
-        end = time.monotonic()+seconds
+    dec=StreamDecoder();audit=TelemetryAudit();header_written=False
+    with SafeText(dest) as output,serial.Serial(port,baud,timeout=.1) as uart:
+        wr=csv.writer(output.stream)
+        end=time.monotonic()+seconds
         while time.monotonic()<end:
-            for f in dec.feed(uart.read(4096)):
-                if f.kind != STREAM:
-                    continue
-                if last_seq is not None and f.sequence!=(last_seq+1)&0xffffffff:
-                    gaps += 1
-                last_seq=f.sequence
-                rows=records(f);wr.writerows(rows);n+=len(rows)
-    print(json.dumps({"records":n,"bad_frames":dec.bad,"sequence_discontinuities":gaps,"source":"UART capture; not hardware safety evidence"}))
+            for frame in dec.feed(uart.read(4096)):
+                if frame.kind!=STREAM:continue
+                try:rows=audit.consume(frame)
+                except ValueError:dec.bad+=1;continue
+                if not header_written:wr.writerow(audit.header);header_written=True
+                wr.writerows(rows)
+        dec.finish()
+        if not header_written:wr.writerow(audit.header)
+        partial=not audit.count or bool(dec.bad) or audit.loss
+        target=output.publish(partial)
+    print(json.dumps(dict(audit.summary(),bad_frames=dec.bad,output=str(target),partial=partial,
+                          source="UART capture; not hardware safety evidence")))
+    if partial:raise SystemExit(2)
 
 def probe(port, baud):
     import serial
@@ -42,14 +45,15 @@ def probe(port, baud):
             raise TimeoutError("RPC timeout: check baud and firmware")
         call.seq=1
         version=call(1);schema=call(2)
-        if version!=b"\x01\x01" or len(schema)!=3 or schema[0]!=1:
+        if version not in (b"\x01\x01",b"\x01\x02") or len(schema)!=3 or schema[0]!=version[1] or schema[2]!=(52 if schema[0]==2 else 34):
             raise RuntimeError("incompatible schema")
         descriptors=[]
         for i in range(schema[1]):
             d=call(3,bytes([i]))
             if len(d)<5 or len(d)!=5+d[3]+d[4]:raise RuntimeError("bad descriptor")
             descriptors.append({"id":d[0],"type":d[1],"writable":bool(d[2]),"name":d[5:5+d[3]].decode(),"unit":d[5+d[3]:].decode()})
-        print(json.dumps({"schema":list(schema),"variables":descriptors},ensure_ascii=False,indent=2))
+        health=decode_health(call(5)) if schema[0]==2 else None
+        print(json.dumps({"schema":list(schema),"variables":descriptors,"health":health},ensure_ascii=False,indent=2))
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -58,6 +62,8 @@ def main():
     c=sub.add_parser("capture");c.add_argument("--seconds",type=float,default=5);c.add_argument("dest")
     a=p.parse_args()
     if a.baud<=0 or (a.command=="capture" and not 0<a.seconds<=3600):p.error("invalid baud or duration")
-    if a.command=="probe":probe(a.port,a.baud)
-    else:capture(a.port,a.baud,a.seconds,a.dest)
+    try:
+        if a.command=="probe":probe(a.port,a.baud)
+        else:capture(a.port,a.baud,a.seconds,a.dest)
+    except (OSError,ValueError,RuntimeError,TimeoutError) as exc:p.exit(2,f"operation rejected: {exc}\n")
 if __name__=="__main__":main()

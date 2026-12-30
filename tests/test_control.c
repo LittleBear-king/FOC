@@ -175,6 +175,17 @@ static void current_consistency(void){
     s=sample(1);s.current=(foc_abc){10,10,10};command(&f,FOC_CMD_RUN,2,1,1,20);
     assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.state==FOC_AXIS_FAULT&&(f.axis.faults&FOC_FAULT_PHASE_SUM));
 }
+static void publication_loss(void){
+    fixture f;init(&f);
+    assert(foc_spsc_init(&f.tele,f.ts,sizeof f.ts[0],2));
+    f.axis.cfg.telemetry_decimation=1;
+    for(uint32_t k=0;k<3;k++){foc_sample s=sample(k);assert(!foc_axis_step(&f.axis,&s).enable);}
+    assert(foc_spsc_rejected(&f.tele)==1);
+    foc_telemetry t;assert(foc_spsc_pop(&f.tele,&t)&&t.sample_seq==0);
+    assert(foc_spsc_pop(&f.tele,&t)&&t.sample_seq==1);
+    foc_sample s=sample(3);assert(!foc_axis_step(&f.axis,&s).enable);
+    assert(foc_spsc_pop(&f.tele,&t)&&t.sample_seq==3&&t.telemetry_rejected==1);
+}
 static void sil(bool predictive){
     fixture f;init_policy(&f,predictive);pmsm p={.motor=MOTOR};foc_ab applied={0,0};
     float square=0,peak=0;unsigned count=0,valid_shadow=0;
@@ -219,4 +230,4 @@ static void observer_rotating(void){
     printf("synthetic flux observer settled valid=%u, RMS phase %.5f rad\n",n,rms);
     assert(n>7000&&rms<.08f);
 }
-int main(void){modulation();faults();sample_age();queued_stop();command_epoch();lease_boundary();current_consistency();observer_standstill();observer_rotating();sil(false);sil(true);puts("control PASS");return 0;}
+int main(void){modulation();faults();sample_age();queued_stop();command_epoch();lease_boundary();current_consistency();publication_loss();observer_standstill();observer_rotating();sil(false);sil(true);puts("control PASS");return 0;}

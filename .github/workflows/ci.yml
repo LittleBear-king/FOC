@@ -5,10 +5,14 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        build_type: [Debug, Release]
+        include:
+          - build_type: Debug
+            sanitizers: "ON"
+          - build_type: Release
+            sanitizers: "OFF"
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DFOC_SANITIZERS=${{ matrix.sanitizers }} -DFOC_REQUIRE_SCOPE_TESTS=ON
       - run: cmake --build build --parallel
       - run: ctest --test-dir build --output-on-failure
   cortex-m4f:
