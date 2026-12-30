@@ -16,7 +16,7 @@ int main(int argc,char **argv){
     foc_spsc cmd,tele;foc_command cs[8];foc_telemetry ts[64];foc_pi pi;foc_smo smo;
     if(!foc_spsc_init(&cmd,cs,sizeof cs[0],8)||!foc_spsc_init(&tele,ts,sizeof ts[0],64)||
        !foc_pi_configure(&pi,m,2000,2000)||!foc_smo_configure(&smo,m,8,2,500,.5f,4000)){fclose(out);return 2;}
-    foc_axis_config c={.min_bus=8,.max_bus=32,.current_limit=12,.dt_min=.000045f,.dt_max=.000055f,.margin=.02f,.min_confidence=.7f,.max_elec_speed=4000,.max_ttl_ticks=300,.telemetry_decimation=4,
+    foc_axis_config c={.min_bus=8,.max_bus=32,.current_limit=12,.phase_sum_limit=.03f,.dt_min=.000045f,.dt_max=.000055f,.margin=.02f,.min_confidence=.7f,.max_elec_speed=4000,.max_ttl_ticks=300,.telemetry_decimation=4,
         .modulation=FOC_SVPWM,.modulate=foc_modulate,.sincos=foc_libm_sincos,.primary={&FOC_SENSOR_OBSERVER,NULL},.shadow={&FOC_SMO_OBSERVER,&smo},.controller={&FOC_PI_CONTROL,&pi}};
     foc_axis axis;if(!foc_axis_init(&axis,&c,&cmd,&tele)){fclose(out);return 2;}foc_service service;foc_service_init(&service,&tele);
     pmsm p={.motor=m};foc_ab applied={0,0};uint32_t seq=1;

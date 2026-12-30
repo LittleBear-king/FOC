@@ -18,7 +18,7 @@ static void init_policy(fixture *f,bool predictive){
     assert(foc_pi_configure(&f->pi,MOTOR,2000.0f,2000.0f));
     assert(foc_dpcc_configure(&f->dpcc,MOTOR,.18f));
     assert(foc_flux_configure(&f->observer,MOTOR,4e6f,80,1,4000));
-    foc_axis_config c={.min_bus=8,.max_bus=32,.current_limit=12,.dt_min=.000045f,.dt_max=.000055f,.margin=.02f,.min_confidence=.7f,.max_elec_speed=4000,
+    foc_axis_config c={.min_bus=8,.max_bus=32,.current_limit=12,.phase_sum_limit=.03f,.dt_min=.000045f,.dt_max=.000055f,.margin=.02f,.min_confidence=.7f,.max_elec_speed=4000,
         .max_ttl_ticks=300,.telemetry_decimation=4,.modulation=FOC_SVPWM,.modulate=foc_modulate,.sincos=foc_libm_sincos,
         .primary={&FOC_SENSOR_OBSERVER,NULL},.shadow={&FOC_FLUX_OBSERVER,&f->observer},.controller={predictive?&FOC_DPCC_CONTROL:&FOC_PI_CONTROL,predictive?(void*)&f->dpcc:(void*)&f->pi}};
     assert(foc_axis_init(&f->axis,&c,&f->cmd,&f->tele));
@@ -169,6 +169,12 @@ static void lease_boundary(void){
     s=sample(2);assert(foc_axis_step(&f.axis,&s).enable);
     s=sample(3);command(&f,FOC_CMD_RUN,3,3,1,3);assert(foc_axis_step(&f.axis,&s).enable);
 }
+static void current_consistency(void){
+    fixture f;init(&f);foc_sample s=sample(0);command(&f,FOC_CMD_ARM,1,0,0,20);
+    assert(!foc_axis_step(&f.axis,&s).enable);
+    s=sample(1);s.current=(foc_abc){10,10,10};command(&f,FOC_CMD_RUN,2,1,1,20);
+    assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.state==FOC_AXIS_FAULT&&(f.axis.faults&FOC_FAULT_PHASE_SUM));
+}
 static void sil(bool predictive){
     fixture f;init_policy(&f,predictive);pmsm p={.motor=MOTOR};foc_ab applied={0,0};
     float square=0,peak=0;unsigned count=0,valid_shadow=0;
@@ -213,4 +219,4 @@ static void observer_rotating(void){
     printf("synthetic flux observer settled valid=%u, RMS phase %.5f rad\n",n,rms);
     assert(n>7000&&rms<.08f);
 }
-int main(void){modulation();faults();sample_age();queued_stop();command_epoch();lease_boundary();observer_standstill();observer_rotating();sil(false);sil(true);puts("control PASS");return 0;}
+int main(void){modulation();faults();sample_age();queued_stop();command_epoch();lease_boundary();current_consistency();observer_standstill();observer_rotating();sil(false);sil(true);puts("control PASS");return 0;}

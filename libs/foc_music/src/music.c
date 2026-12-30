@@ -3,7 +3,7 @@
 static bool positive(float x){return isfinite(x)&&x>0;}
 bool foc_music_init(foc_music *m,const foc_music_config *c){
     if(!m||!c||!c->notes||!c->count||c->count>FOC_MUSIC_MAX_NOTES||!c->attack_ticks||c->attack_ticks>UINT32_MAX/2u||
-       c->rate_hz<1000u||c->rate_hz>100000u||!c->max_total_ticks||!positive(c->current_cap)||!positive(c->max_frequency_hz)||
+       c->rate_hz<1000u||c->rate_hz>100000u||!c->max_total_ticks||!positive(c->current_cap)||!positive(c->measured_current_cap)||c->measured_current_cap<c->current_cap||!positive(c->max_frequency_hz)||
        c->max_frequency_hz>(float)c->rate_hz*.1f||!positive(c->max_elec_speed)||!positive(c->max_angle_drift)||
        c->max_angle_drift>=FOC_PI||!positive(c->max_q_current)||c->max_q_current>c->current_cap)return false;
     uint32_t total=0;
@@ -21,9 +21,9 @@ bool foc_music_start(foc_music *m,float theta){
     m->index=0;m->tick=0;m->phase=0;m->anchor_theta=foc_wrap_pi(theta);m->playing=true;return true;
 }
 void foc_music_stop(foc_music *m){if(m)m->playing=false;}
-bool foc_music_guard(const foc_music *m,float theta,float omega,float q,bool permit){
-    return m&&m->playing&&permit&&isfinite(theta)&&isfinite(omega)&&isfinite(q)&&
-      fabsf(omega)<=m->cfg.max_elec_speed&&fabsf(foc_wrap_pi(theta-m->anchor_theta))<=m->cfg.max_angle_drift&&fabsf(q)<=m->cfg.max_q_current;
+bool foc_music_guard(const foc_music *m,float theta,float omega,foc_dq measured,bool permit){
+    return m&&m->playing&&permit&&isfinite(theta)&&isfinite(omega)&&foc_finite_dq(measured)&&
+      fabsf(omega)<=m->cfg.max_elec_speed&&fabsf(foc_wrap_pi(theta-m->anchor_theta))<=m->cfg.max_angle_drift&&fabsf(measured.q)<=m->cfg.max_q_current&&hypotf(measured.d,measured.q)<=m->cfg.measured_current_cap;
 }
 foc_music_status foc_music_next(foc_music *m,float dt,foc_dq *ref){
     if(!m||!ref)return FOC_MUSIC_INVALID;

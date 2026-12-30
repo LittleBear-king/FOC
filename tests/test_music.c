@@ -10,11 +10,11 @@
 /* Isolated synthetic A4 tone for verifying timing and peak limits, not a song. */
 static const foc_note test_tone[]={{440,.1f,2000},{0,0,400}};
 static foc_music_config config(void){
-    return (foc_music_config){.notes=test_tone,.count=2,.attack_ticks=80,.rate_hz=20000,.max_total_ticks=10000,.current_cap=.12f,.max_frequency_hz=600,.max_elec_speed=1,.max_angle_drift=.1f,.max_q_current=.05f};
+    return (foc_music_config){.notes=test_tone,.count=2,.attack_ticks=80,.rate_hz=20000,.max_total_ticks=10000,.current_cap=.12f,.measured_current_cap=.15f,.max_frequency_hz=600,.max_elec_speed=1,.max_angle_drift=.1f,.max_q_current=.05f};
 }
 static void tone(void){
     foc_music m;foc_music_config c=config();assert(foc_music_init(&m,&c));assert(foc_music_start(&m,FOC_PI-.02f));
-    assert(foc_music_guard(&m,-FOC_PI+.02f,.1f,.01f,true));assert(!foc_music_guard(&m,0,0,0,true));
+    assert(foc_music_guard(&m,-FOC_PI+.02f,.1f,(foc_dq){0,.01f},true));assert(!foc_music_guard(&m,0,0,(foc_dq){0,0},true));assert(!foc_music_guard(&m,FOC_PI-.02f,0,(foc_dq){.149f,.03f},true));
     float peak=0,last=0;unsigned crossings=0;foc_dq ref;
     for(int k=0;k<2400;k++){
         assert(foc_music_next(&m,.00005f,&ref)==FOC_MUSIC_ACTIVE);assert(ref.q==0);peak=fmaxf(peak,fabsf(ref.d));
@@ -32,7 +32,7 @@ static void axis_test(void){
     foc_music m;foc_music_config mc=config();assert(foc_music_init(&m,&mc));
     foc_pi pi;foc_motor motor={.rs=.2f,.ld=.00015f,.lq=.00015f,.flux=.012f};assert(foc_pi_configure(&pi,motor,2000,2000));
     foc_spsc cmd;foc_command storage[8];assert(foc_spsc_init(&cmd,storage,sizeof storage[0],8));
-    foc_axis_config c={.min_bus=8,.max_bus=32,.current_limit=12,.dt_min=.000045f,.dt_max=.000055f,.margin=.02f,.min_confidence=.7f,.max_elec_speed=4000,.max_ttl_ticks=300,.telemetry_decimation=4,.modulation=FOC_SVPWM,.modulate=foc_modulate,.sincos=foc_libm_sincos,.primary={&FOC_SENSOR_OBSERVER,NULL},.controller={&FOC_PI_CONTROL,&pi},.music=&m};
+    foc_axis_config c={.min_bus=8,.max_bus=32,.current_limit=12,.phase_sum_limit=.03f,.dt_min=.000045f,.dt_max=.000055f,.margin=.02f,.min_confidence=.7f,.max_elec_speed=4000,.max_ttl_ticks=300,.telemetry_decimation=4,.modulation=FOC_SVPWM,.modulate=foc_modulate,.sincos=foc_libm_sincos,.primary={&FOC_SENSOR_OBSERVER,NULL},.controller={&FOC_PI_CONTROL,&pi},.music=&m};
     foc_axis a;assert(foc_axis_init(&a,&c,&cmd,NULL));foc_sample s={.dt=.00005f,.bus=24,.sample_valid=true,.sensor_valid=true,.music_permit=true};
     foc_command co={1,0,20,FOC_CMD_ARM,{0,0},a.command_epoch};assert(foc_spsc_push(&cmd,&co));assert(!foc_axis_step(&a,&s).enable);
     co=(foc_command){2,1,20,FOC_CMD_MUSIC,{0,0},a.command_epoch};s.tick=1;s.capture_tick=s.angle_tick=s.tick;assert(foc_spsc_push(&cmd,&co));assert(foc_axis_step(&a,&s).enable&&a.state==FOC_AXIS_MUSIC);
@@ -60,11 +60,23 @@ static void axis_test(void){
     s.tick++;s.capture_tick=s.angle_tick=s.tick;co=(foc_command){seq++,s.tick,2,FOC_CMD_MUSIC,{0,0},a.command_epoch};assert(foc_spsc_push(&cmd,&co));assert(foc_axis_step(&a,&s).enable);
     s.tick++;s.capture_tick=s.angle_tick=s.tick;assert(foc_axis_step(&a,&s).enable);s.tick++;s.capture_tick=s.angle_tick=s.tick;co=(foc_command){seq++,s.tick,200,FOC_CMD_MUSIC,{0,0},a.command_epoch};assert(foc_spsc_push(&cmd,&co));assert(!foc_axis_step(&a,&s).enable&&a.faults&FOC_FAULT_TIMEOUT);
 }
+static void music_overcurrent(void){
+    foc_music m;foc_music_config mc=config();assert(foc_music_init(&m,&mc));
+    foc_pi pi;foc_motor motor={.rs=.2f,.ld=.00015f,.lq=.00015f,.flux=.012f};assert(foc_pi_configure(&pi,motor,2000,2000));
+    foc_spsc cmd;foc_command storage[8];assert(foc_spsc_init(&cmd,storage,sizeof storage[0],8));
+    foc_axis_config c={.min_bus=8,.max_bus=32,.current_limit=12,.phase_sum_limit=.03f,.dt_min=.000045f,.dt_max=.000055f,.margin=.02f,.min_confidence=.7f,.max_elec_speed=4000,.max_ttl_ticks=300,.telemetry_decimation=4,.modulation=FOC_SVPWM,.modulate=foc_modulate,.sincos=foc_libm_sincos,.primary={&FOC_SENSOR_OBSERVER,NULL},.controller={&FOC_PI_CONTROL,&pi},.music=&m};
+    foc_axis a;assert(foc_axis_init(&a,&c,&cmd,NULL));
+    foc_sample s={.dt=.00005f,.bus=24,.sample_valid=true,.sensor_valid=true,.music_permit=true};
+    foc_command co={1,0,20,FOC_CMD_ARM,{0,0},0};assert(foc_spsc_push(&cmd,&co));assert(!foc_axis_step(&a,&s).enable);
+    co=(foc_command){2,1,20,FOC_CMD_MUSIC,{0,0},0};s.tick=s.capture_tick=s.angle_tick=1;
+    s.current=(foc_abc){1,-.5f,-.5f};assert(foc_spsc_push(&cmd,&co));
+    assert(!foc_axis_step(&a,&s).enable&&a.faults&FOC_FAULT_MUSIC);
+}
 static void music_sil(void){
     foc_music m;foc_music_config mc=config();assert(foc_music_init(&m,&mc));
     foc_pi pi;foc_motor motor={.rs=.2f,.ld=.00015f,.lq=.00015f,.flux=.012f,.inertia=.003f,.friction=.0002f,.pole_pairs=7};assert(foc_pi_configure(&pi,motor,2000,2000));
     foc_spsc cmd;foc_command storage[8];assert(foc_spsc_init(&cmd,storage,sizeof storage[0],8));
-    foc_axis_config c={.min_bus=8,.max_bus=32,.current_limit=12,.dt_min=.000045f,.dt_max=.000055f,.margin=.02f,.min_confidence=.7f,.max_elec_speed=4000,.max_ttl_ticks=300,.telemetry_decimation=4,.modulation=FOC_SVPWM,.modulate=foc_modulate,.sincos=foc_libm_sincos,.primary={&FOC_SENSOR_OBSERVER,NULL},.controller={&FOC_PI_CONTROL,&pi},.music=&m};
+    foc_axis_config c={.min_bus=8,.max_bus=32,.current_limit=12,.phase_sum_limit=.03f,.dt_min=.000045f,.dt_max=.000055f,.margin=.02f,.min_confidence=.7f,.max_elec_speed=4000,.max_ttl_ticks=300,.telemetry_decimation=4,.modulation=FOC_SVPWM,.modulate=foc_modulate,.sincos=foc_libm_sincos,.primary={&FOC_SENSOR_OBSERVER,NULL},.controller={&FOC_PI_CONTROL,&pi},.music=&m};
     foc_axis a;assert(foc_axis_init(&a,&c,&cmd,NULL));pmsm p={.motor=motor};foc_ab voltage={0,0};
     uint32_t seq=1;float peak_d=0,peak_q=0,peak_speed=0;
     for(uint32_t k=0;k<2402;k++){
@@ -80,4 +92,4 @@ static void music_sil(void){
     printf("SIL music d peak %.6f A q peak %.6f A mech speed peak %.6f rad/s\n",peak_d,peak_q,peak_speed);
     assert(peak_d>.02f&&peak_d<.12f&&peak_q<.005f&&peak_speed<.01f);
 }
-int main(void){tone();axis_test();music_sil();return 0;}
+int main(void){tone();axis_test();music_overcurrent();music_sil();return 0;}

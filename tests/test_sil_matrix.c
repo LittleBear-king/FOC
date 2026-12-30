@@ -44,7 +44,7 @@ static result run(const scenario *c,unsigned strategy){
     assert(foc_pi_configure(&pi,NOM,2000,2000));
     assert(foc_dpcc_configure(&dpcc,NOM,.18f));
     assert(foc_dpcc_dob_configure(&dob,NOM,.18f,800,2));
-    foc_axis_config cfg={.min_bus=8,.max_bus=32,.current_limit=12,.dt_min=.000045f,.dt_max=.000055f,
+    foc_axis_config cfg={.min_bus=8,.max_bus=32,.current_limit=12,.phase_sum_limit=.03f,.dt_min=.000045f,.dt_max=.000055f,
       .margin=.02f,.min_confidence=.7f,.max_elec_speed=4000,.max_ttl_ticks=300,.telemetry_decimation=1,
       .modulation=FOC_SVPWM,.modulate=foc_modulate,.sincos=foc_libm_sincos,
       .primary={&FOC_SENSOR_OBSERVER,NULL},
