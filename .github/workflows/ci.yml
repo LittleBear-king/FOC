@@ -11,3 +11,12 @@ jobs:
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
       - run: cmake --build build --parallel
       - run: ctest --test-dir build --output-on-failure
+  cortex-m4f:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libnewlib-dev
+      - run: cmake -S . -B build-g4 -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi-g4.cmake -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-g4 --parallel
+      - run: python3 -B tools/quality/arm_gate.py build-g4
+      - run: arm-none-eabi-size -t build-g4/libfoc*.a

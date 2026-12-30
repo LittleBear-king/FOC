@@ -31,3 +31,6 @@ PYTHONPATH=tools python3 -m pyfoc.replay build-host/sil.focbin build-host/sil.cs
 
 ## 电机发声
 新增独立 MUSIC 模式、限流音符序列和用户自备 CSV 导入器。见 [电机发声设计与验收](docs/motor-music.md)；宿主命令 `./build-host/test_music` 可复现实测的仿真数据。没有真实电机声学或上电验证，UART 暂不开放音乐控制。
+
+## ARM Cortex-M4F
+已实际交叉编译全部静态库，新增对象级 ABI 与符号门禁及 CI 入口。详见 [交叉编译与静态验收](docs/cortex-m4f-build.md)；不是可刷机固件。
