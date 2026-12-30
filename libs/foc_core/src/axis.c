@@ -8,6 +8,7 @@ static void reset(foc_axis *a){
     if(a->cfg.shadow.ops&&a->cfg.shadow.ops->reset)a->cfg.shadow.ops->reset(a->cfg.shadow.ctx);
     if(a->cfg.controller.ops->reset)a->cfg.controller.ops->reset(a->cfg.controller.ctx);
     a->reference=(foc_dq){0,0};
+    if(a->cfg.music)foc_music_stop(a->cfg.music);
 }
 bool foc_axis_init(foc_axis *a,const foc_axis_config *c,foc_spsc *cmd,foc_spsc *telemetry){
     if(!a||!c||!cmd||cmd->item_size!=sizeof(foc_command)||(telemetry&&telemetry->item_size!=sizeof(foc_telemetry))||
@@ -17,6 +18,7 @@ bool foc_axis_init(foc_axis *a,const foc_axis_config *c,foc_spsc *cmd,foc_spsc *
        !finite_positive(c->current_limit)||!finite_positive(c->dt_min)||!finite_positive(c->dt_max)||c->dt_max<c->dt_min||
        !isfinite(c->margin)||c->margin<0||c->margin>=.5f||!finite_positive(c->max_elec_speed)||
        !isfinite(c->min_confidence)||c->min_confidence<0||c->min_confidence>1||
+       (c->music&&(!c->music->cfg.notes||!c->music->cfg.rate_hz||c->music->cfg.current_cap>c->current_limit||1.0f/(float)c->music->cfg.rate_hz<c->dt_min||1.0f/(float)c->music->cfg.rate_hz>c->dt_max))||
        !c->max_ttl_ticks||c->max_ttl_ticks>=0x80000000u||!c->telemetry_decimation)return false;
     *a=(foc_axis){.cfg=*c,.commands=cmd,.telemetry=telemetry};reset(a);return true;
 }
@@ -48,6 +50,16 @@ static void apply_command(foc_axis *a,const foc_sample *s,uint32_t fault){
     if(fault)return;
     if(c.kind==FOC_CMD_CLEAR&&a->state==FOC_AXIS_FAULT){a->faults=0;a->state=FOC_AXIS_IDLE;reset(a);return;}
     if(c.kind==FOC_CMD_ARM&&a->state==FOC_AXIS_IDLE){a->state=FOC_AXIS_ARMED;a->deadline=c.issue_tick+c.ttl_ticks;reset(a);return;}
+    if(c.kind==FOC_CMD_MUSIC&&a->cfg.music){
+        if(a->state==FOC_AXIS_ARMED){
+            /* Only an externally observed rotor and explicit platform permit. */
+            if(!s->sensor_valid||!s->music_permit||!isfinite(s->omega)||fabsf(s->omega)>a->cfg.music->cfg.max_elec_speed||
+               !foc_music_start(a->cfg.music,s->theta)){latch(a,FOC_FAULT_MUSIC);return;}
+            a->state=FOC_AXIS_MUSIC;
+        }
+        if(a->state==FOC_AXIS_MUSIC)a->deadline=c.issue_tick+c.ttl_ticks;
+        return;
+    }
     if(c.kind==FOC_CMD_RUN&&(a->state==FOC_AXIS_ARMED||a->state==FOC_AXIS_RUN)&&
        foc_finite_dq(c.reference)&&hypotf(c.reference.d,c.reference.q)<=a->cfg.current_limit){
         a->reference=c.reference;a->deadline=c.issue_tick+c.ttl_ticks;a->state=FOC_AXIS_RUN;
@@ -62,7 +74,7 @@ foc_output foc_axis_step(foc_axis *a,const foc_sample *s){
     if(f)latch(a,f);
     apply_command(a,s,f);
     foc_telemetry t={.tick=s->tick,.command_seq=a->last_seq,.output=OFF};
-    if((a->state==FOC_AXIS_RUN||a->state==FOC_AXIS_ARMED)&&!forward(a->deadline,s->tick))latch(a,FOC_FAULT_TIMEOUT);
+    if((a->state==FOC_AXIS_RUN||a->state==FOC_AXIS_ARMED||a->state==FOC_AXIS_MUSIC)&&!forward(a->deadline,s->tick))latch(a,FOC_FAULT_TIMEOUT);
     if(!f&&a->state!=FOC_AXIS_FAULT){
         foc_observation in={.applied_voltage=s->applied_voltage,.current=foc_clarke(s->current),.dt=s->dt,.bus=s->bus,.sensor_theta=s->theta,.sensor_omega=s->omega,.sensor_valid=s->sensor_valid};
         if(a->cfg.shadow.ops&&!a->cfg.shadow.ops->step(a->cfg.shadow.ctx,&in,&t.shadow))t.shadow.valid=false;
@@ -70,7 +82,18 @@ foc_output foc_axis_step(foc_axis *a,const foc_sample *s){
         if(obs){
             float sn,cs;a->cfg.sincos(t.primary.theta,&sn,&cs);
             t.measured=foc_park(in.current,sn,cs);
-            if(a->state==FOC_AXIS_RUN){
+            if(a->state==FOC_AXIS_MUSIC){
+                /* Require actual sensor angle. A high-confidence sensorless result
+                 * is not sufficient to hold a stationary rotor. */
+                if(!s->sensor_valid||!isfinite(s->theta)||fabsf(foc_wrap_pi(t.primary.theta-s->theta))>.02f||
+                   !foc_music_guard(a->cfg.music,s->theta,s->omega,t.measured.q,s->music_permit))latch(a,FOC_FAULT_MUSIC);
+                else{
+                    foc_music_status st=foc_music_next(a->cfg.music,s->dt,&a->reference);
+                    if(st==FOC_MUSIC_DONE){a->state=FOC_AXIS_IDLE;reset(a);}
+                    else if(st==FOC_MUSIC_INVALID)latch(a,FOC_FAULT_MUSIC);
+                }
+            }
+            if(a->state==FOC_AXIS_RUN||a->state==FOC_AXIS_MUSIC){
                 foc_control_input ci={a->reference,t.measured,s->dt,t.primary.omega,s->bus*FOC_INV_SQRT3*(1-2*a->cfg.margin)};
                 foc_dq v;foc_modulation_result mod;
                 if(!isfinite(sn)||!isfinite(cs)||fabsf(sn*sn+cs*cs-1)>.01f||!foc_finite_dq(t.measured)||!a->cfg.controller.ops->step(a->cfg.controller.ctx,&ci,&v)||
@@ -80,7 +103,7 @@ foc_output foc_axis_step(foc_axis *a,const foc_sample *s){
                    mod.duty.u>1-a->cfg.margin||mod.duty.v>1-a->cfg.margin||mod.duty.w>1-a->cfg.margin)latch(a,FOC_FAULT_CONTROL);
                 else t.output=(foc_output){true,mod.duty,mod.applied};
             }
-        }else if(a->state==FOC_AXIS_RUN)latch(a,FOC_FAULT_ANGLE);
+        }else if(a->state==FOC_AXIS_RUN||a->state==FOC_AXIS_MUSIC)latch(a,FOC_FAULT_ANGLE);
     }
     t.state=a->state;t.faults=a->faults;t.reference=a->reference;
     if(a->telemetry&&++a->decim>=a->cfg.telemetry_decimation){a->decim=0;t.telemetry_rejected=foc_spsc_rejected(a->telemetry);(void)foc_spsc_push(a->telemetry,&t);}

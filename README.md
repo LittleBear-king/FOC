@@ -28,3 +28,6 @@ PYTHONPATH=tools python3 -m pyfoc.replay build-host/sil.focbin build-host/sil.cs
 ```
 
 时域、XY、FFT、主/旁路有效角度、故障和采样间隔视图，不发送电机指令。FFT 接受均匀采样，时间基依赖输入的 L1 频率。实际固件 DMA 与板级控制仍未接入；见 [STM32G4 端口验收契约](platform/stm32g4/README.md)。
+
+## 电机发声
+新增独立 MUSIC 模式、限流音符序列和用户自备 CSV 导入器。见 [电机发声设计与验收](docs/motor-music.md)；宿主命令 `./build-host/test_music` 可复现实测的仿真数据。没有真实电机声学或上电验证，UART 暂不开放音乐控制。
