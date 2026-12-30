@@ -28,14 +28,17 @@ static bool flux_step(void *ctx,const foc_observation *in,foc_estimate *o){
     float theta=atan2f(r.beta,r.alpha),mag=hypotf(r.alpha,r.beta);
     float omega=s->samples?foc_wrap_pi(theta-s->previous_theta)/in->dt:0;
     float a=foc_clip(FOC_TAU*s->omega_filter_hz*in->dt,0,1);
-    s->omega+=a*(foc_clip(omega,-s->max_omega,s->max_omega)-s->omega);
+    if(!isfinite(omega)){flux_reset(s);return false;}
+    s->omega+=a*(omega-s->omega);
+    if(!isfinite(s->omega)){flux_reset(s);return false;}
+    bool speed_ok=fabsf(omega)<=s->max_omega&&fabsf(s->omega)<=s->max_omega;
     /* Electrical observability proxy, not calibrated probability. */
     float emf=s->samples?hypotf(v.alpha-s->l*(in->current.alpha-s->previous_i.alpha)/in->dt,
                                   v.beta-s->l*(in->current.beta-s->previous_i.beta)/in->dt):0;
     float conf=foc_clip((emf-s->min_emf)/s->min_emf,0,1)*foc_clip(1-fabsf(mag-s->flux)/(.5f*s->flux),0,1);
     if(s->samples<1000)s->samples++;
     s->previous_i=in->current;s->previous_theta=theta;
-    *o=(foc_estimate){theta,s->omega,conf,s->samples>=32&&conf>.6f};return true;
+    *o=(foc_estimate){theta,s->omega,conf,s->samples>=32&&conf>.6f&&speed_ok};return true;
 }
 const foc_observer_ops FOC_FLUX_OBSERVER={"spmsm_nonlinear_flux_experimental",flux_reset,flux_step};
 float foc_angle_blend(float a,float b,float w,bool *valid){
@@ -68,13 +71,16 @@ static bool smo_step(void *ctx,const foc_observation *i,foc_estimate *o){
     if(!foc_finite_ab(s->estimated_i)||!foc_finite_ab(s->filtered_emf)){smo_reset(s);return false;}
     float angle=atan2f(s->filtered_emf.beta,s->filtered_emf.alpha);
     float instantaneous=s->samples?foc_wrap_pi(angle-s->last_emf_angle)/i->dt:0;
-    s->omega+=foc_clip(FOC_TAU*80*i->dt,0,1)*(foc_clip(instantaneous,-s->max_omega,s->max_omega)-s->omega);
+    if(!isfinite(instantaneous)){smo_reset(s);return false;}
+    s->omega+=foc_clip(FOC_TAU*80*i->dt,0,1)*(instantaneous-s->omega);
+    if(!isfinite(s->omega)){smo_reset(s);return false;}
+    bool speed_ok=fabsf(instantaneous)<=s->max_omega&&fabsf(s->omega)<=s->max_omega;
     s->last_emf_angle=angle;if(s->samples<1000)s->samples++;
     float mag=hypotf(s->filtered_emf.alpha,s->filtered_emf.beta);
     float conf=foc_clip((mag-s->min_emf)/s->min_emf,0,1);
     /* atan phase lead is an approximation; discrete-time delay remains. */
     float theta=foc_wrap_pi(angle-copysignf(.5f*FOC_PI,s->omega)+atanf(s->omega/(FOC_TAU*s->cutoff_hz)));
-    *o=(foc_estimate){theta,s->omega,conf,s->samples>=64&&fabsf(s->omega)>5&&conf>.6f};
+    *o=(foc_estimate){theta,s->omega,conf,s->samples>=64&&fabsf(s->omega)>5&&conf>.6f&&speed_ok};
     return true;
 }
 const foc_observer_ops FOC_SMO_OBSERVER={"boundary_layer_smo_experimental",smo_reset,smo_step};

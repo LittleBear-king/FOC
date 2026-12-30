@@ -151,6 +151,24 @@ static void command_epoch(void){
     (void)latest(&f);assert(foc_axis_init(&a,&cfg,&f.cmd,&f.tele));
     puts("STOP/fault/CLEAR/epoch exhaustion/reinit isolation PASS");
 }
+static void lease_boundary(void){
+    for(unsigned running=0;running<2;running++){
+        fixture f;init(&f);uint32_t start=UINT32_MAX-1u;
+        foc_sample s=sample(start);command(&f,FOC_CMD_ARM,1,start,0,running?20:2);
+        assert(!foc_axis_step(&f.axis,&s).enable);
+        s=sample(start+1u);
+        if(running)command(&f,FOC_CMD_RUN,2,s.tick,1,1);
+        assert(foc_axis_step(&f.axis,&s).enable==(running!=0));
+        s=sample(start+2u);command(&f,FOC_CMD_RUN,3,s.tick,1,20);
+        assert(!foc_axis_step(&f.axis,&s).enable&&f.axis.state==FOC_AXIS_FAULT&&
+               (f.axis.faults&FOC_FAULT_TIMEOUT)&&f.axis.command_epoch==1);
+    }
+    fixture f;init(&f);foc_sample s=sample(0);command(&f,FOC_CMD_ARM,1,0,0,3);
+    assert(!foc_axis_step(&f.axis,&s).enable);
+    s=sample(1);command(&f,FOC_CMD_RUN,2,1,1,3);assert(foc_axis_step(&f.axis,&s).enable);
+    s=sample(2);assert(foc_axis_step(&f.axis,&s).enable);
+    s=sample(3);command(&f,FOC_CMD_RUN,3,3,1,3);assert(foc_axis_step(&f.axis,&s).enable);
+}
 static void sil(bool predictive){
     fixture f;init_policy(&f,predictive);pmsm p={.motor=MOTOR};foc_ab applied={0,0};
     float square=0,peak=0;unsigned count=0,valid_shadow=0;
@@ -195,4 +213,4 @@ static void observer_rotating(void){
     printf("synthetic flux observer settled valid=%u, RMS phase %.5f rad\n",n,rms);
     assert(n>7000&&rms<.08f);
 }
-int main(void){modulation();faults();sample_age();queued_stop();command_epoch();observer_standstill();observer_rotating();sil(false);sil(true);puts("control PASS");return 0;}
+int main(void){modulation();faults();sample_age();queued_stop();command_epoch();lease_boundary();observer_standstill();observer_rotating();sil(false);sil(true);puts("control PASS");return 0;}

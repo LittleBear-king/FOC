@@ -86,10 +86,12 @@ static bool estimate_ok(foc_estimate e,const foc_axis_config *c){
 foc_output foc_axis_step(foc_axis *a,const foc_sample *s){
     if(!a||!s)return OFF;
     uint32_t f=sample_fault(a,s);a->last_tick=s->tick;a->have_tick=true;
+    /* Deadline is exclusive: invalidate the old authorization BEFORE consuming
+     * any queued command, including a RUN or MUSIC renewal at equality. */
+    if((a->state==FOC_AXIS_RUN||a->state==FOC_AXIS_ARMED||a->state==FOC_AXIS_MUSIC)&&!forward(a->deadline,s->tick))f|=FOC_FAULT_TIMEOUT;
     if(f)latch(a,f);
     apply_command(a,s,f);
     foc_telemetry t={.tick=s->tick,.output=OFF};
-    if((a->state==FOC_AXIS_RUN||a->state==FOC_AXIS_ARMED||a->state==FOC_AXIS_MUSIC)&&!forward(a->deadline,s->tick))latch(a,FOC_FAULT_TIMEOUT);
     if(!f&&a->state!=FOC_AXIS_FAULT){
         foc_observation in={.applied_voltage=s->applied_voltage,.current=foc_clarke(s->current),.dt=s->dt,.bus=s->bus,.sensor_theta=s->theta,.sensor_omega=s->omega,.sensor_valid=s->sensor_valid};
         if(a->cfg.shadow.ops&&!a->cfg.shadow.ops->step(a->cfg.shadow.ctx,&in,&t.shadow))t.shadow.valid=false;

@@ -32,4 +32,17 @@ static void smo(float omega){
     FOC_SMO_OBSERVER.reset(&s);in.applied_voltage=(foc_ab){0,0};
     for(int k=0;k<100;k++){assert(FOC_SMO_OBSERVER.step(&s,&in,&e));assert(!e.valid);}
 }
-int main(void){regression();smo(300);smo(-300);return 0;}
+static void overspeed(float omega){
+    foc_motor m={.rs=.2f,.ld=.00015f,.lq=.00015f,.flux=.012f};
+    foc_flux_observer flux;foc_smo s;
+    assert(foc_flux_configure(&flux,m,4e6f,80,.5f,100));
+    assert(foc_smo_configure(&s,m,8,2,500,.5f,100));
+    foc_observation in={.dt=.00005f,.bus=24};foc_estimate a,b;float theta=.4f;
+    for(unsigned k=0;k<16000;k++){
+        in.applied_voltage=(foc_ab){-omega*m.flux*sinf(theta),omega*m.flux*cosf(theta)};
+        assert(FOC_FLUX_OBSERVER.step(&flux,&in,&a));assert(FOC_SMO_OBSERVER.step(&s,&in,&b));
+        if(k>8000){assert(!a.valid&&!b.valid);assert(fabsf(a.omega)>100&&fabsf(b.omega)>100);}
+        theta=foc_wrap_pi(theta+omega*in.dt);
+    }
+}
+int main(void){regression();smo(300);smo(-300);overspeed(300);overspeed(-300);return 0;}

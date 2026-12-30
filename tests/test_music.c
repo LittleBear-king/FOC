@@ -58,7 +58,7 @@ static void axis_test(void){
     for(unsigned i=0;i<2;i++){s.tick++;s.capture_tick=s.angle_tick=s.tick;assert(!foc_axis_step(&a,&s).enable&&a.state==FOC_AXIS_IDLE);}
     s.tick++;s.capture_tick=s.angle_tick=s.tick;co=(foc_command){seq++,s.tick,200,FOC_CMD_ARM,{0,0},a.command_epoch};assert(foc_spsc_push(&cmd,&co));assert(!foc_axis_step(&a,&s).enable);
     s.tick++;s.capture_tick=s.angle_tick=s.tick;co=(foc_command){seq++,s.tick,2,FOC_CMD_MUSIC,{0,0},a.command_epoch};assert(foc_spsc_push(&cmd,&co));assert(foc_axis_step(&a,&s).enable);
-    s.tick++;s.capture_tick=s.angle_tick=s.tick;assert(foc_axis_step(&a,&s).enable);s.tick++;s.capture_tick=s.angle_tick=s.tick;assert(!foc_axis_step(&a,&s).enable&&a.faults&FOC_FAULT_TIMEOUT);
+    s.tick++;s.capture_tick=s.angle_tick=s.tick;assert(foc_axis_step(&a,&s).enable);s.tick++;s.capture_tick=s.angle_tick=s.tick;co=(foc_command){seq++,s.tick,200,FOC_CMD_MUSIC,{0,0},a.command_epoch};assert(foc_spsc_push(&cmd,&co));assert(!foc_axis_step(&a,&s).enable&&a.faults&FOC_FAULT_TIMEOUT);
 }
 static void music_sil(void){
     foc_music m;foc_music_config mc=config();assert(foc_music_init(&m,&mc));
