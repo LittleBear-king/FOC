@@ -1,0 +1,87 @@
+#include "foc/axis.h"
+#include <math.h>
+static const foc_output OFF={false,{.5f,.5f,.5f},{0,0}};
+static bool finite_positive(float x){return isfinite(x)&&x>0;}
+static bool forward(uint32_t a,uint32_t b){uint32_t d=a-b;return d&&d<0x80000000u;}
+static void reset(foc_axis *a){
+    if(a->cfg.primary.ops->reset)a->cfg.primary.ops->reset(a->cfg.primary.ctx);
+    if(a->cfg.shadow.ops&&a->cfg.shadow.ops->reset)a->cfg.shadow.ops->reset(a->cfg.shadow.ctx);
+    if(a->cfg.controller.ops->reset)a->cfg.controller.ops->reset(a->cfg.controller.ctx);
+    a->reference=(foc_dq){0,0};
+}
+bool foc_axis_init(foc_axis *a,const foc_axis_config *c,foc_spsc *cmd,foc_spsc *telemetry){
+    if(!a||!c||!cmd||cmd->item_size!=sizeof(foc_command)||(telemetry&&telemetry->item_size!=sizeof(foc_telemetry))||
+       !c->primary.ops||!c->primary.ops->step||!c->controller.ops||!c->controller.ops->step||!c->sincos||!c->modulate||
+       (c->shadow.ops&&(!c->shadow.ops->step||(c->shadow.ctx&&c->shadow.ctx==c->primary.ctx)))||
+       !finite_positive(c->min_bus)||!finite_positive(c->max_bus)||c->max_bus<=c->min_bus||
+       !finite_positive(c->current_limit)||!finite_positive(c->dt_min)||!finite_positive(c->dt_max)||c->dt_max<c->dt_min||
+       !isfinite(c->margin)||c->margin<0||c->margin>=.5f||!finite_positive(c->max_elec_speed)||
+       !isfinite(c->min_confidence)||c->min_confidence<0||c->min_confidence>1||
+       !c->max_ttl_ticks||c->max_ttl_ticks>=0x80000000u||!c->telemetry_decimation)return false;
+    *a=(foc_axis){.cfg=*c,.commands=cmd,.telemetry=telemetry};reset(a);return true;
+}
+static uint32_t sample_fault(const foc_axis *a,const foc_sample *s){
+    uint32_t f=0;const foc_axis_config *c=&a->cfg;
+    if(!s->sample_valid||!isfinite(s->dt)||s->dt<c->dt_min||s->dt>c->dt_max||!foc_finite_ab(s->applied_voltage))f|=FOC_FAULT_SAMPLE;
+    if(!isfinite(s->bus)||s->bus<c->min_bus||s->bus>c->max_bus)f|=FOC_FAULT_BUS;
+    if(!isfinite(s->current.u)||!isfinite(s->current.v)||!isfinite(s->current.w)||
+       fabsf(s->current.u)>c->current_limit||fabsf(s->current.v)>c->current_limit||fabsf(s->current.w)>c->current_limit)f|=FOC_FAULT_CURRENT;
+    if(s->hardware_break)f|=FOC_FAULT_BREAK;
+    if(a->have_tick&&s->tick!=a->last_tick+1u)f|=FOC_FAULT_SEQUENCE;
+    return f;
+}
+static void latch(foc_axis *a,uint32_t fault){
+    if(a->state!=FOC_AXIS_FAULT)reset(a);
+    a->faults|=fault;a->state=FOC_AXIS_FAULT;
+}
+static void apply_command(foc_axis *a,const foc_sample *s,uint32_t fault){
+    foc_command c;if(!foc_spsc_pop(a->commands,&c))return; /* bounded one command per control tick */
+    if(c.kind==FOC_CMD_STOP){
+        if(!a->have_seq||forward(c.seq,a->last_seq)){a->last_seq=c.seq;a->have_seq=true;}
+        if(a->state!=FOC_AXIS_FAULT){a->state=FOC_AXIS_IDLE;reset(a);}
+        return;
+    }
+    if((a->have_seq&&!forward(c.seq,a->last_seq))||!c.ttl_ticks||c.ttl_ticks>a->cfg.max_ttl_ticks||
+       s->tick-c.issue_tick>=c.ttl_ticks)return;
+    a->last_seq=c.seq;a->have_seq=true;
+    if(fault)return;
+    if(c.kind==FOC_CMD_CLEAR&&a->state==FOC_AXIS_FAULT){a->faults=0;a->state=FOC_AXIS_IDLE;reset(a);return;}
+    if(c.kind==FOC_CMD_ARM&&a->state==FOC_AXIS_IDLE){a->state=FOC_AXIS_ARMED;a->deadline=c.issue_tick+c.ttl_ticks;reset(a);return;}
+    if(c.kind==FOC_CMD_RUN&&(a->state==FOC_AXIS_ARMED||a->state==FOC_AXIS_RUN)&&
+       foc_finite_dq(c.reference)&&hypotf(c.reference.d,c.reference.q)<=a->cfg.current_limit){
+        a->reference=c.reference;a->deadline=c.issue_tick+c.ttl_ticks;a->state=FOC_AXIS_RUN;
+    }
+}
+static bool estimate_ok(foc_estimate e,const foc_axis_config *c){
+    return e.valid&&isfinite(e.theta)&&isfinite(e.omega)&&isfinite(e.confidence)&&e.confidence>=c->min_confidence&&e.confidence<=1&&fabsf(e.omega)<=c->max_elec_speed;
+}
+foc_output foc_axis_step(foc_axis *a,const foc_sample *s){
+    if(!a||!s)return OFF;
+    uint32_t f=sample_fault(a,s);a->last_tick=s->tick;a->have_tick=true;
+    if(f)latch(a,f);
+    apply_command(a,s,f);
+    foc_telemetry t={.tick=s->tick,.command_seq=a->last_seq,.output=OFF};
+    if((a->state==FOC_AXIS_RUN||a->state==FOC_AXIS_ARMED)&&!forward(a->deadline,s->tick))latch(a,FOC_FAULT_TIMEOUT);
+    if(!f&&a->state!=FOC_AXIS_FAULT){
+        foc_observation in={.applied_voltage=s->applied_voltage,.current=foc_clarke(s->current),.dt=s->dt,.bus=s->bus,.sensor_theta=s->theta,.sensor_omega=s->omega,.sensor_valid=s->sensor_valid};
+        if(a->cfg.shadow.ops&&!a->cfg.shadow.ops->step(a->cfg.shadow.ctx,&in,&t.shadow))t.shadow.valid=false;
+        bool obs=a->cfg.primary.ops->step(a->cfg.primary.ctx,&in,&t.primary)&&estimate_ok(t.primary,&a->cfg);
+        if(obs){
+            float sn,cs;a->cfg.sincos(t.primary.theta,&sn,&cs);
+            t.measured=foc_park(in.current,sn,cs);
+            if(a->state==FOC_AXIS_RUN){
+                foc_control_input ci={a->reference,t.measured,s->dt,t.primary.omega,s->bus*FOC_INV_SQRT3*(1-2*a->cfg.margin)};
+                foc_dq v;foc_modulation_result mod;
+                if(!isfinite(sn)||!isfinite(cs)||fabsf(sn*sn+cs*cs-1)>.01f||!foc_finite_dq(t.measured)||!a->cfg.controller.ops->step(a->cfg.controller.ctx,&ci,&v)||
+                   !foc_finite_dq(v)||!a->cfg.modulate(foc_inverse_park(v,sn,cs),s->bus,a->cfg.margin,a->cfg.modulation,&mod)||
+                   !foc_finite_ab(mod.applied)||!isfinite(mod.duty.u)||!isfinite(mod.duty.v)||!isfinite(mod.duty.w)||
+                   mod.duty.u<a->cfg.margin||mod.duty.v<a->cfg.margin||mod.duty.w<a->cfg.margin||
+                   mod.duty.u>1-a->cfg.margin||mod.duty.v>1-a->cfg.margin||mod.duty.w>1-a->cfg.margin)latch(a,FOC_FAULT_CONTROL);
+                else t.output=(foc_output){true,mod.duty,mod.applied};
+            }
+        }else if(a->state==FOC_AXIS_RUN)latch(a,FOC_FAULT_ANGLE);
+    }
+    t.state=a->state;t.faults=a->faults;t.reference=a->reference;
+    if(a->telemetry&&++a->decim>=a->cfg.telemetry_decimation){a->decim=0;t.telemetry_rejected=foc_spsc_rejected(a->telemetry);(void)foc_spsc_push(a->telemetry,&t);}
+    return t.output;
+}

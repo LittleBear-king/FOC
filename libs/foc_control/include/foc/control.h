@@ -1,0 +1,13 @@
+#ifndef FOC_CONTROL_H
+#define FOC_CONTROL_H
+#include "foc/ops.h"
+typedef struct {
+    foc_motor motor;
+    float kp_d,ki_d,kp_q,ki_q,kaw;
+    foc_dq integrator;
+} foc_pi;
+bool foc_pi_configure(foc_pi *p,foc_motor motor,float bandwidth_rad_s,float kaw);
+extern const foc_control_ops FOC_PI_CONTROL;
+bool foc_modulate(foc_ab v,float bus,float margin,foc_modulation method,foc_modulation_result *out);
+void foc_libm_sincos(float theta,float *sine,float *cosine);
+#endif
