@@ -37,3 +37,6 @@ PYTHONPATH=tools python3 -m pyfoc.replay build-host/sil.focbin build-host/sil.cs
 
 ## 版本化电机参数（离线）
 支持固定 FPC1 二进制记录、CRC32、兼容身份、版本 CAS 与可信范围校验；[参数事务](docs/parameter-transaction.md)。PC 可 pack/inspect；不支持在线写参或 Flash 持久化。
+
+## 低速无感研究
+新增 [HFI / IPD 增量电感离线可观性](docs/saliency-identification.md)；返回模 π 轴向及质量指标，绝不输出磁极方向或直接驱动硬件。
