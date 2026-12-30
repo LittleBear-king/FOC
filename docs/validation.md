@@ -41,3 +41,6 @@ R/L/电压偏置：外部资格审查通过的定子轴数据才可输入，双�
 
 ## Cortex-M4F 静态验收
 GCC 13.2.1 / Newlib 4.4.0 实际交叉编译；10 个库全部通过硬浮点 ABI、符号门禁，x86 归档反例被拒绝，SPSC 反汇编含 DMB。对象 text 共 14,834 B（非最终固件链接体积）。详见 [Cortex-M4F 构建](cortex-m4f-build.md)。尚未链接实际固件、烧录、测 WCET 或接电机。
+
+## 参数事务（离线）
+C11 与 Python 48 B FPC1 字节精确一致；48 处逐字节翻转拒绝，CRC 正确但 schema/保留位/NaN 仍拒绝，旧版本/错误 profile/活动状态/越界/回绕保留原快照。接受后分别初始化 PI 与 DPCC，合法凸极参数由 SPMSM 磁链插件拒绝。新增数据文件 CLI 不覆盖既有标定文件。实机维护互锁、Flash 断电恢复和在线配置仍未实现。见 [参数事务](parameter-transaction.md)。

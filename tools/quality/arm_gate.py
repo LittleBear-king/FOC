@@ -5,7 +5,7 @@ import re
 import subprocess
 
 LIBRARIES = ("math", "bus", "protocol", "music", "core", "control",
-             "observer", "service", "ident", "port")
+             "observer", "service", "ident", "port", "params")
 REQUIRED = ("Tag_CPU_arch: v7E-M", "Tag_THUMB_ISA_use: Thumb-2",
             "Tag_FP_arch: VFPv4-D16", "Tag_ABI_VFP_args: VFP registers")
 FORBIDDEN = re.compile(

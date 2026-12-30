@@ -34,3 +34,6 @@ PYTHONPATH=tools python3 -m pyfoc.replay build-host/sil.focbin build-host/sil.cs
 
 ## ARM Cortex-M4F
 已实际交叉编译全部静态库，新增对象级 ABI 与符号门禁及 CI 入口。详见 [交叉编译与静态验收](docs/cortex-m4f-build.md)；不是可刷机固件。
+
+## 版本化电机参数（离线）
+支持固定 FPC1 二进制记录、CRC32、兼容身份、版本 CAS 与可信范围校验；[参数事务](docs/parameter-transaction.md)。PC 可 pack/inspect；不支持在线写参或 Flash 持久化。
