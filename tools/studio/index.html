@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FOC Studio · Offline Engineering Scope</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui;background:#0b1220;color:#dce8fa}*{box-sizing:border-box}
+body{margin:0;max-width:1380px;margin-inline:auto;padding:30px}header{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}h1{font-size:32px;margin:0;color:#f5fbff}p{color:#a6bad4;line-height:1.5}.tag{color:#5be0bf;border:1px solid #295a56;border-radius:30px;padding:5px 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:20px 0}.card,.scope{background:#111d30;border:1px solid #243751;border-radius:14px;padding:16px}.val{font-size:26px;color:#fff;font-variant-numeric:tabular-nums}label{display:inline-flex;align-items:center;gap:8px;margin:5px}select,input{background:#182b43;border:1px solid #314b6a;color:#e7f1ff;border-radius:6px;padding:7px}canvas{width:100%;height:430px;display:block;background:#091321;border:1px solid #263653;border-radius:7px}.warn{color:#ffbc78}#error{color:#ff9a8b;min-height:22px}footer{font-size:13px;color:#849ab6;margin:16px 0} @media(max-width:600px){body{padding:12px}canvas{height:350px}}
+</style>
+<header><h1>FOC Studio</h1><span class="tag">离线工程示波器</span></header>
+<p>导入真实 UART 或 SIL 的统一 CSV。显示当前环、参考、故障和有效角度；不提供电机使能，不把仿真当硬件数据。</p>
+<div class="scope">
+<label>数据文件 <input id="file" type="file" accept=".csv,text/csv"></label>
+<label>电流环频率 Hz <input id="rate" type="number" min="1" value="20000"></label>
+<label>视图 <select id="mode"><option value="time">时域电流</option><option value="xy">XY 电流轨迹</option><option value="fft">频谱 (iq)</option><option value="angle">角度与观测有效性</option></select></label>
+<div id="error" role="alert"></div>
+<div class="grid"><div class="card">记录数<div class="val" id="count">—</div></div><div class="card">故障记录<div class="val" id="fault">—</div></div><div class="card">旁路有效<div class="val" id="valid">—</div></div><div class="card">采样间隔<div class="val" id="interval">—</div></div></div>
+<label>起点<input id="start" type="range" min="0" max="99" value="0"></label>
+<label>显示范围 %<input id="width" type="range" min="1" max="100" value="100"></label>
+<span id="legend"></span><canvas id="plot" aria-label="电机遥测工程曲线"></canvas>
+<p id="status">等待数据</p></div>
+<footer>数据在浏览器本地解析 · FFT 仅接受连续均匀采样 · 默认 20kHz 只用于本项目 SIL；实际时钟由板端标定。</footer>
+<script src="scope.js"></script>
+<script>
+"use strict";let rows=[];const el=id=>document.getElementById(id);
+const colors=["#44dfbc","#f6aa59","#8faaff","#fa91be"];
+function draw(){
+ const canvas=el("plot"),dpr=devicePixelRatio||1,r=canvas.getBoundingClientRect();canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);
+ const c=canvas.getContext("2d");c.scale(dpr,dpr);let w=r.width,h=r.height;
+ c.fillStyle="#091321";c.fillRect(0,0,w,h);if(!rows.length){c.fillStyle="#8095ae";c.font="15px system-ui";c.fillText("选择 CSV 开始审查",25,45);return;}
+ let start=Math.floor((rows.length-1)*Number(el("start").value)/100),len=Math.max(8,Math.floor(rows.length*Number(el("width").value)/100));let a=rows.slice(start,start+len);
+ if(a.length<2)return;
+ const hz=Number(el("rate").value);if(!(hz>0))throw Error("电流环频率必须为正");
+ const mode=el("mode").value;let dat,labels,xlabel;
+ const tm=t=>(t-a[0].tick)/hz;
+ if(mode==="fft"){let dt=FOCScope.uniform(a);if(dt===null)throw Error("间隔不均匀，拒绝 FFT");dat=[FOCScope.fft(a.map(v=>v.iq),hz/dt)];labels=["iq 幅值 A"];xlabel="Hz";}
+ else if(mode==="xy"){dat=[a.map(v=>[v.id,v.iq])];labels=["id / iq"];xlabel="id A";}
+ else if(mode==="angle"){dat=[a.map(v=>[tm(v.tick),v.flags&1?v.theta_primary:null]),a.map(v=>[tm(v.tick),v.flags&2?v.theta_shadow:null])];labels=["主观测","旁路（无效隐藏）"];xlabel="s";}
+ else{dat=["iq","iq_ref","id","id_ref"].map(k=>a.map(v=>[tm(v.tick),v[k]]));labels=["iq A","iq_ref A","id A","id_ref A"];xlabel="s";}
+ let xl=Infinity,xh=-Infinity,yl=Infinity,yh=-Infinity;
+ for(const series of dat)for(const [x,y] of series){if(y===null)continue;xl=Math.min(xl,x);xh=Math.max(xh,x);yl=Math.min(yl,y);yh=Math.max(yh,y);}
+ if(!Number.isFinite(yl)){el("status").textContent="此区间无有效数据";return;}
+ if(xh===xl)xh=xl+1;if(yh===yl){yh+=.1;yl-=.1;}const pad=(yh-yl)*.08;yl-=pad;yh+=pad;
+ const X=x=>58+(x-xl)/(xh-xl)*(w-75),Y=y=>15+(yh-y)/(yh-yl)*(h-47);
+ c.font="11px system-ui";c.lineWidth=1;c.fillStyle="#91a9c4";c.strokeStyle="#22344b";
+ for(let i=0;i<=5;i++){let y=yl+(yh-yl)*i/5,py=Y(y);c.beginPath();c.moveTo(58,py);c.lineTo(w-16,py);c.stroke();c.fillText(y.toPrecision(3),4,py+4);}
+ for(let i=0;i<=5;i++){let x=xl+(xh-xl)*i/5,px=X(x);c.beginPath();c.moveTo(px,15);c.lineTo(px,h-32);c.stroke();c.fillText(x.toPrecision(3),px-10,h-16);}
+ c.fillText(xlabel,w-24,h-3);
+ dat.forEach((series,i)=>{c.strokeStyle=colors[i];c.lineWidth=1.3;c.beginPath();let first=true;
+ // Retain peak envelopes for long time traces; do not reduce the source values used by FFT.
+ if((mode==="time"||mode==="angle")&&series.length>w*2){
+   const bins=Math.max(1,Math.floor(w));for(let j=0;j<bins;j++){let lo=Infinity,hi=-Infinity,begin=Math.floor(j*series.length/bins),end=Math.floor((j+1)*series.length/bins);
+     for(let k=begin;k<end;k++){let y=series[k][1];if(y!==null){lo=Math.min(lo,y);hi=Math.max(hi,y);}}
+     if(Number.isFinite(lo)){let x=X(series[begin][0]);c.moveTo(x,Y(lo));c.lineTo(x,Y(hi));}}
+ }else for(const [x,y] of series){if(y===null){first=true;continue;}if(first){c.moveTo(X(x),Y(y));first=false;}else c.lineTo(X(x),Y(y));}c.stroke();});
+ el("legend").replaceChildren(...labels.map((s,i)=>{const t=document.createElement("span");t.style.color=colors[i];t.style.marginRight="12px";t.textContent=s;return t;}));
+ el("status").textContent="当前区间 "+a.length+" 条记录，tick "+a[0].tick+"–"+a.at(-1).tick;
+}
+function safeDraw(){try{el("error").textContent="";draw();}catch(e){el("error").textContent=e.message;}}
+el("file").addEventListener("change",async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>100*1024*1024)throw Error("文件过大");rows=FOCScope.parseCSV(await f.text());
+ el("count").textContent=rows.length;el("fault").textContent=rows.filter(x=>x.faults).length;el("valid").textContent=(100*rows.filter(x=>x.flags&2).length/rows.length).toFixed(1)+"%";el("interval").textContent=FOCScope.uniform(rows)??"不均匀";el("start").value=0;safeDraw();}catch(x){rows=[];el("error").textContent=x.message;}});
+["rate","mode","start","width"].forEach(id=>el(id).addEventListener("input",safeDraw));new ResizeObserver(safeDraw).observe(el("plot"));safeDraw();
+</script></html>

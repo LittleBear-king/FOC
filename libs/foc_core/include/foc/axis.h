@@ -5,7 +5,7 @@
 typedef enum {FOC_AXIS_IDLE,FOC_AXIS_ARMED,FOC_AXIS_RUN,FOC_AXIS_FAULT} foc_axis_state;
 typedef enum {FOC_CMD_STOP,FOC_CMD_ARM,FOC_CMD_RUN,FOC_CMD_CLEAR} foc_command_kind;
 enum {FOC_FAULT_SAMPLE=1u,FOC_FAULT_BUS=2u,FOC_FAULT_CURRENT=4u,FOC_FAULT_BREAK=8u,
-      FOC_FAULT_TIMEOUT=16u,FOC_FAULT_ANGLE=32u,FOC_FAULT_CONTROL=64u,FOC_FAULT_SEQUENCE=128u};
+      FOC_FAULT_TIMEOUT=16u,FOC_FAULT_ANGLE=32u,FOC_FAULT_CONTROL=64u,FOC_FAULT_SEQUENCE=128u,FOC_FAULT_PORT=256u};
 typedef struct {
     uint32_t seq,issue_tick,ttl_ticks;foc_command_kind kind;foc_dq reference;
 } foc_command;
@@ -34,5 +34,7 @@ typedef struct {
  * The ISR owns axis and plugin state forever after initialization.
  * No direct writes to axis from tasks; post command to its SPSC instead. */
 bool foc_axis_init(foc_axis *a,const foc_axis_config *cfg,foc_spsc *cmd,foc_spsc *telemetry);
+/* Owner-only, from the same ISR context as step. */
+void foc_axis_trip(foc_axis *a,uint32_t faults);
 foc_output foc_axis_step(foc_axis *a,const foc_sample *s);
 #endif

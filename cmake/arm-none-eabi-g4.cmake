@@ -1,0 +1,7 @@
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR cortex-m4)
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+find_program(ARM_CC arm-none-eabi-gcc REQUIRED)
+set(CMAKE_C_COMPILER "${ARM_CC}")
+set(CMAKE_C_FLAGS_INIT "-mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard -ffunction-sections -fdata-sections")
+set(FOC_BUILD_HOST_TESTS OFF CACHE BOOL "Host tests are disabled for cross target" FORCE)

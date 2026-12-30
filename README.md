@@ -19,3 +19,12 @@ python3 -m pyfoc --port /dev/ttyUSB0 --baud 2000000 capture --seconds 5 capture.
 ```
 
 SDK 串口功能依赖 pyserial。以上命令需要兼容协议的板端实现；当前主机验证仅覆盖 C/Python 仿真数据，不提供电机使能或在线写参。
+
+## 图形上位机的离线入口
+```sh
+./build-host/foc_capture build-host/sil.focbin
+PYTHONPATH=tools python3 -m pyfoc.replay build-host/sil.focbin build-host/sil.csv
+# 浏览器打开 tools/studio/index.html，导入 build-host/sil.csv
+```
+
+时域、XY、FFT、主/旁路有效角度、故障和采样间隔视图，不发送电机指令。FFT 接受均匀采样，时间基依赖输入的 L1 频率。实际固件 DMA 与板级控制仍未接入；见 [STM32G4 端口验收契约](platform/stm32g4/README.md)。

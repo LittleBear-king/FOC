@@ -34,6 +34,7 @@ static void latch(foc_axis *a,uint32_t fault){
     if(a->state!=FOC_AXIS_FAULT)reset(a);
     a->faults|=fault;a->state=FOC_AXIS_FAULT;
 }
+void foc_axis_trip(foc_axis *a,uint32_t faults){if(a&&faults)latch(a,faults);}
 static void apply_command(foc_axis *a,const foc_sample *s,uint32_t fault){
     foc_command c;if(!foc_spsc_pop(a->commands,&c))return; /* bounded one command per control tick */
     if(c.kind==FOC_CMD_STOP){

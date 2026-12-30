@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict');
+const s=require('../tools/studio/scope.js');
+let rows=s.parseCSV('tick,faults,state,flags,id,iq,id_ref,iq_ref,theta_primary,theta_shadow\n4294967292,0,2,7,0,1,0,1,0,0\n0,0,2,7,0,2,0,1,0,0');
+assert.equal(rows[1].tick,4294967296);assert.equal(s.uniform(rows),4);
+assert.throws(()=>s.parseCSV('tick,d\n0,1'));
+const fs=1024,n=1024,f=64,x=Array.from({length:n},(_,i)=>2*Math.sin(2*Math.PI*f*i/fs));
+const fft=s.fft(x,fs);
+const peak=fft.reduce((a,b)=>a[1]>b[1]?a:b);
+assert.equal(peak[0],64);assert.ok(Math.abs(peak[1]-2)<.01);
+console.log('scope CSV wrap and known FFT amplitude PASS');
